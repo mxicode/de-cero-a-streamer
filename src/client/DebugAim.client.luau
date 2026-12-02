@@ -1,0 +1,1 @@
+-- Temporary debug overlay removed (Dec 2).
