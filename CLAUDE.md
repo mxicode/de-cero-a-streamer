@@ -20,10 +20,15 @@ The API key is a Network Secret on `apis.roblox.com`. A proxy adds the `x-api-ke
 
 Poll the returned task path with GET until `state` is COMPLETE or FAILED and read its output. If a call returns 401/403, tell Eze the key or its permissions need checking in the Creator Hub (Luau Execution write, Place Publishing write, both on this experience).
 
-## Open points (verify with a small test before relying on them)
-- Whether Luau Execution edits are saved/published by themselves or need a separate publish call.
+## Tested findings (2026-12-03)
+- Luau Execution works (key + proxy OK). Each task runs in a fresh, throwaway copy of the latest saved version (task path shows `versions/<n>`). `print` output comes from GET `<task path>/logs`, not from `output`.
+- **Edits made by Luau Execution are NOT saved.** Test: created `workspace.ZZ_ClaudeTest`, version stayed 161, a following task could not find the part. There is no flag to save; `enableBinaryOutput` only serializes a table the script returns.
+- Saving/publishing through Open Cloud means uploading a full place file (Place Publishing API, `POST https://apis.roblox.com/universes/v1/10772182760/places/136078190015044/versions?versionType=Saved|Published`, body = .rbxl). Never upload a file that wasn't built from the current place: it would replace the map.
+- Downloading the current place via `apis.roblox.com/asset-delivery-api/v1/assetId/<placeId>` returns 403 "Scope not authorized" with the current key.
+- So right now: use Luau Execution for read-only checks and dry runs; persistent map edits need Studio on the Mac, or a download -> edit file -> upload pipeline once the key can download the place.
+
+## Open points
 - Limits on terrain and some properties in headless execution.
-Document what works here after the first successful test.
 
 ## Rules
 - Make small, reversible map edits. State exactly what changed (names, positions).
