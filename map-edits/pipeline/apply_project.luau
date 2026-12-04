@@ -1,7 +1,7 @@
 -- Apply every script from the Rojo project (default.project.json) into a place file, like a Rojo sync.
 -- Usage: lune run apply_project.luau <in.rbxl> <out.rbxl> <repoRoot> <reportDir>
--- Supports what this repo uses: $className nodes, $path folders with *.server.luau / *.client.luau /
--- *.luau files and subfolders. Anything else (init.* files, *.meta.json, *.model.json, .lua) stops with an error.
+-- Supports what this repo uses: $className nodes, $path to a single script file, $path folders with
+-- *.server.luau / *.client.luau / *.luau files and subfolders. Ambiguous (same-name) matches stop with an error. Anything else (init.* files, *.meta.json, *.model.json, .lua) stops with an error.
 -- Never deletes: instances in the place that the repo does not have are only reported (EXTRA).
 -- Writes to <reportDir>: report.txt, changed.txt (instance paths that change), live/ and repo/ copies of changed sources.
 local fs = require("@lune/fs")
@@ -74,16 +74,53 @@ local function syncDir(dirPath, inst)
 	end
 end
 
+local function findUnique(parent, name)
+	local found = {}
+	for _, c in parent:GetChildren() do if c.Name == name then table.insert(found, c) end end
+	if #found > 1 then error("ambiguous: " .. #found .. " children named '" .. name .. "' under " .. (parent == game and "game" or parent:GetFullName())) end
+	return found[1]
+end
+
+local function applyFile(parent, key, file)
+	local name, class = scriptFor(string.match(file, "[^/]+$"))
+	assert(name, "not a script file: " .. file)
+	local src = fs.readFile(root .. "/" .. file)
+	local child = findUnique(parent, key)
+	if child and child.ClassName ~= class then error("class mismatch at " .. child:GetFullName() .. ": place " .. child.ClassName .. ", repo " .. class) end
+	if not child then
+		child = roblox.Instance.new(class) child.Name = key child.Source = src child.Parent = parent
+		counts.created += 1 table.insert(changed, child:GetFullName())
+		fs.writeFile(rep .. "/repo/" .. safe(child:GetFullName()) .. ".luau", src)
+		log(string.format("CREATED %s %s (repo %d bytes) from %s", class, child:GetFullName(), #src, file))
+	elseif child.Source == src then
+		counts.unchanged += 1 log("UNCHANGED " .. child:GetFullName())
+	else
+		local old = child.Source
+		fs.writeFile(rep .. "/live/" .. safe(child:GetFullName()) .. ".luau", old)
+		fs.writeFile(rep .. "/repo/" .. safe(child:GetFullName()) .. ".luau", src)
+		child.Source = src
+		counts.updated += 1 table.insert(changed, child:GetFullName())
+		log(string.format("UPDATED %s %s (live %d bytes -> repo %d bytes) from %s", class, child:GetFullName(), #old, #src, file))
+	end
+end
+
 local function walk(node, inst)
 	if node["$path"] then
-		assert(fs.isDir(root .. "/" .. node["$path"]), "only directory $path is supported: " .. node["$path"])
+		assert(fs.isDir(root .. "/" .. node["$path"]), "folder node expected: " .. node["$path"])
 		syncDir(root .. "/" .. node["$path"], inst)
 	end
-	for key, child in node do
-		if string.sub(key, 1, 1) ~= "$" then
-			local ci = inst:FindFirstChild(key)
+	local keys = {} for key in node do if string.sub(key, 1, 1) ~= "$" then table.insert(keys, key) end end
+	table.sort(keys)
+	for _, key in keys do
+		local child = node[key]
+		if child["$path"] and fs.isFile(root .. "/" .. child["$path"]) then
+			applyFile(inst, key, child["$path"])
+		else
+			local ci = findUnique(inst, key)
+			local class = child["$className"]
+			if ci and class and ci.ClassName ~= class then error("class mismatch at " .. ci:GetFullName() .. ": place " .. ci.ClassName .. ", project " .. class) end
 			if not ci then
-				local class = child["$className"] or "Folder"
+				class = class or "Folder"
 				if inst == game then ci = game:GetService(class) else
 					ci = roblox.Instance.new(class) ci.Name = key ci.Parent = inst
 					counts.created += 1 log("CREATED " .. class .. " " .. ci:GetFullName())

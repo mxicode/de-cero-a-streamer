@@ -19,6 +19,9 @@ The API key is added by the proxy (Network Secret on `apis.roblox.com`). Never h
 | `apply_src.luau` | Lune: copy one `src/` script file into the place (`<in> <out> <src file> <instance path>`). |
 | `apply_project.luau` | Lune: apply every `src/` script per `default.project.json` (used by `deploy.sh`). |
 | `deploy.sh` | The whole flow in one command (see below). |
+| `export_scripts.luau` | Lune: export place scripts into `src/place/` (active) and `src/_backups/` (archive). |
+| `sync_project.py` | Add exported scripts to `default.project.json`, one explicit node per script. |
+| `rojo_check.luau` | With `rojo sourcemap`: prove a Rojo sync would not create, duplicate, move or delete anything. |
 | `roundtrip.luau` | Lune: load and save with no change (tool test). |
 | `filecheck.py <original> <edited>` | File-level safety check. Exit 1 = do not upload. |
 | `inspect_file.py <file>` | Quick look: instance count, `workspace.Map`, `Map.Border`, LevelOfDetail. |
@@ -62,6 +65,15 @@ Note: in step 4 on the real place, "latest saved" becomes N, so later Luau Execu
 - Writes `Sound.RollOffMin/MaxDistance` under legacy names (`EmitterSize`, `xmlRead_MaxDistance_3`); values survive.
 - Snaps near-zero rotation values (e.g. -0 to 0), differences under 0.000001; compare.luau ignores those.
 - Reorders instances, changes tag storage and compression (file grows ~4.4 to ~5.8 MB). Harmless.
+
+## Script layout and Rojo safety
+- `src/shared`, `src/server`, `src/client`: original Rojo folders (`$path` folders: Rojo deletes unknown children there).
+- `src/place/<place path>/`: scripts exported from the place, each mapped by its own project node
+  (`$path` to the file + `$ignoreUnknownInstances: true`), never as a folder, so Rojo never deletes place content.
+- `src/_backups/`: archive of `*_backup` copies, not mapped (see its README).
+- Before changing `default.project.json`, run (Rojo 7.4.4: `cargo install rojo --version 7.4.4 --locked --root <scratch>/rojo`):
+  `rojo sourcemap default.project.json --output <scratch>/sm.json && lune run map-edits/pipeline/rojo_check.luau <fresh live place.rbxl> <scratch>/sm.json .`
+  It must print `ROJO CHECK OK`.
 
 ## Older files
 `../001_*`: the first Luau Execution write test (Luau Execution edits are not saved).

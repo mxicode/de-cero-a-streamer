@@ -1,0 +1,756 @@
+--[[
+  DE CERO A STREAMER - Mission System v4.2 (server)
+  v4.2: snacks + school routes moved off the bigger speedway.
+  v4.1: school delivery route moved off the new speedway and into the new mall lot.
+  v4: McAllen delivery routes (snacks, escuela, merch) updated for the McAllen v4 town.
+  v3: mercado delivery route updated for the Los Mochis v4 town. Everything else is the same as v2.
+
+  WHERE IT GOES: ServerScriptService > Script > paste this.
+  Needs Map Builder v3 already run, and the MissionHUD v2 LocalScript.
+
+  WHO YOU ARE
+  Players keep their own avatar + username. Picking a side gives them a title shown over their head:
+  McAllen = "Pocho", Los Mochis = "Plebe". Pablo and Félix are the NPC stars of each side:
+  a McAllen player's rival (and later LA partner) is Félix; a Mochis player's is Pablo.
+
+  STORY FLOW
+  1. New player spawns in the arena lobby and picks a side: ¿Pocho o Plebe?
+  2. Act 1: hustle in your own town (side-only missions, own truck lot, own gym)
+  3. Reach the fight requirements (level + strength) -> your arena gate opens -> La Pelea vs the other side's star
+  4. Win or lose, the fight is the turning point -> LA invite (LA coming soon)
+
+  FIGHT DAY: a weekly window (CONFIG.FightDay) opens both arena gates for everyone.
+  SHOP: game passes + developer products in CONFIG.Passes / CONFIG.Products (paste your IDs).
+  Tune names, prices, timers and requirements in CONFIG.
+]]
+
+local Players = game:GetService("Players")
+local ReplicatedStorage = game:GetService("ReplicatedStorage")
+local ServerStorage = game:GetService("ServerStorage")
+local CollectionService = game:GetService("CollectionService")
+local DataStoreService = game:GetService("DataStoreService")
+local Teams = game:GetService("Teams")
+local MarketplaceService = game:GetService("MarketplaceService")
+local HttpService = game:GetService("HttpService")
+
+---------------------------------------------------------------------
+-- CONFIG (tune here)
+---------------------------------------------------------------------
+local CONFIG = {
+	-- NPC stars of each side (your rival is the OTHER side's star)
+	Names = { McAllen = "Pablo", Mochis = "Félix" },
+	Nicknames = { McAllen = "El Pocho", Mochis = "El Plebe" },
+	-- Player titles shown over their heads
+	Titles = { McAllen = "Pocho", Mochis = "Plebe" },
+	TeamNames = { McAllen = "McAllen", Mochis = "Los Mochis" },
+	TeamColors = { McAllen = BrickColor.new("Deep orange"), Mochis = BrickColor.new("Lime green") },
+
+	FightUnlockLevel = 6,
+	FightUnlockStrength = 3,
+
+	-- Weekly fight day in UTC. wday: 1 = Sunday ... 7 = Saturday.
+	-- Default: Sunday 01:00-03:00 UTC = Saturday 6-8 PM Arizona/Sonora time.
+	FightDay = { force = false, weekdayUTC = 1, startHourUTC = 1, endHourUTC = 3 },
+
+	WaypointRadius = 16,
+	WorkRadius = 14,
+	AutosaveSeconds = 120,
+
+	-----------------------------------------------------------------
+	-- MONETIZATION
+	-- Create these in Creator Dashboard > your experience > Monetization,
+	-- then paste each ID here. Items with ID 0 show "Falta ID" in the shop.
+	-----------------------------------------------------------------
+	Passes = { -- one-time, permanent
+		DoubleCash = { id = 0, title = "2x Feria", desc = "Doble feria en todas las chambas y peleas" },
+		VIPGym = { id = 0, title = "VIP Gym", desc = "Entrena el doble de rápido" },
+	},
+	Products = { -- can be bought again
+		StarterPack = { id = 0, title = "Paquete Inicial", desc = "Tu primera troca + $5,000. Solo una vez.", cash = 5000, pickup = true, once = true },
+		Cash5K = { id = 0, title = "$5,000", desc = "Feria para tu siguiente upgrade", cash = 5000 },
+		Cash25K = { id = 0, title = "$25,000", desc = "Un buen empujón", cash = 25000 },
+		Cash100K = { id = 0, title = "$100,000", desc = "Pa'l carro del año", cash = 100000 },
+		InstantGym = { id = 0, title = "Sesión de Gym", desc = "+1 fuerza al instante", strength = 1 },
+	},
+	ShopOrder = {
+		{ kind = "product", key = "StarterPack" },
+		{ kind = "pass", key = "DoubleCash" },
+		{ kind = "pass", key = "VIPGym" },
+		{ kind = "product", key = "Cash5K" },
+		{ kind = "product", key = "Cash25K" },
+		{ kind = "product", key = "Cash100K" },
+		{ kind = "product", key = "InstantGym" },
+	},
+
+	Missions = {
+		------------------------------------------------ McAllen
+		a_snacks = {
+			side = "McAllen", type = "route", prompt = "Vender snacks", timeLimit = 120,
+			pay = 400, xp = 40, followers = 2, stepText = "Lleva los snacks al cliente",
+			points = { Vector3.new(-200, 0, 330), Vector3.new(-510, 0, -45), Vector3.new(-290, 0, -100) }, -- v4.2: Arena Rd, library lot, south street
+		},
+		a_school = {
+			side = "McAllen", type = "route", prompt = "Hacer entregas", timeLimit = 150,
+			pay = 350, xp = 40, followers = 2, stepText = "Entrega el pedido",
+			points = { Vector3.new(-450, 0, 60), Vector3.new(-450, 0, -250), Vector3.new(-278, 0, -300) }, -- v4.2: Main Ave (speedway end), Main Ave south, mall lot
+		},
+		a_carwash = {
+			side = "McAllen", type = "work", prompt = "Lavar carros", duration = 45,
+			pay = 250, xp = 30, followers = 1, stepText = "Lavando carros...",
+		},
+		a_stream = {
+			side = "McAllen", type = "work", prompt = "Stream en tu cuarto", duration = 40,
+			pay = 300, xp = 35, hype = true, followersMin = 10, followersMax = 30, stepText = "En vivo...",
+		},
+		a_merch = {
+			side = "McAllen", type = "route", prompt = "Drop de merch", timeLimit = 150, minFollowers = 50,
+			pay = 600, xp = 50, followers = 15, stepText = "Entrega la merch",
+			points = { Vector3.new(-290, 0, 200), Vector3.new(-570, 0, -258), Vector3.new(-450, 0, -370) }, -- v4: arena street, Quinta gate, Las Palmas gate
+		},
+		a_gym = {
+			side = "McAllen", type = "work", prompt = "Entrenar", duration = 30,
+			pay = 0, xp = 25, strength = 1, stepText = "Entrenando...",
+		},
+		a_trucks = { side = "McAllen", type = "shop", prompt = "Comprar troca ($8,000)", price = 8000 },
+
+		------------------------------------------------ Los Mochis
+		b_mercado = {
+			side = "Mochis", type = "route", prompt = "Mandados del mercado", timeLimit = 150,
+			pay = 400, xp = 40, followers = 2, stepText = "Entrega el mandado",
+			points = { Vector3.new(350, 0, 160), Vector3.new(570, 0, -150), Vector3.new(510, 0, 112) }, -- v3: new Los Mochis layout (colonia, south belt, plaza)
+		},
+		b_ciber = {
+			side = "Mochis", type = "work", prompt = "Torneo en el ciber", duration = 40,
+			payMin = 150, payMax = 600, xp = 35, followers = 3, stepText = "Jugando el torneo...",
+		},
+		b_mentor = {
+			side = "Mochis", type = "work", prompt = "Clases de stream", duration = 40,
+			pay = 300, xp = 35, hype = true, followersMin = 10, followersMax = 30, stepText = "Aprendiendo a stremear...",
+		},
+		b_vlog = {
+			side = "Mochis", type = "route", prompt = "Vlog en el malecón", timeLimit = 150, minFollowers = 30,
+			pay = 300, xp = 45, followers = 20, stepText = "Graba en el malecón",
+			points = { Vector3.new(686, 0, 300), Vector3.new(686, 0, -300), Vector3.new(400, 0, -366) },
+		},
+		b_gym = {
+			side = "Mochis", type = "work", prompt = "Entrenar box", duration = 30,
+			pay = 0, xp = 25, strength = 1, stepText = "Entrenando...",
+		},
+		b_trucks = { side = "Mochis", type = "shop", prompt = "Comprar troca ($8,000)", price = 8000 },
+
+		------------------------------------------------ Neutral
+		arena_fight = {
+			side = "Neutral", type = "fight", prompt = "La Pelea", duration = 25,
+			winPay = 5000, losePay = 1000, xp = 100, followers = 100, stepText = "Peleando...",
+		},
+	},
+}
+
+---------------------------------------------------------------------
+-- Setup
+---------------------------------------------------------------------
+local event = ReplicatedStorage:FindFirstChild("MissionEvent")
+if not event then
+	event = Instance.new("RemoteEvent")
+	event.Name = "MissionEvent"
+	event.Parent = ReplicatedStorage
+end
+-- The HUD reads character names from these attributes
+for side, name in pairs(CONFIG.Names) do
+	event:SetAttribute("Name_" .. side, name)
+	event:SetAttribute("Nick_" .. side, CONFIG.Nicknames[side])
+	event:SetAttribute("Town_" .. side, CONFIG.TeamNames[side])
+	event:SetAttribute("Title_" .. side, CONFIG.Titles[side])
+end
+
+local teamObjs = {}
+for side, color in pairs(CONFIG.TeamColors) do
+	local t = Teams:FindFirstChild(CONFIG.TeamNames[side])
+	if not t then
+		t = Instance.new("Team")
+		t.Name = CONFIG.TeamNames[side]
+		t.TeamColor = color
+		t.AutoAssignable = false
+		t.Parent = Teams
+	end
+	teamObjs[side] = t
+end
+
+-- New players (no side yet) land on the "Llegando" team, which only spawns on the bridge.
+-- Returning players are moved to their side's team as soon as their save loads.
+local lobbyTeam = Teams:FindFirstChild("Llegando")
+if not lobbyTeam then
+	lobbyTeam = Instance.new("Team")
+	lobbyTeam.Name = "Llegando"
+	lobbyTeam.TeamColor = BrickColor.new("White")
+	lobbyTeam.Parent = Teams
+end
+lobbyTeam.AutoAssignable = true
+for _, t in pairs(teamObjs) do t.AutoAssignable = false end
+
+local store = DataStoreService:GetDataStore("DeCeroAStreamer_v2")
+
+local DEFAULTS = {
+	Origin = "", Cash = 0, XP = 0, Level = 1, Followers = 0, Strength = 0,
+	ArenaOpen = false, FightDone = false, FightWon = false, Stage = "Act1", OwnsPickup = false,
+	StarterBought = false, Receipts = {},
+}
+
+local passOwned = {} -- [player] = { DoubleCash = true, ... }
+local function hasPass(player, key)
+	local t = passOwned[player]
+	return t ~= nil and t[key] == true
+end
+
+local data = {}
+local active = {}
+
+local function notify(player, text) event:FireClient(player, "toast", text) end
+local function setStatus(player, text) event:FireClient(player, "status", text) end
+local function setTimer(player, seconds) event:FireClient(player, "timer", seconds) end
+local function setWaypoint(player, pos) event:FireClient(player, "waypoint", pos) end
+local function clearUI(player) event:FireClient(player, "clear") end
+
+local function rivalName(origin)
+	if origin == "McAllen" then return CONFIG.Names.Mochis end
+	return CONFIG.Names.McAllen
+end
+
+local function xpNeeded(level) return 50 * level end
+
+local function sync(player)
+	local d = data[player]
+	local ls = player:FindFirstChild("leaderstats")
+	if not d or not ls then return end
+	ls.Feria.Value = d.Cash
+	ls.Nivel.Value = d.Level
+	ls.Seguidores.Value = d.Followers
+	player:SetAttribute("Origin", d.Origin)
+	player:SetAttribute("ArenaOpen", d.ArenaOpen)
+	player:SetAttribute("Strength", d.Strength)
+	player:SetAttribute("Stage", d.Stage)
+	player:SetAttribute("StarterBought", d.StarterBought)
+end
+
+local function checkFightUnlock(player)
+	local d = data[player]
+	if not d or d.Origin == "" or d.ArenaOpen then return end
+	if d.Level >= CONFIG.FightUnlockLevel and d.Strength >= CONFIG.FightUnlockStrength then
+		d.ArenaOpen = true
+		sync(player)
+		notify(player, rivalName(d.Origin) .. " te retó a pelear. ¡La arena está abierta para ti, ve a la frontera!")
+	end
+end
+
+local function reward(player, cash, xp, followers)
+	local d = data[player]
+	if not d then return end
+	d.Cash = d.Cash + (cash or 0)
+	d.Followers = d.Followers + (followers or 0)
+	d.XP = d.XP + (xp or 0)
+	while d.XP >= xpNeeded(d.Level) do
+		d.XP = d.XP - xpNeeded(d.Level)
+		d.Level = d.Level + 1
+		notify(player, "¡Subiste a nivel " .. d.Level .. "!")
+	end
+	sync(player)
+	checkFightUnlock(player)
+end
+
+local function getRoot(player)
+	local char = player.Character
+	return char and char:FindFirstChild("HumanoidRootPart")
+end
+
+local function flatDist(a, b)
+	local dx, dz = a.X - b.X, a.Z - b.Z
+	return math.sqrt(dx * dx + dz * dz)
+end
+
+-- Name tag over the head: username + side title in team color
+local function addNameTag(player, character)
+	local d = data[player]
+	local head = character:WaitForChild("Head", 10)
+	if not d or d.Origin == "" or not head then return end
+	local old = head:FindFirstChild("SideTag")
+	if old then old:Destroy() end
+
+	local humanoid = character:FindFirstChildOfClass("Humanoid")
+	if humanoid then humanoid.DisplayDistanceType = Enum.HumanoidDisplayDistanceType.None end
+
+	local tag = Instance.new("BillboardGui")
+	tag.Name = "SideTag"
+	tag.Size = UDim2.new(0, 200, 0, 50)
+	tag.StudsOffset = Vector3.new(0, 2.8, 0)
+	tag.MaxDistance = 80
+	tag.LightInfluence = 0
+	tag.Adornee = head
+
+	local nameLabel = Instance.new("TextLabel")
+	nameLabel.Size = UDim2.new(1, 0, 0.55, 0)
+	nameLabel.BackgroundTransparency = 1
+	nameLabel.Text = player.DisplayName
+	nameLabel.TextColor3 = Color3.new(1, 1, 1)
+	nameLabel.TextStrokeTransparency = 0.3
+	nameLabel.Font = Enum.Font.GothamBold
+	nameLabel.TextScaled = true
+	nameLabel.Parent = tag
+
+	local titleLabel = Instance.new("TextLabel")
+	titleLabel.Size = UDim2.new(1, 0, 0.45, 0)
+	titleLabel.Position = UDim2.new(0, 0, 0.55, 0)
+	titleLabel.BackgroundTransparency = 1
+	titleLabel.Text = string.upper(CONFIG.Titles[d.Origin]) .. " · " .. CONFIG.TeamNames[d.Origin]
+	titleLabel.TextColor3 = CONFIG.TeamColors[d.Origin].Color
+	titleLabel.TextStrokeTransparency = 0.3
+	titleLabel.Font = Enum.Font.GothamBlack
+	titleLabel.TextScaled = true
+	titleLabel.Parent = tag
+
+	tag.Parent = head
+end
+
+local function assignTeam(player, respawn)
+	local d = data[player]
+	local t = d and teamObjs[d.Origin]
+	if not t then return end
+	player.Team = t
+	player.Neutral = false
+	if respawn then player:LoadCharacter() end
+end
+
+---------------------------------------------------------------------
+-- Saving / loading
+---------------------------------------------------------------------
+local function savePlayer(player)
+	local d = data[player]
+	if not d or d._loadFailed then return false end
+	local out = {}
+	for k in pairs(DEFAULTS) do out[k] = d[k] end
+	local ok, err = pcall(function()
+		store:SetAsync("p_" .. player.UserId, out)
+	end)
+	if not ok then warn("[DeCero] Save failed for " .. player.Name .. ": " .. tostring(err)) end
+	return ok
+end
+
+local function refreshPasses(player)
+	passOwned[player] = passOwned[player] or {}
+	for key, p in pairs(CONFIG.Passes) do
+		if p.id ~= 0 then
+			local ok, owns = pcall(function()
+				return MarketplaceService:UserOwnsGamePassAsync(player.UserId, p.id)
+			end)
+			if ok and owns then
+				passOwned[player][key] = true
+				player:SetAttribute("Pass_" .. key, true)
+			end
+		end
+	end
+end
+
+local function loadPlayer(player)
+	local saved
+	local ok, err = pcall(function()
+		saved = store:GetAsync("p_" .. player.UserId)
+	end)
+	local d = {}
+	for k, v in pairs(DEFAULTS) do d[k] = v end
+	d.Receipts = {} -- fresh table per player (never share the DEFAULTS table)
+	if ok then
+		if type(saved) == "table" then
+			for k, v in pairs(saved) do
+				if DEFAULTS[k] ~= nil then d[k] = v end
+			end
+			if type(d.Receipts) ~= "table" then d.Receipts = {} end
+		end
+	else
+		d._loadFailed = true
+		warn("[DeCero] Load failed for " .. player.Name .. " (progress won't save this session): " .. tostring(err))
+	end
+	data[player] = d
+
+	local ls = Instance.new("Folder")
+	ls.Name = "leaderstats"
+	for _, name in ipairs({ "Feria", "Nivel", "Seguidores" }) do
+		local v = Instance.new("IntValue")
+		v.Name = name
+		v.Parent = ls
+	end
+	ls.Parent = player
+	sync(player)
+	refreshPasses(player)
+
+	if d.Origin ~= "" then assignTeam(player, true) end
+	player:SetAttribute("Loaded", true) -- HUD shows the side picker if Origin is still empty
+end
+
+---------------------------------------------------------------------
+-- Mission runners (return true when completed)
+---------------------------------------------------------------------
+local function runRoute(player, job, m)
+	local deadline = os.clock() + m.timeLimit
+	setTimer(player, m.timeLimit)
+	for i, point in ipairs(m.points) do
+		setWaypoint(player, point)
+		setStatus(player, m.stepText .. " (" .. i .. "/" .. #m.points .. ")")
+		local reached = false
+		while not reached do
+			if active[player] ~= job or not player.Parent then return false end
+			if os.clock() > deadline then
+				notify(player, "Se acabó el tiempo. Intenta otra vez.")
+				return false
+			end
+			local root = getRoot(player)
+			if root and flatDist(root.Position, point) <= CONFIG.WaypointRadius then
+				reached = true
+			end
+			task.wait(0.25)
+		end
+	end
+	return true
+end
+
+local function runWork(player, job, m, padPos)
+	local elapsed = 0
+	local duration = m.duration
+	if m.strength and hasPass(player, "VIPGym") then duration = math.ceil(duration / 2) end
+	setWaypoint(player, nil)
+	while elapsed < duration do
+		if active[player] ~= job or not player.Parent then return false end
+		local root = getRoot(player)
+		if root and flatDist(root.Position, padPos) <= CONFIG.WorkRadius then
+			elapsed = elapsed + 1
+			setStatus(player, m.stepText .. " " .. math.floor(elapsed / duration * 100) .. "%")
+		else
+			setStatus(player, "Regresa al área para seguir")
+		end
+		task.wait(1)
+	end
+	return true
+end
+
+local function payoutFight(player, m)
+	local d = data[player]
+	local rival = rivalName(d.Origin)
+	local first = not d.FightDone
+	local scale = first and 1 or 0.2 -- rematches pay less so the fight can't be farmed
+	if hasPass(player, "DoubleCash") then scale = scale * 2 end
+	local chance = math.min(0.9, 0.35 + d.Strength * 0.05)
+	local cash, followers
+	if math.random() < chance then
+		d.FightWon = true
+		cash = math.floor(m.winPay * scale)
+		followers = math.floor(m.followers * scale)
+		notify(player, "¡Le ganaste a " .. rival .. "! +$" .. cash)
+	else
+		cash = math.floor(m.losePay * scale)
+		followers = math.floor(m.followers * scale / 2)
+		notify(player, "Perdiste contra " .. rival .. ". Revancha cuando quieras. +$" .. cash)
+	end
+	d.FightDone = true
+	reward(player, cash, math.floor(m.xp * scale), followers)
+
+	if first then
+		d.Stage = "LA"
+		sync(player)
+		task.delay(2.5, function()
+			if player.Parent then
+				notify(player, rival .. ": \"Vente a LA, hay que hacer streams juntos.\"")
+				notify(player, "Los Ángeles: próximamente")
+			end
+		end)
+	end
+end
+
+local function payout(player, m)
+	local d = data[player]
+	if not d then return end
+	if m.type == "fight" then payoutFight(player, m) return end
+
+	local cash = m.pay or 0
+	if m.payMin then cash = math.random(m.payMin, m.payMax) end
+	local followers = m.followers or 0
+	if m.hype then
+		cash = math.floor(cash * (1 + math.min(d.Followers / 1000, 2)))
+		followers = math.random(m.followersMin, m.followersMax)
+	end
+	if m.strength then d.Strength = d.Strength + m.strength end
+	local doubled = cash > 0 and hasPass(player, "DoubleCash")
+	if doubled then cash = cash * 2 end
+
+	local msg = "¡Misión completada!"
+	if cash > 0 then msg = msg .. " +$" .. cash end
+	if doubled then msg = msg .. " (x2)" end
+	if followers > 0 then msg = msg .. " +" .. followers .. " seguidores" end
+	if m.strength then msg = msg .. " +" .. m.strength .. " fuerza (total " .. d.Strength .. ")" end
+	notify(player, msg)
+	reward(player, cash, m.xp, followers)
+end
+
+---------------------------------------------------------------------
+-- Truck lots
+---------------------------------------------------------------------
+local function spawnPickup(player, pad)
+	local folder = ServerStorage:FindFirstChild("Vehicles")
+	local model = folder and folder:FindFirstChild("OldPickup")
+	if not model then
+		notify(player, "Troca guardada. (Dev: agrega un modelo 'OldPickup' en ServerStorage > Vehicles)")
+		return
+	end
+	for _, v in ipairs(workspace:GetChildren()) do
+		if v:GetAttribute("OwnerUserId") == player.UserId then v:Destroy() end
+	end
+	local car = model:Clone()
+	car:SetAttribute("OwnerUserId", player.UserId)
+	car:PivotTo(CFrame.new(pad.Position + Vector3.new(0, 5, 28)))
+	car.Parent = workspace
+	notify(player, "Tu troca está en la carretera")
+end
+
+local function handleShop(player, m, pad)
+	local d = data[player]
+	if d.OwnsPickup then spawnPickup(player, pad) return end
+	if d.Cash < m.price then
+		notify(player, "Te faltan $" .. (m.price - d.Cash) .. " para la troca")
+		return
+	end
+	d.Cash = d.Cash - m.price
+	d.OwnsPickup = true
+	sync(player)
+	notify(player, "¡Compraste tu primera troca!")
+	spawnPickup(player, pad)
+end
+
+---------------------------------------------------------------------
+-- Start / cancel
+---------------------------------------------------------------------
+local function startMission(player, id, pad)
+	local m = CONFIG.Missions[id]
+	local d = data[player]
+	if not m or not d then return end
+
+	if d.Origin == "" then notify(player, "Primero elige tu lado") return end
+	if m.side ~= "Neutral" and m.side ~= d.Origin then
+		notify(player, "Esta chamba es del otro lado")
+		return
+	end
+	if m.type == "shop" then handleShop(player, m, pad) return end
+
+	local current = active[player]
+	if current then
+		if current.id == id then
+			active[player] = nil
+			clearUI(player)
+			notify(player, "Misión cancelada")
+		else
+			notify(player, "Ya tienes una misión activa")
+		end
+		return
+	end
+
+	if m.type == "fight" and not d.ArenaOpen then
+		notify(player, "Todavía no te toca. Llega a nivel " .. CONFIG.FightUnlockLevel .. " y fuerza " .. CONFIG.FightUnlockStrength)
+		return
+	end
+	if m.minFollowers and d.Followers < m.minFollowers then
+		notify(player, "Necesitas " .. m.minFollowers .. " seguidores (tienes " .. d.Followers .. "). Haz streams.")
+		return
+	end
+
+	local job = { id = id }
+	active[player] = job
+	if m.type == "fight" then
+		notify(player, "¡Pelea contra " .. rivalName(d.Origin) .. "! Quédate en el ring")
+	else
+		notify(player, "Misión: " .. m.prompt)
+	end
+
+	task.spawn(function()
+		local done
+		if m.type == "route" then
+			done = runRoute(player, job, m)
+		else
+			done = runWork(player, job, m, pad.Position)
+		end
+		if done and active[player] == job then payout(player, m) end
+		if active[player] == job then
+			active[player] = nil
+			clearUI(player)
+		end
+	end)
+end
+
+---------------------------------------------------------------------
+-- Side picker
+---------------------------------------------------------------------
+event.OnServerEvent:Connect(function(player, kind, side)
+	if kind ~= "pickSide" then return end
+	local d = data[player]
+	if not d or d.Origin ~= "" then return end
+	if side ~= "McAllen" and side ~= "Mochis" then return end
+	d.Origin = side
+	sync(player)
+	assignTeam(player, true)
+	notify(player, "Ahora eres " .. CONFIG.Titles[side] .. " de " .. CONFIG.TeamNames[side] .. ". ¡A chambear!")
+	task.delay(3, function()
+		if player.Parent then
+			local rival = rivalName(side)
+			local rivalSide = side == "McAllen" and "Mochis" or "McAllen"
+			notify(player, "Dicen que " .. rival .. " " .. CONFIG.Nicknames[rivalSide] .. " es el mejor del otro lado...")
+		end
+	end)
+	savePlayer(player)
+end)
+
+---------------------------------------------------------------------
+-- Monetization: shop list, passes, developer product receipts
+---------------------------------------------------------------------
+-- Shop list for the HUD (titles, descriptions, IDs)
+do
+	local list = {}
+	for _, entry in ipairs(CONFIG.ShopOrder) do
+		local src = entry.kind == "pass" and CONFIG.Passes[entry.key] or CONFIG.Products[entry.key]
+		if src then
+			table.insert(list, { kind = entry.kind, key = entry.key, id = src.id, title = src.title, desc = src.desc, once = src.once == true })
+		end
+	end
+	event:SetAttribute("Shop", HttpService:JSONEncode(list))
+end
+
+MarketplaceService.PromptGamePassPurchaseFinished:Connect(function(player, passId, purchased)
+	if not purchased then return end
+	for key, p in pairs(CONFIG.Passes) do
+		if p.id == passId then
+			passOwned[player] = passOwned[player] or {}
+			passOwned[player][key] = true
+			player:SetAttribute("Pass_" .. key, true)
+			notify(player, "¡Gracias! Pase activado: " .. p.title)
+		end
+	end
+end)
+
+local function findProduct(productId)
+	for key, p in pairs(CONFIG.Products) do
+		if p.id == productId then return key, p end
+	end
+	return nil, nil
+end
+
+-- Roblox calls this for every developer product purchase, and retries until it returns PurchaseGranted.
+MarketplaceService.ProcessReceipt = function(receipt)
+	local player = Players:GetPlayerByUserId(receipt.PlayerId)
+	local d = player and data[player]
+	if not d or d._loadFailed then
+		return Enum.ProductPurchaseDecision.NotProcessedYet -- player left or data not ready; Roblox retries later
+	end
+
+	-- Already granted this exact purchase? Don't grant twice.
+	for _, id in ipairs(d.Receipts) do
+		if id == receipt.PurchaseId then return Enum.ProductPurchaseDecision.PurchaseGranted end
+	end
+
+	local key, p = findProduct(receipt.ProductId)
+	if not p then
+		warn("[DeCero] Unknown product ID " .. tostring(receipt.ProductId) .. ". Add it to CONFIG.Products.")
+		return Enum.ProductPurchaseDecision.NotProcessedYet
+	end
+
+	if p.cash then d.Cash = d.Cash + p.cash end
+	if p.strength then d.Strength = d.Strength + p.strength end
+	if p.pickup then d.OwnsPickup = true end
+	if p.once then d.StarterBought = true end
+
+	table.insert(d.Receipts, receipt.PurchaseId)
+	while #d.Receipts > 50 do table.remove(d.Receipts, 1) end
+
+	if not savePlayer(player) then
+		return Enum.ProductPurchaseDecision.NotProcessedYet -- retried later; the receipt check above prevents double grants
+	end
+
+	sync(player)
+	checkFightUnlock(player)
+	notify(player, "¡Gracias! " .. p.title .. " recibido")
+	if p.pickup then notify(player, "Tu troca te espera en el Lote de Trocas") end
+	return Enum.ProductPurchaseDecision.PurchaseGranted
+end
+
+---------------------------------------------------------------------
+-- Pads, gates, fight day, players
+---------------------------------------------------------------------
+local function hookPad(pad)
+	local id = pad:GetAttribute("MissionId")
+	local m = id and CONFIG.Missions[id]
+	local prompt = pad:FindFirstChildOfClass("ProximityPrompt")
+	if not m or not prompt then return end
+	prompt.ActionText = m.prompt
+	prompt.HoldDuration = 0.3
+	prompt.Triggered:Connect(function(player)
+		startMission(player, id, pad)
+	end)
+end
+
+for _, pad in ipairs(CollectionService:GetTagged("MissionPad")) do hookPad(pad) end
+CollectionService:GetInstanceAddedSignal("MissionPad"):Connect(hookPad)
+
+-- Gates stay solid on the server; the HUD opens them per player
+for _, gate in ipairs(CollectionService:GetTagged("BorderGate")) do gate.CanCollide = true end
+if #CollectionService:GetTagged("BorderGate") == 0 then
+	warn("[DeCero] No border gates found. Run Map Builder v2 first.")
+end
+
+local function isFightDay()
+	local fd = CONFIG.FightDay
+	if fd.force then return true end
+	local t = os.date("!*t")
+	return t.wday == fd.weekdayUTC and t.hour >= fd.startHourUTC and t.hour < fd.endHourUTC
+end
+
+task.spawn(function()
+	while true do
+		local now = isFightDay()
+		if event:GetAttribute("FightDay") ~= now then
+			event:SetAttribute("FightDay", now)
+			if now then
+				for _, p in ipairs(Players:GetPlayers()) do
+					notify(p, "¡ES DÍA DE LA PELEA! La arena está abierta. Todos a la frontera.")
+				end
+			end
+		end
+		task.wait(30)
+	end
+end)
+
+local function onPlayerAdded(player)
+	player.CharacterAdded:Connect(function(character)
+		addNameTag(player, character)
+	end)
+	loadPlayer(player)
+	if player.Character then addNameTag(player, player.Character) end
+end
+
+Players.PlayerAdded:Connect(onPlayerAdded)
+for _, p in ipairs(Players:GetPlayers()) do task.spawn(onPlayerAdded, p) end
+
+Players.PlayerRemoving:Connect(function(player)
+	active[player] = nil
+	savePlayer(player)
+	for _, v in ipairs(workspace:GetChildren()) do
+		if v:GetAttribute("OwnerUserId") == player.UserId then v:Destroy() end
+	end
+	data[player] = nil
+	passOwned[player] = nil
+end)
+
+game:BindToClose(function()
+	for _, p in ipairs(Players:GetPlayers()) do savePlayer(p) end
+end)
+
+task.spawn(function()
+	while true do
+		task.wait(CONFIG.AutosaveSeconds)
+		for _, p in ipairs(Players:GetPlayers()) do savePlayer(p) end
+	end
+end)
+
+print("[DeCero] Mission system v4.2 ready: " .. #CollectionService:GetTagged("MissionPad") .. " pads hooked")

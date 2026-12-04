@@ -1,0 +1,435 @@
+--[[
+  DE CERO A STREAMER - Starter Moped (server)
+
+  WHERE IT GOES: ServerScriptService > insert a NEW Script (keep your mission Script too) > name it "VehicleServer" > paste this.
+  Goes together with the VehicleClient LocalScript.
+
+  WHAT IT DOES
+  - Every player gets a free starter motoneta (orange for Pochos, green for Plebes).
+  - Tap the MOTO button: it appears next to you and you hop on. Tap GUARDAR to put it away.
+  - One moped per player. Jump to get off. It disappears when you leave the game,
+    or when you take out your truck from the Lote de Trocas.
+  Tune speed and handling in the VehicleClient CONFIG.
+
+  v3 OFF-ROAD RENTALS: the Renta Off-Road stand in Los Mochis (from the Los Mochis v4.1 script).
+  Walk up to a RENTA post and hold E: you get that Razer / Canam / Cuatrimoto / Arenero at the dunes
+  for RENTAL_MINUTES. It replaces your moped while you have it (GUARDAR returns it). Free for now.
+
+  v2 FIX (sinking / stuck moped):
+  - The spawn spot ignores see-through or walk-through parts (decorations, invisible floors)
+    and only lands on real solid ground or terrain.
+  - It checks the spot is free before placing it; if not, it tries other spots around you.
+  - The moped now hovers on the ground like a real suspension (the client does this),
+    so it can't sink into floors, terrain or thin parts.
+]]
+
+local Players = game:GetService("Players")
+local ReplicatedStorage = game:GetService("ReplicatedStorage")
+local CollectionService = game:GetService("CollectionService")
+
+local RENTAL_MINUTES = 10
+
+local COOLDOWN = 3 -- seconds between spawns
+
+local event = ReplicatedStorage:FindFirstChild("VehicleEvent")
+if not event then
+	event = Instance.new("RemoteEvent")
+	event.Name = "VehicleEvent"
+	event.Parent = ReplicatedStorage
+end
+
+local COLORS = {
+	McAllen = Color3.fromRGB(235, 110, 30),
+	Mochis = Color3.fromRGB(60, 170, 70),
+	[""] = Color3.fromRGB(230, 230, 230),
+}
+
+local mopeds = {}   -- [player] = model
+local lastSpawn = {} -- [player] = os.clock()
+
+local function notify(player, text)
+	event:FireClient(player, "toast", text)
+end
+
+---------------------------------------------------------------------
+-- Build the moped (all parts are placed relative to `base`, the chassis center)
+---------------------------------------------------------------------
+local function buildMoped(base, color, ownerId)
+	local m = Instance.new("Model")
+	m.Name = "Motoneta"
+	pcall(function() m.ModelStreamingMode = Enum.ModelStreamingMode.Atomic end)
+	m:SetAttribute("OwnerUserId", ownerId)
+
+	local parts = {}
+	local function p(name, size, offset, props)
+		props = props or {}
+		local part = Instance.new("Part")
+		part.Name = name
+		part.Size = size
+		part.CFrame = base * offset
+		part.Anchored = true
+		part.TopSurface = Enum.SurfaceType.Smooth
+		part.BottomSurface = Enum.SurfaceType.Smooth
+		part.Material = props.Material or Enum.Material.SmoothPlastic
+		part.Color = props.Color or Color3.fromRGB(30, 30, 30)
+		if props.Shape then part.Shape = props.Shape end
+		if props.Transparency then part.Transparency = props.Transparency end
+		if props.noCollide then
+			part.CanCollide = false
+			part.CanTouch = false
+			part.CanQuery = false
+			part.Massless = true
+		end
+		part.Parent = m
+		table.insert(parts, part)
+		return part
+	end
+
+	-- chassis (floorboard) + sliding collider balls (the moped glides; the client script drives it)
+	local chassis = p("Chassis", Vector3.new(1.6, 0.4, 4.6), CFrame.new(0, 0, 0), { Color = Color3.fromRGB(40, 40, 44) })
+	local slick = PhysicalProperties.new(0.7, 0, 0, 100, 1)
+	for _, z in ipairs({ -2.1, 2.1 }) do
+		local ball = p("Collider", Vector3.new(2.2, 2.2, 2.2), CFrame.new(0, -0.05, z), { Shape = Enum.PartType.Ball, Transparency = 1 })
+		ball.CustomPhysicalProperties = slick
+		ball.CanQuery = false
+	end
+
+	-- visual wheels
+	for _, z in ipairs({ -2.1, 2.1 }) do
+		p("Tire", Vector3.new(0.5, 2.4, 2.4), CFrame.new(0, -0.15, z), { Shape = Enum.PartType.Cylinder, Color = Color3.fromRGB(20, 20, 20), noCollide = true })
+		p("Rim", Vector3.new(0.55, 1.2, 1.2), CFrame.new(0, -0.15, z), { Shape = Enum.PartType.Cylinder, Color = Color3.fromRGB(200, 200, 205), Material = Enum.Material.Metal, noCollide = true })
+	end
+
+	-- body
+	p("RearBody", Vector3.new(1.8, 1.4, 2.4), CFrame.new(0, 0.9, 1.1), { Color = color, noCollide = true })
+	p("RearFender", Vector3.new(0.9, 0.3, 1.8), CFrame.new(0, 0.95, 2.3), { Color = color, noCollide = true })
+	p("TailLight", Vector3.new(0.8, 0.3, 0.2), CFrame.new(0, 1.2, 2.32), { Color = Color3.fromRGB(255, 40, 40), Material = Enum.Material.Neon, noCollide = true })
+	p("FrontShield", Vector3.new(1.6, 2.2, 0.4), CFrame.new(0, 1.2, -1.9) * CFrame.Angles(math.rad(-12), 0, 0), { Color = color, noCollide = true })
+	p("FrontFender", Vector3.new(0.8, 0.3, 1.4), CFrame.new(0, 1.05, -2.1), { Color = color, noCollide = true })
+	p("Column", Vector3.new(0.4, 2.2, 0.4), CFrame.new(0, 1.6, -2.15) * CFrame.Angles(math.rad(-15), 0, 0), { Color = Color3.fromRGB(60, 60, 64), noCollide = true })
+	p("Handlebar", Vector3.new(2.6, 0.25, 0.25), CFrame.new(0, 2.75, -1.9), { Color = Color3.fromRGB(30, 30, 30), noCollide = true })
+	p("Headlight", Vector3.new(0.8, 0.6, 0.3), CFrame.new(0, 2.35, -2.25), { Color = Color3.fromRGB(255, 250, 220), Material = Enum.Material.Neon, noCollide = true })
+	p("Mirror", Vector3.new(0.4, 0.4, 0.1), CFrame.new(-1.1, 3.2, -1.9), { Color = Color3.fromRGB(180, 200, 210), Material = Enum.Material.Glass, noCollide = true })
+	p("Mirror", Vector3.new(0.4, 0.4, 0.1), CFrame.new(1.1, 3.2, -1.9), { Color = Color3.fromRGB(180, 200, 210), Material = Enum.Material.Glass, noCollide = true })
+
+	-- seat
+	local seat = Instance.new("VehicleSeat")
+	seat.Name = "Seat"
+	seat.Size = Vector3.new(1.4, 0.5, 2)
+	seat.CFrame = base * CFrame.new(0, 1.75, 0.9)
+	seat.Anchored = true
+	seat.Color = Color3.fromRGB(25, 25, 25)
+	seat.Material = Enum.Material.Fabric
+	seat.TopSurface = Enum.SurfaceType.Smooth
+	seat.MaxSpeed = 0
+	seat.Torque = 0
+	seat.HeadsUpDisplay = false
+	seat.Massless = true
+	seat:SetAttribute("IsMoped", true)
+	m:SetAttribute("IsMoped", true)
+	seat:SetAttribute("OwnerUserId", ownerId)
+	seat.Parent = m
+	table.insert(parts, seat)
+
+	-- movers (the driver's client sets these every frame)
+	local att = Instance.new("Attachment")
+	att.Name = "DriveAttachment"
+	att.Parent = chassis
+
+	local lv = Instance.new("LinearVelocity")
+	lv.Name = "DriveVelocity"
+	lv.Attachment0 = att
+	lv.RelativeTo = Enum.ActuatorRelativeTo.World
+	lv.VelocityConstraintMode = Enum.VelocityConstraintMode.Vector
+	lv.ForceLimitMode = Enum.ForceLimitMode.PerAxis
+	lv.MaxAxesForce = Vector3.new(40000, 0, 40000) -- no vertical force, so gravity still works
+	lv.VectorVelocity = Vector3.zero
+	lv.Parent = chassis
+
+	local ao = Instance.new("AlignOrientation")
+	ao.Name = "DriveAlign"
+	ao.Mode = Enum.OrientationAlignmentMode.OneAttachment
+	ao.Attachment0 = att
+	ao.MaxTorque = 1e6
+	ao.Responsiveness = 35
+	ao.CFrame = base - base.Position
+	ao.Parent = chassis
+
+	-- weld everything to the chassis, then unanchor
+	for _, part in ipairs(parts) do
+		if part ~= chassis then
+			local w = Instance.new("WeldConstraint")
+			w.Part0 = chassis
+			w.Part1 = part
+			w.Parent = chassis
+		end
+	end
+	for _, part in ipairs(parts) do part.Anchored = false end
+
+	m.PrimaryPart = chassis
+
+	-- stop gliding when nobody is driving
+	seat:GetPropertyChangedSignal("Occupant"):Connect(function()
+		if not seat.Occupant then lv.VectorVelocity = Vector3.zero end
+	end)
+
+	return m, seat, chassis
+end
+
+---------------------------------------------------------------------
+-- Spawn / despawn
+---------------------------------------------------------------------
+local function despawn(player)
+	local m = mopeds[player]
+	if m then m:Destroy() end
+	mopeds[player] = nil
+	player:SetAttribute("HasMoped", false)
+end
+
+local function spawnFor(player)
+	local now = os.clock()
+	if lastSpawn[player] and now - lastSpawn[player] < COOLDOWN then return end
+	lastSpawn[player] = now
+
+	local char = player.Character
+	local root = char and char:FindFirstChild("HumanoidRootPart")
+	local humanoid = char and char:FindFirstChildOfClass("Humanoid")
+	if not root or not humanoid or humanoid.Health <= 0 then return end
+
+	local look = root.CFrame.LookVector
+	local yaw = math.atan2(-look.X, -look.Z)
+	local yawCF = CFrame.Angles(0, yaw, 0)
+
+	-- find solid ground next to you (skips decorations, invisible floors and anything you can walk through)
+	local exclude = { char }
+	for _, mm in pairs(mopeds) do table.insert(exclude, mm) end
+
+	local function solidGround(origin)
+		local params = RaycastParams.new()
+		params.FilterType = Enum.RaycastFilterType.Exclude
+		params.IgnoreWater = false
+		local skip = table.clone(exclude)
+		for _ = 1, 12 do
+			params.FilterDescendantsInstances = skip
+			local hit = workspace:Raycast(origin, Vector3.new(0, -60, 0), params)
+			if not hit then return nil end
+			local inst = hit.Instance
+			if inst:IsA("Terrain") or (inst.CanCollide and inst.Transparency < 0.95) then
+				return hit
+			end
+			table.insert(skip, inst)
+		end
+		return nil
+	end
+
+	-- is the space for the moped free of walls, cars, posts...?
+	local function spotFree(groundPos)
+		local op = OverlapParams.new()
+		op.FilterType = Enum.RaycastFilterType.Exclude
+		op.FilterDescendantsInstances = exclude
+		op.RespectCanCollide = true
+		local cf = CFrame.new(groundPos + Vector3.new(0, 2.2, 0)) * yawCF
+		local hits = workspace:GetPartBoundsInBox(cf, Vector3.new(2.4, 3, 5.2), op)
+		return #hits == 0
+	end
+
+	local hit
+	for _, off in ipairs({ Vector3.new(4, 0, 0), Vector3.new(-4, 0, 0), Vector3.new(0, 0, 5), Vector3.new(0, 0, -5), Vector3.new(6, 0, 4), Vector3.new(-6, 0, 4), Vector3.new(0, 0, 0) }) do
+		local origin = (CFrame.new(root.Position) * yawCF * CFrame.new(off)).Position + Vector3.new(0, 6, 0)
+		local h = solidGround(origin)
+		if h and h.Material ~= Enum.Material.Water and h.Position.Y > root.Position.Y - 12 and spotFree(h.Position) then
+			hit = h
+			break
+		end
+	end
+	if not hit then
+		notify(player, "Aquí no cabe la moto. Busca un lugar abierto en el piso.")
+		return
+	end
+
+	despawn(player)
+	local origin2 = player:GetAttribute("Origin") or ""
+	local color = COLORS[origin2] or COLORS[""]
+	local base = CFrame.new(hit.Position + Vector3.new(0, 1.6, 0)) * yawCF
+	local m, seat, chassis = buildMoped(base, color, player.UserId)
+	m.Parent = workspace
+	pcall(function() chassis:SetNetworkOwner(player) end)
+	mopeds[player] = m
+	player:SetAttribute("HasMoped", true)
+
+	-- clean up if it gets destroyed some other way (for example, when the truck spawns)
+	m.AncestryChanged:Connect(function(_, parent)
+		if parent == nil and mopeds[player] == m then
+			mopeds[player] = nil
+			if player.Parent then player:SetAttribute("HasMoped", false) end
+		end
+	end)
+
+	task.delay(0.15, function()
+		if seat.Parent and humanoid.Parent and humanoid.Health > 0 then
+			humanoid.Sit = false
+			seat:Sit(humanoid)
+		end
+	end)
+end
+
+event.OnServerEvent:Connect(function(player, action)
+	if action == "spawn" then
+		spawnFor(player)
+	elseif action == "despawn" then
+		despawn(player)
+	end
+end)
+
+Players.PlayerRemoving:Connect(function(player)
+	despawn(player)
+	lastSpawn[player] = nil
+end)
+
+---------------------------------------------------------------------
+-- Off-road rentals
+---------------------------------------------------------------------
+local function findDisplay(kind)
+	for _, m in ipairs(workspace:GetDescendants()) do
+		if m:IsA("Model") and m:GetAttribute("IsRentalDisplay") and m:GetAttribute("RentalKind") == kind then return m end
+	end
+	return nil
+end
+
+local function exitSpot(size, exclude)
+	local op = OverlapParams.new()
+	op.FilterType = Enum.RaycastFilterType.Exclude
+	op.FilterDescendantsInstances = exclude
+	op.RespectCanCollide = true
+	for _, pad in ipairs(CollectionService:GetTagged("RentalExit")) do
+		local yaw = math.rad(pad:GetAttribute("Yaw") or 0)
+		local ground = pad.Position.Y
+		local cf = CFrame.new(pad.Position.X, ground, pad.Position.Z) * CFrame.Angles(0, yaw, 0)
+		local hits = workspace:GetPartBoundsInBox(cf + Vector3.new(0, size.Y / 2 + 0.6, 0), size, op)
+		if #hits == 0 then return cf end
+	end
+	return nil
+end
+
+local function rentFor(player, kind)
+	local now = os.clock()
+	if lastSpawn[player] and now - lastSpawn[player] < COOLDOWN then return end
+	local char = player.Character
+	local humanoid = char and char:FindFirstChildOfClass("Humanoid")
+	if not humanoid or humanoid.Health <= 0 then return end
+	local display = findDisplay(kind)
+	if not display then notify(player, "Ese vehículo no está disponible.") return end
+	lastSpawn[player] = now
+
+	local _, ext = display:GetBoundingBox()
+	local exclude = { char }
+	for _, mm in pairs(mopeds) do table.insert(exclude, mm) end
+	local spot = exitSpot(Vector3.new(math.max(ext.X, ext.Z) * 0.6, ext.Y, math.max(ext.X, ext.Z)), exclude)
+	if not spot then notify(player, "La salida está ocupada, espera tantito.") return end
+
+	despawn(player)
+	local m = display:Clone()
+	m.Name = "Renta_" .. kind .. "_" .. player.Name
+	m:SetAttribute("IsRentalDisplay", nil)
+	m:SetAttribute("IsMoped", true)
+	m:SetAttribute("OwnerUserId", player.UserId)
+	pcall(function() m.ModelStreamingMode = Enum.ModelStreamingMode.Atomic end)
+	local chassis = m:FindFirstChild("Chassis")
+	local seat = m:FindFirstChild("Seat")
+	if not (chassis and seat) then m:Destroy() return end
+	-- place it: the display is parked with its wheels on the lot; keep the same height above the ground
+	local ride = m:GetAttribute("RideHeight") or 2
+	local rel = chassis.CFrame:ToObjectSpace(m:GetPivot())
+	m:PivotTo((spot * CFrame.new(0, ride + 0.4, 0)) * rel)
+
+	seat.Disabled = false
+	seat:SetAttribute("IsMoped", true)
+	seat:SetAttribute("OwnerUserId", player.UserId)
+	local passenger = m:FindFirstChild("Pasajero")
+	if passenger then passenger.Disabled = false end
+
+	local att = Instance.new("Attachment")
+	att.Name = "DriveAttachment"
+	att.Parent = chassis
+	local lv = Instance.new("LinearVelocity")
+	lv.Name = "DriveVelocity"
+	lv.Attachment0 = att
+	lv.RelativeTo = Enum.ActuatorRelativeTo.World
+	lv.VelocityConstraintMode = Enum.VelocityConstraintMode.Vector
+	lv.ForceLimitMode = Enum.ForceLimitMode.PerAxis
+	lv.MaxAxesForce = Vector3.new(60000, 0, 60000)
+	lv.VectorVelocity = Vector3.zero
+	lv.Parent = chassis
+	local ao = Instance.new("AlignOrientation")
+	ao.Name = "DriveAlign"
+	ao.Mode = Enum.OrientationAlignmentMode.OneAttachment
+	ao.Attachment0 = att
+	ao.MaxTorque = 2e6
+	ao.Responsiveness = 30
+	ao.CFrame = chassis.CFrame - chassis.Position
+	ao.Parent = chassis
+	for _, d in ipairs(m:GetDescendants()) do
+		if d:IsA("BasePart") and d ~= chassis then
+			local w = Instance.new("WeldConstraint")
+			w.Part0 = chassis
+			w.Part1 = d
+			w.Parent = chassis
+		end
+	end
+	for _, d in ipairs(m:GetDescendants()) do
+		if d:IsA("BasePart") then d.Anchored = false end
+	end
+	m.PrimaryPart = chassis
+	seat:GetPropertyChangedSignal("Occupant"):Connect(function()
+		if not seat.Occupant then lv.VectorVelocity = Vector3.zero end
+	end)
+
+	m.Parent = workspace
+	pcall(function() chassis:SetNetworkOwner(player) end)
+	mopeds[player] = m
+	player:SetAttribute("HasMoped", true)
+	m.AncestryChanged:Connect(function(_, parent)
+		if parent == nil and mopeds[player] == m then
+			mopeds[player] = nil
+			if player.Parent then player:SetAttribute("HasMoped", false) end
+		end
+	end)
+	notify(player, "¡Listo! Tu " .. (m:GetAttribute("RentalName") or kind) .. " es tuyo por " .. RENTAL_MINUTES .. " minutos. A las dunas.")
+
+	task.delay(0.2, function()
+		if seat.Parent and humanoid.Parent and humanoid.Health > 0 then
+			humanoid.Sit = false
+			local root = char:FindFirstChild("HumanoidRootPart")
+			if root then root.CFrame = seat.CFrame + Vector3.new(0, 3, 0) end
+			seat:Sit(humanoid)
+		end
+	end)
+	task.delay(RENTAL_MINUTES * 60 - 30, function()
+		if m.Parent and mopeds[player] == m then notify(player, "Te quedan 30 segundos de renta.") end
+	end)
+	task.delay(RENTAL_MINUTES * 60, function()
+		if m.Parent and mopeds[player] == m then
+			notify(player, "Se acabó tu renta. ¡Vuelve pronto a Renta Off-Road El Ingenio!")
+			despawn(player)
+		end
+	end)
+end
+
+local function hookRentalPost(post)
+	if not post:IsA("BasePart") or post:FindFirstChild("RentarPrompt") then return end
+	local kind = post:GetAttribute("RentalKind")
+	if not kind then return end
+	local prompt = Instance.new("ProximityPrompt")
+	prompt.Name = "RentarPrompt"
+	prompt.ActionText = "Rentar " .. kind
+	prompt.ObjectText = "Renta Off-Road · " .. RENTAL_MINUTES .. " min"
+	prompt.HoldDuration = 0.4
+	prompt.MaxActivationDistance = 10
+	prompt.RequiresLineOfSight = false
+	prompt.Parent = post
+	prompt.Triggered:Connect(function(player) rentFor(player, kind) end)
+end
+for _, post in ipairs(CollectionService:GetTagged("RentalPost")) do hookRentalPost(post) end
+CollectionService:GetInstanceAddedSignal("RentalPost"):Connect(hookRentalPost)
+
+print("[DeCero] Starter moped + off-road rentals ready (v3)")

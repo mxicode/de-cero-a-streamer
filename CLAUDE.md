@@ -28,6 +28,12 @@ Poll the returned task path with GET until `state` is COMPLETE or FAILED and rea
 - Tested on the test place (2026-12-04): unchanged upload, Lune round trip, added part, and a `src/` script change all matched the live place in game except the planned change. Known Lune quirks are listed in `map-edits/pipeline/README.md`.
 - The published place can lag behind the repo: Rojo syncs `src/` into Studio, but the live place only has what was last published (on 2026-12-04 it had an older `RojoTest` comment than `main`).
 
+## Script layout (since 2026-12-04)
+- `src/place/<place path>/` holds the game's scripts exported from the live place; each is mapped in `default.project.json` by its own node (`$path` file + `$ignoreUnknownInstances: true`). Never map place locations with a folder `$path`: Rojo would delete everything there that is not in the repo.
+- `src/_backups/` is an archive of the `*_backup` copies (duplicate names), not synced. Roblox standard scripts (PlayerModule, RbxCharacterSounds) are added at runtime and are not in the repo.
+- Any change to `default.project.json` must pass `map-edits/pipeline/rojo_check.luau` against a fresh download first.
+- Studio can hold unpublished edits that are newer than the published place. Rojo overwrites Studio's copy of every mapped script, so check with Eze before mapping scripts he may be editing in Studio.
+
 ## Place file pipeline: required checks (every time)
 Test place for dry runs: `78689508614588` (same universe). Full commands: `map-edits/pipeline/README.md`.
 1. **Download fresh first** (`download.sh`). Never edit an older copy; note the revision you started from.
