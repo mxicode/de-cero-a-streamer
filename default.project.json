@@ -4,17 +4,170 @@
     "$className": "DataModel",
     "ReplicatedStorage": {
       "$className": "ReplicatedStorage",
-      "Shared": { "$path": "src/shared" }
+      "Shared": {
+        "$path": "src/shared"
+      }
     },
     "ServerScriptService": {
       "$className": "ServerScriptService",
-      "Server": { "$path": "src/server" }
+      "Server": {
+        "$path": "src/server"
+      },
+      "futbol1v1": {
+        "$path": "src/place/ServerScriptService/futbol1v1.server.luau",
+        "$ignoreUnknownInstances": true
+      },
+      "Streaming": {
+        "$path": "src/place/ServerScriptService/Streaming.server.luau",
+        "$ignoreUnknownInstances": true
+      },
+      "AnimacionSpeedingVibes": {
+        "$path": "src/place/ServerScriptService/AnimacionSpeedingVibes.server.luau",
+        "$ignoreUnknownInstances": true
+      },
+      "ColisionVehiculos": {
+        "$path": "src/place/ServerScriptService/ColisionVehiculos.server.luau",
+        "$ignoreUnknownInstances": true
+      },
+      "SpeedingVibesGarage": {
+        "$path": "src/place/ServerScriptService/SpeedingVibesGarage.server.luau",
+        "$ignoreUnknownInstances": true
+      },
+      "BurnoutArena": {
+        "$path": "src/place/ServerScriptService/BurnoutArena.server.luau",
+        "$ignoreUnknownInstances": true
+      },
+      "ArranconesCarrera": {
+        "$path": "src/place/ServerScriptService/ArranconesCarrera.server.luau",
+        "$ignoreUnknownInstances": true
+      },
+      "RaptorGratis": {
+        "$path": "src/place/ServerScriptService/RaptorGratis.server.luau",
+        "$ignoreUnknownInstances": true
+      },
+      "TrafficSignals": {
+        "$path": "src/place/ServerScriptService/TrafficSignals.server.luau",
+        "$ignoreUnknownInstances": true
+      },
+      "DayNightCycle": {
+        "$path": "src/place/ServerScriptService/DayNightCycle.server.luau",
+        "$ignoreUnknownInstances": true
+      },
+      "vehicleServer": {
+        "$path": "src/place/ServerScriptService/vehicleServer.server.luau",
+        "$ignoreUnknownInstances": true
+      },
+      "MissionSystem": {
+        "$path": "src/place/ServerScriptService/MissionSystem.server.luau",
+        "$ignoreUnknownInstances": true
+      }
     },
     "StarterPlayer": {
       "$className": "StarterPlayer",
       "StarterPlayerScripts": {
         "$className": "StarterPlayerScripts",
-        "Client": { "$path": "src/client" }
+        "Client": {
+          "$path": "src/client"
+        },
+        "HUD menu": {
+          "$path": "src/place/StarterPlayer/StarterPlayerScripts/HUD menu.client.luau",
+          "$ignoreUnknownInstances": true
+        },
+        "StreamHUDv2": {
+          "$path": "src/place/StarterPlayer/StarterPlayerScripts/StreamHUDv2.client.luau",
+          "$ignoreUnknownInstances": true
+        },
+        "futbol controls": {
+          "$path": "src/place/StarterPlayer/StarterPlayerScripts/futbol controls.client.luau",
+          "$ignoreUnknownInstances": true
+        },
+        "CarPicker": {
+          "$path": "src/place/StarterPlayer/StarterPlayerScripts/CarPicker.client.luau",
+          "$ignoreUnknownInstances": true
+        },
+        "GarageUI": {
+          "$path": "src/place/StarterPlayer/StarterPlayerScripts/GarageUI.client.luau",
+          "$ignoreUnknownInstances": true
+        },
+        "FuenteShowClient": {
+          "$path": "src/place/StarterPlayer/StarterPlayerScripts/FuenteShowClient.client.luau",
+          "$ignoreUnknownInstances": true
+        },
+        "vehicle client": {
+          "$path": "src/place/StarterPlayer/StarterPlayerScripts/vehicle client.client.luau",
+          "$ignoreUnknownInstances": true
+        },
+        "mission hud": {
+          "$path": "src/place/StarterPlayer/StarterPlayerScripts/mission hud.client.luau",
+          "$ignoreUnknownInstances": true
+        }
+      }
+    },
+    "ServerStorage": {
+      "$className": "ServerStorage",
+      "Vehicles": {
+        "$className": "Folder",
+        "MamalonaUsada": {
+          "$className": "Model",
+          "TrucaControl": {
+            "$path": "src/place/ServerStorage/Vehicles/MamalonaUsada/TrucaControl.server.luau",
+            "$ignoreUnknownInstances": true
+          }
+        },
+        "RazerXP": {
+          "$className": "Model",
+          "TrucaControl": {
+            "$path": "src/place/ServerStorage/Vehicles/RazerXP/TrucaControl.server.luau",
+            "$ignoreUnknownInstances": true
+          }
+        },
+        "Resortera": {
+          "$className": "Model",
+          "TrucaControl": {
+            "$path": "src/place/ServerStorage/Vehicles/Resortera/TrucaControl.server.luau",
+            "$ignoreUnknownInstances": true
+          }
+        },
+        "Pony": {
+          "$className": "Model",
+          "TrucaControl": {
+            "$path": "src/place/ServerStorage/Vehicles/Pony/TrucaControl.server.luau",
+            "$ignoreUnknownInstances": true
+          }
+        },
+        "Toro": {
+          "$className": "Model",
+          "TrucaControl": {
+            "$path": "src/place/ServerStorage/Vehicles/Toro/TrucaControl.server.luau",
+            "$ignoreUnknownInstances": true
+          }
+        },
+        "OldPickup": {
+          "$className": "Model",
+          "TrucaControl": {
+            "$path": "src/place/ServerStorage/Vehicles/OldPickup/TrucaControl.server.luau",
+            "$ignoreUnknownInstances": true
+          }
+        }
+      }
+    },
+    "Workspace": {
+      "$className": "Workspace",
+      "Map": {
+        "$className": "Folder",
+        "LosMochis_v4": {
+          "$className": "Folder",
+          "4_Torre_Residencial": {
+            "$className": "Folder",
+            "TorreSanBernardo": {
+              "$className": "Model",
+              "ElevadorTorre": {
+                "$path": "src/place/Workspace/Map/LosMochis_v4/4_Torre_Residencial/TorreSanBernardo/ElevadorTorre.server.luau",
+                "$ignoreUnknownInstances": true
+              }
+            }
+          }
+        }
       }
     }
   }
