@@ -81,7 +81,11 @@ verify "$VER" "$W/compare_saved" || die "comparison not clean; NOT promoting (se
 step "6. Promote to Published"
 [ "${CONFIRM_PUBLISH:-}" = "$TGT" ] || { echo "CONFIRM_PUBLISH=$TGT not set: verified Saved version $VER left unpublished."; exit 0; }
 NOW=$(curl -sSf "https://apis.roblox.com/assets/v1/assets/$SRC" | python3 -I -c 'import json,sys;print(json.load(sys.stdin)["revisionId"])')
-[ "$NOW" = "$REV" ] || die "live place changed since download ($REV -> $NOW); start again"
+# Latest revision must be either the base we downloaded (Saved upload not counted yet) or exactly the
+# Saved version this run uploaded and verified. Anything else means someone else saved: start again.
+if [ "$NOW" = "$VER" ]; then echo "latest revision is $NOW = the Saved version this run uploaded and verified"
+elif [ "$NOW" = "$REV" ]; then echo "latest revision is still the base $REV"
+else die "latest revision is $NOW, expected $VER (this run's verified Saved upload) or base $REV; someone else saved, start again"; fi
 POUT=$("$D/upload.sh" "$TGT" "$W/edited.rbxl" Published) || die "publish failed: $POUT"
 echo "$POUT"; PVER=$(echo "$POUT" | head -1 | python3 -I -c 'import json,sys;print(json.load(sys.stdin)["versionNumber"])')
 
