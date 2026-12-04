@@ -1,0 +1,51 @@
+# Place file pipeline
+
+Edits the real place file safely: download, edit with Lune, check, upload as **Saved**, compare in game, and only then publish.
+Place files (`*.rbxl`) are never committed (they are in `.gitignore`). Keep them in a scratch folder outside the repo.
+
+IDs: universe `10772182760`, live place `136078190015044`, test place `78689508614588`.
+The API key is added by the proxy (Network Secret on `apis.roblox.com`). Never handle it.
+
+## One-time setup (per session)
+- Network: `fts.rbxcdn.com` must be allowed (place file downloads come from there).
+- Python libs: `pip install lz4 zstandard`
+- Lune (GitHub downloads are blocked, so build from crates.io; takes a few minutes):
+  `cargo install lune --locked --version 0.11.2 --root <scratch>/lune`
+
+## Files
+| File | What it does |
+|---|---|
+| `download.sh <placeId> <outDir>` | Fresh read-only download of the current place to `<outDir>/place.rbxl` (refuses a dir inside the repo). |
+| `apply_src.luau` | Lune: copy one `src/` script file into the place (`<in> <out> <src file> <instance path>`). |
+| `roundtrip.luau` | Lune: load and save with no change (tool test). |
+| `filecheck.py <original> <edited>` | File-level safety check. Exit 1 = do not upload. |
+| `inspect_file.py <file>` | Quick look: instance count, `workspace.Map`, `Map.Border`, LevelOfDetail. |
+| `upload.sh <placeId> <file> <Saved\|Published>` | Upload. Real place needs `ALLOW_REAL_PLACE=1`; Published needs `CONFIRM_PUBLISH=<placeId>`. |
+| `luau_run.sh <placeId> <version\|latest> <script>` | Run a Luau script with Luau Execution (nothing is saved) and print its logs. |
+| `compare.luau` / `compare.sh` | In-game comparison of the live place vs an uploaded version. Exit 0 = identical. |
+
+## Flow (example: push a `src/` script change into the place)
+```bash
+P=map-edits/pipeline; W=<scratch>/run1; LUNE=<scratch>/lune/bin/lune
+$P/download.sh 136078190015044 $W/live                       # 1. always download fresh first; note the revision
+mkdir -p $W/work
+$LUNE run $P/apply_src.luau $W/live/place.rbxl $W/work/edited.rbxl \
+  src/client/RojoTest.client.luau StarterPlayer.StarterPlayerScripts.Client.RojoTest   # 2. edit
+python3 -I $P/filecheck.py $W/live/place.rbxl $W/work/edited.rbxl                   # 3. must say RESULT: OK
+ALLOW_REAL_PLACE=1 $P/upload.sh 136078190015044 $W/work/edited.rbxl Saved           # 4. Saved first -> versionNumber N
+$P/compare.sh 136078190015044 <liveRevision> 136078190015044 <N> $W/compare          # 5. only planned diffs allowed
+# 6. only if step 5 shows nothing but the planned change, and the owner agreed:
+#    ALLOW_REAL_PLACE=1 CONFIRM_PUBLISH=136078190015044 $P/upload.sh 136078190015044 $W/work/edited.rbxl Published
+```
+For a dry run, upload to the test place `78689508614588` instead and compare live `<rev>` against test `<N>`.
+Note: in step 4 on the real place, "latest saved" becomes N, so later Luau Execution runs default to N.
+
+## Known Lune (rbx_binary 3.0.1) behaviour (checked 2026-12-04)
+- Drops properties stored with binary types newer than 0x22. Here: `Terrain.VoxelGridAssetContentMap` (0x23), allowed only while it is the known empty value (filecheck enforces this).
+- Writes `CustomPhysicalProperties` in the older format; values (incl. `AcousticAbsorption` = 1.0) survived here. A non-default `AcousticAbsorption` might not: compare.luau checks it.
+- Writes `Sound.RollOffMin/MaxDistance` under legacy names (`EmitterSize`, `xmlRead_MaxDistance_3`); values survive.
+- Snaps near-zero rotation values (e.g. -0 to 0), differences under 0.000001; compare.luau ignores those.
+- Reorders instances, changes tag storage and compression (file grows ~4.4 to ~5.8 MB). Harmless.
+
+## Older files
+`../001_*`: the first Luau Execution write test (Luau Execution edits are not saved).

@@ -8,8 +8,8 @@ Roblox game (McAllen + Los Mochis map, streamer mission game). Owner (Eze) works
 
 ## How changes reach the game
 1. **Scripts** live in `src/` (Rojo project, `default.project.json`). Commit and push to `main`. A Mac mini pulls GitHub every ~20s and Rojo syncs into Studio. Never run `rojo build` / `rojo upload` to overwrite the place: the map lives in the place file, not the repo, and an upload would erase it.
-2. **Map / place edits** go through Roblox Open Cloud Luau Execution against the place above. Write the Luau as a file under `tools/` or `map-edits/` and commit it, so every map change is recorded.
-3. **Publishing** is done through Open Cloud after the edit. Test edits first, then tell Eze what changed and how to test on his phone.
+2. **Map / place edits** go through the place file pipeline in `map-edits/pipeline/` (download, edit with Lune, upload, verify). Luau Execution is for read-only checks and dry runs, since its edits are not saved. Commit every edit script under `map-edits/` so each change is recorded.
+3. **Publishing** is the last step of the pipeline, only after a clean check. Then tell Eze what changed and how to test on his phone.
 
 ## Calling Roblox (no key handling)
 The API key is a Network Secret on `apis.roblox.com`. A proxy adds the `x-api-key` header automatically. Never ask for, print, store or commit the key. Just call:
@@ -24,8 +24,19 @@ Poll the returned task path with GET until `state` is COMPLETE or FAILED and rea
 - Luau Execution works (key + proxy OK). Each task runs in a fresh, throwaway copy of the latest saved version (task path shows `versions/<n>`). `print` output comes from GET `<task path>/logs`, not from `output`.
 - **Edits made by Luau Execution are NOT saved.** Test: created `workspace.ZZ_ClaudeTest`, version stayed 161, a following task could not find the part. There is no flag to save; `enableBinaryOutput` only serializes a table the script returns.
 - Saving/publishing through Open Cloud means uploading a full place file (Place Publishing API, `POST https://apis.roblox.com/universes/v1/10772182760/places/136078190015044/versions?versionType=Saved|Published`, body = .rbxl). Never upload a file that wasn't built from the current place: it would replace the map.
-- Downloading the current place via `apis.roblox.com/asset-delivery-api/v1/assetId/<placeId>` returns 403 "Scope not authorized" with the current key.
-- So right now: use Luau Execution for read-only checks and dry runs; persistent map edits need Studio on the Mac, or a download -> edit file -> upload pipeline once the key can download the place.
+- Downloading works (key has Assets read + legacy-asset manage): the asset-delivery API returns a link on `fts.rbxcdn.com`, which must be an allowed host.
+- Tested on the test place (2026-12-04): unchanged upload, Lune round trip, added part, and a `src/` script change all matched the live place in game except the planned change. Known Lune quirks are listed in `map-edits/pipeline/README.md`.
+- The published place can lag behind the repo: Rojo syncs `src/` into Studio, but the live place only has what was last published (on 2026-12-04 it had an older `RojoTest` comment than `main`).
+
+## Place file pipeline: required checks (every time)
+Test place for dry runs: `78689508614588` (same universe). Full commands: `map-edits/pipeline/README.md`.
+1. **Download fresh first** (`download.sh`). Never edit an older copy; note the revision you started from.
+2. Edit with Lune, then run `filecheck.py` (original vs edited). Anything but `RESULT: OK` = stop.
+3. **Upload as Saved first** (`upload.sh ... Saved`). Never upload straight to Published.
+4. **Verify with the in-game comparison** (`compare.sh` live revision vs the new Saved version). Every difference must be the planned change. Rotation differences under 0.000001 count as matching.
+5. **Promote to Published only if clean**: upload the same verified file with `Published`. Never publish on any unexpected difference: stop and report it to Eze instead.
+6. **Never commit place files** (`*.rbxl`, `*.rbxlx`) or the API key. Keep place files in a scratch folder outside the repo.
+7. Before publishing, check the live revision has not changed since step 1; if it has, start again from step 1.
 
 ## Open points
 - Limits on terrain and some properties in headless execution.
