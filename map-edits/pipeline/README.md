@@ -17,6 +17,8 @@ The API key is added by the proxy (Network Secret on `apis.roblox.com`). Never h
 |---|---|
 | `download.sh <placeId> <outDir>` | Fresh read-only download of the current place to `<outDir>/place.rbxl` (refuses a dir inside the repo). |
 | `apply_src.luau` | Lune: copy one `src/` script file into the place (`<in> <out> <src file> <instance path>`). |
+| `apply_project.luau` | Lune: apply every `src/` script per `default.project.json` (used by `deploy.sh`). |
+| `deploy.sh` | The whole flow in one command (see below). |
 | `roundtrip.luau` | Lune: load and save with no change (tool test). |
 | `filecheck.py <original> <edited>` | File-level safety check. Exit 1 = do not upload. |
 | `inspect_file.py <file>` | Quick look: instance count, `workspace.Map`, `Map.Border`, LevelOfDetail. |
@@ -24,7 +26,21 @@ The API key is added by the proxy (Network Secret on `apis.roblox.com`). Never h
 | `luau_run.sh <placeId> <version\|latest> <script>` | Run a Luau script with Luau Execution (nothing is saved) and print its logs. |
 | `compare.luau` / `compare.sh` | In-game comparison of the live place vs an uploaded version. Exit 0 = identical. |
 
-## Flow (example: push a `src/` script change into the place)
+## One command: `deploy.sh`
+Runs the whole flow for all `src/` scripts (per `default.project.json`): fresh download, apply, filecheck,
+upload Saved, in-game comparison (only the planned script changes may differ, and they must equal the repo),
+then promote to Published only if clean, and verify the published version.
+```bash
+# dry run on the test place (base = live place):
+LUNE=<scratch>/lune/bin/lune CONFIRM_PUBLISH=78689508614588 map-edits/pipeline/deploy.sh 136078190015044 78689508614588 <scratch>/deployN
+# real place (only when Eze agreed):
+LUNE=... ALLOW_REAL_PLACE=1 CONFIRM_PUBLISH=136078190015044 map-edits/pipeline/deploy.sh 136078190015044 136078190015044 <scratch>/deployN
+```
+Without `CONFIRM_PUBLISH` it stops after the verified Saved upload. It refuses uncommitted `src/` changes, never deletes
+instances (place-only scripts are reported as EXTRA), and stops if it would create new instances.
+Uploading a byte-identical file returns the existing version number instead of a new one.
+
+## Flow by hand (example: push one `src/` script change into the place)
 ```bash
 P=map-edits/pipeline; W=<scratch>/run1; LUNE=<scratch>/lune/bin/lune
 $P/download.sh 136078190015044 $W/live                       # 1. always download fresh first; note the revision
