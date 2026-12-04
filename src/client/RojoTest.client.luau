@@ -1,1 +1,1 @@
--- Temporary Rojo sync marker removed (Dec 2).
+-- Temporary Rojo sync marker removed (Dec 2). First Open Cloud deploy test.
