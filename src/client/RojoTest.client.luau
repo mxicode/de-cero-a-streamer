@@ -1,1 +1,1 @@
--- Temporary Rojo sync marker removed (Dec 2). Pipeline test 2 16:21.
+-- Temporary Rojo sync marker removed (Dec 2). Pipeline dry run Dec 4: Open Cloud upload test.
