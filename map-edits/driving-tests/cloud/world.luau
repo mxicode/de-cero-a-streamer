@@ -1,0 +1,426 @@
+-- Plays the part of a player's device in a throwaway copy of the place: a made-up player with a real character, keys,
+-- fingers and gamepad, and the frame loop. The game's own scripts run on top of it, unchanged except that a few
+-- services come from here. Roblox's physics does not run in Luau Execution, so `World.step` moves each vehicle by the
+-- force and torque the driving script asked for (plus gravity and a simple box against walls and ground).
+local RS, SS, Players = game:GetService("ReplicatedStorage"), game:GetService("ServerStorage"), game:GetService("Players")
+local World = { log = {}, bodies = {}, clock = 0, frames = 0, cost = 0 }
+
+local function Signal()
+	local s = { list = {} }
+	function s:Connect(f)
+		table.insert(s.list, f)
+		return { Disconnect = function() local i = table.find(s.list, f) if i then table.remove(s.list, i) end end }
+	end
+	function s:Fire(...) for _, f in ipairs(table.clone(s.list)) do f(...) end end
+	return s
+end
+World.Signal = Signal
+
+---------------------------------------------------------------------
+-- a player
+---------------------------------------------------------------------
+local function character(name)
+	local ok, ch = pcall(function() return Players:CreateHumanoidModelFromDescription(Instance.new("HumanoidDescription"), Enum.HumanoidRigType.R15) end)
+	if not ok then error("no character: " .. tostring(ch)) end
+	ch.Name = name
+	for _, d in ch:GetDescendants() do if d:IsA("LuaSourceContainer") then d:Destroy() end end
+	ch:PivotTo(CFrame.new(0, 200, 0))
+	ch.Parent = workspace
+	return ch
+end
+local function fakePlayer(name, id)
+	local attributes, signals = {}, {}
+	local gui = Instance.new("Folder") gui.Name = "Gui_" .. name gui.Parent = game:GetService("StarterGui")
+	local scripts = Instance.new("Folder") scripts.Name = "Scripts_" .. name scripts.Parent = RS
+	local pm = Instance.new("ModuleScript") pm.Name = "PlayerModule"
+	pm.Source = "local t = { on = true } t.GetControls = function() return { Enable = function() t.on = true end, Disable = function() t.on = false end } end return t"
+	pm.Parent = scripts
+	local p = { UserId = id, Name = name, DisplayName = name, Parent = Players, CharacterAdded = Signal(), Character = character(name) }
+	p.walk = require(pm)
+	function p:GetAttribute(n) return attributes[n] end
+	function p:SetAttribute(n, v) if attributes[n] ~= v then attributes[n] = v if signals[n] then signals[n]:Fire() end end end
+	function p:GetAttributeChangedSignal(n) signals[n] = signals[n] or Signal() return signals[n] end
+	function p:WaitForChild(n) return ({ PlayerGui = gui, PlayerScripts = scripts })[n] end
+	p.FindFirstChild = p.WaitForChild
+	return p
+end
+World.fakePlayer = fakePlayer
+
+---------------------------------------------------------------------
+-- the services the scripts use
+---------------------------------------------------------------------
+local mockScript = Instance.new("ModuleScript")
+mockScript.Name = "MOCK"
+mockScript.Source = "return {}"
+mockScript.Parent = RS
+local MOCK = require(mockScript)
+local me = fakePlayer("Tester", 777)
+me:SetAttribute("Origin", "Mochis")
+World.me, World.mock = me, MOCK
+MOCK.Players = { LocalPlayer = me, list = { me }, PlayerRemoving = Signal(), PlayerAdded = Signal() }
+function MOCK.Players:GetPlayers() return self.list end
+function MOCK.Players:GetPlayerFromCharacter(c) for _, p in self.list do if p.Character == c then return p end end return nil end
+MOCK.keys = {}
+function MOCK.now() return World.clock end
+MOCK.UIS = { TouchEnabled = OPT.TOUCH == "1", MouseEnabled = OPT.TOUCH ~= "1", GamepadEnabled = false, MouseBehavior = Enum.MouseBehavior.Default,
+	InputBegan = Signal(), InputEnded = Signal(), InputChanged = Signal(), TouchStarted = Signal(), TouchEnded = Signal() }
+function MOCK.UIS:IsKeyDown(k) return MOCK.keys[k] == true end
+function MOCK.UIS:GetFocusedTextBox() return nil end
+function MOCK.UIS:GetGamepadState() return MOCK.pad or {} end
+MOCK.Run = { PreSimulation = Signal() }
+function MOCK.Run:BindToRenderStep(_, _, f) MOCK.render = f end
+MOCK.CAS = { bound = 0 }
+function MOCK.CAS:BindActionAtPriority(name, f, touch, priority, ...) assert(type(f) == "function" and type(priority) == "number") self.bound += 1 end
+function MOCK.CAS:UnbindAction() self.bound = 0 end
+MOCK.Gui = { TouchControlsEnabled = true }
+function MOCK.Gui:GetGuiInset() return Vector2.new(0, 36), Vector2.zero end
+MOCK.sent = {}
+MOCK.event = { OnClientEvent = Signal(), OnServerEvent = Signal() }
+function MOCK.event:FireServer(...) table.insert(MOCK.sent, { ... }) self.OnServerEvent:Fire(me, ...) end
+function MOCK.event:FireClient(p, kind, text) table.insert(World.log, kind .. ": " .. tostring(text)) if p == me then self.OnClientEvent:Fire(kind, text) end end
+MOCK.relay = { OnServerEvent = Signal(), sent = 0 }
+function MOCK.relay:FireClient(player, model, state) self.sent += 1 if player.viewer then player.viewer:Fire(model, state) end end
+MOCK.state = { OnClientEvent = Signal(), OnServerEvent = Signal(), count = 0 }
+function MOCK.state:FireServer(b) self.count += 1 self.last = b MOCK.relay.OnServerEvent:Fire(me, b) end
+
+local HEAD = 'local MOCK = require(game:GetService("ReplicatedStorage"):WaitForChild("MOCK")) '
+local function prepare(text, extra)
+	for from, to in { Players = "MOCK.Players", UserInputService = "MOCK.UIS", RunService = "MOCK.Run", ContextActionService = "MOCK.CAS", GuiService = "MOCK.Gui" } do
+		text = string.gsub(text, 'game:GetService%("' .. from .. '"%)', to)
+	end
+	text = string.gsub(text, "os%.clock%(%)", "MOCK.now()") -- the test runs faster than real time
+	for from, to in extra or {} do
+		local a, b = string.find(text, from, 1, true)
+		assert(a, "text not found: " .. from)
+		text = string.sub(text, 1, a - 1) .. to .. string.sub(text, b + 1)
+	end
+	if string.sub(text, 1, 3) == "--!" then return text end
+	return HEAD .. text
+end
+World.prepare = prepare
+
+-- the shared modules, where the game has them
+local shared = RS:FindFirstChild("Shared") or Instance.new("Folder")
+shared.Name = "Shared" shared.Parent = RS
+local vehicleFolder = Instance.new("Folder") vehicleFolder.Name = "Vehicle"
+for path, text in SRC do
+	local name = string.match(path, "^src/shared/Vehicle/(%w+)%.luau$")
+	if name then
+		local m = Instance.new("ModuleScript")
+		m.Name = name
+		if name == "Setup" then -- the relay between players, with a remote the test can fire
+			m.Source = prepare(text, { ['Instance.new("UnreliableRemoteEvent")'] = "MOCK.relay", ['remote.Name = "VehicleState"\n'] = "\n", ['remote.Parent = ReplicatedStorage\n'] = "\n" })
+		else m.Source = prepare(text) end
+		m.Parent = vehicleFolder
+	end
+end
+vehicleFolder.Parent = shared
+World.Vehicle = vehicleFolder
+
+-- runs a Script or LocalScript of the game as if it had just started
+function World.run(path, parent, extra, tail)
+	local m = Instance.new("ModuleScript")
+	m.Name = "Run"
+	m.Source = prepare(SRC[path], extra) .. "\n" .. (tail or "") .. "\nreturn true"
+	m.Parent = parent
+	local ok, err = pcall(require, m)
+	if not ok then error(path .. ": " .. tostring(err)) end
+	return m
+end
+
+---------------------------------------------------------------------
+-- time and motion
+---------------------------------------------------------------------
+local camera = workspace.CurrentCamera
+if not camera then camera = Instance.new("Camera") camera.Parent = workspace workspace.CurrentCamera = camera end
+World.camera = camera
+
+local bodyParams = RaycastParams.new()
+bodyParams.RespectCanCollide, bodyParams.IgnoreWater = true, true
+pcall(function() bodyParams.CollisionGroup = "Vehiculos" end)
+function World.track(model)
+	local chassis = model:FindFirstChild("Chassis")
+	local b = { chassis = chassis, box = model:FindFirstChild("CuerpoColision"), hits = {}, supports = {} }
+	local folder = model:FindFirstChild("Suspension")
+	for _, w in folder and folder:GetChildren() or {} do if w.Name == "Support" then table.insert(b.supports, w) end end
+	World.bodies[model] = b
+	return b
+end
+local G = Vector3.new(0, workspace.Gravity, 0)
+World.walls = true
+
+-- the shapes that touch things: the body box, and the balls at the wheels (the hard stop of the suspension)
+local function touching(b, cf)
+	local list = {}
+	if b.box then table.insert(list, { name = "body", cf = cf * b.rest, box = b.box.Size }) end
+	for _, w in b.supports do
+		table.insert(list, { name = "ball", cf = cf * w.C0, ball = w.Part1.Size.X / 2 })
+	end
+	return list
+end
+
+local function move(model, b, dt)
+	local chassis = b.chassis
+	if not (chassis and chassis.Parent) then World.bodies[model] = nil return end
+	if chassis.Anchored then return end
+	local force, torque = chassis:FindFirstChild("DriveForce"), chassis:FindFirstChild("DriveTorque")
+	if not force then return end -- parked: it stands on its supports
+	local m = chassis.AssemblyMass
+	local v, w = chassis.AssemblyLinearVelocity, chassis.AssemblyAngularVelocity
+	local cf, com = chassis.CFrame, chassis.AssemblyCenterOfMass
+	local skip = { model }
+	for _, p in MOCK.Players.list do table.insert(skip, p.Character) end
+	for other in World.bodies do table.insert(skip, other) end
+	bodyParams.FilterDescendantsInstances = skip
+	-- like Roblox: the same push for the whole frame, in four small steps
+	local h = dt / 4
+	for _ = 1, 4 do
+		v += (force.Force / m - G) * h
+		w += chassis:TorqueToAngularAcceleration(torque.Torque, w) * h
+		local out = Vector3.zero -- keeps the shapes from sinking in
+		if World.walls then
+			for _, s in touching(b, cf) do
+				local r0 = s.cf.Position - com
+				local travel = (v + w:Cross(r0)) * h
+				local len = travel.Magnitude
+				if len < 1e-4 then continue end
+				local dir = travel / len
+				-- start a little back, so a shape that already touches still finds the surface
+				local back, reach = 0.15, len + 0.15 + 0.02
+				local hit
+				if s.box then hit = workspace:Blockcast(s.cf - dir * back, s.box, dir * reach, bodyParams)
+				else hit = workspace:Spherecast(s.cf.Position - dir * back, s.ball, dir * reach, bodyParams) end
+				if hit then
+					local n = hit.Normal
+					local r = hit.Position - com
+					local vn = (v + w:Cross(r)):Dot(n)
+					if vn < 0 then
+						-- a push at the contact point, against the car's own weight and turning resistance
+						local alpha = chassis:TorqueToAngularAcceleration(r:Cross(n) * m, Vector3.zero)
+						local j = -vn / (1 + alpha:Cross(r):Dot(n))
+						v += n * j
+						w += alpha * j
+						local deep = (len - (hit.Distance - back)) * -dir:Dot(n)
+						if deep > 0 then out += n * math.max(0, math.min(deep, 0.5) - math.max(0, out:Dot(n))) end
+						b.worst = math.max(b.worst or 0, j)
+						local key = (s.ball and "ball:" or "") .. hit.Instance.Name
+						b.hits[key] = (b.hits[key] or 0) + 1
+						if World.onHit then World.onHit(model, b, hit, j, v, s) end
+					end
+				end
+			end
+		end
+		local turn = w.Magnitude > 1e-6 and CFrame.fromAxisAngle(w.Unit, w.Magnitude * h) or CFrame.identity
+		local com2 = com + v * h + out * 0.5
+		cf = CFrame.new(com2) * turn * (cf - com)
+		com = com2
+	end
+	chassis.CFrame = cf
+	chassis.AssemblyLinearVelocity = v
+	chassis.AssemblyAngularVelocity = w
+end
+
+World.move = move
+function World.step(dt)
+	World.clock += dt
+	World.frames += 1
+	local t = os.clock()
+	MOCK.Run.PreSimulation:Fire(dt)
+	World.cost += os.clock() - t
+	for model, b in World.bodies do
+		if not b.rest and b.box then b.rest = b.chassis.CFrame:ToObjectSpace(b.box.CFrame) end
+		move(model, b, dt)
+	end
+	if MOCK.render then
+		local t2 = os.clock()
+		MOCK.render(dt)
+		World.draw = (World.draw or 0) + os.clock() - t2
+	end
+end
+
+-- the ground under a point
+function World.floor(x, z, from)
+	local p = RaycastParams.new()
+	p.RespectCanCollide, p.IgnoreWater = true, true
+	local skip = {}
+	for m in World.bodies do table.insert(skip, m) end
+	for _, pl in MOCK.Players.list do table.insert(skip, pl.Character) end
+	p.FilterDescendantsInstances = skip
+	local r = workspace:Raycast(Vector3.new(x, from or World.top or 60, z), Vector3.new(0, -140, 0), p)
+	return r and r.Position.Y or 0, r
+end
+
+-- a big empty floor high above the map
+function World.slab()
+	for x = -1, 1 do
+		for z = -1, 1 do
+			local p = Instance.new("Part")
+			p.Name, p.Anchored, p.Material = "PisoDePrueba", true, Enum.Material.Asphalt
+			p.Size, p.Position = Vector3.new(2000, 10, 2000), Vector3.new(x * 2000, 395, z * 2000)
+			p.Parent = workspace
+		end
+	end
+	World.top = 440
+end
+
+function World.key(k, on) MOCK.keys[Enum.KeyCode[k]] = on or nil end
+function World.tap(k)
+	MOCK.UIS.InputBegan:Fire({ KeyCode = Enum.KeyCode[k], UserInputType = Enum.UserInputType.Keyboard, UserInputState = Enum.UserInputState.Begin }, false)
+end
+function World.release() table.clear(MOCK.keys) end
+-- getting out: the Humanoid does not step here and never lets go of the seat, so the player continues as a twin
+-- standing where a character that just got up would be
+function World.stand(player)
+	local old = player.Character
+	local seat = old:FindFirstChildOfClass("Humanoid").SeatPart
+	local at = old:GetPivot()
+	if seat then
+		local w = seat:FindFirstChild("SeatWeld")
+		if w then w:Destroy() end
+	end
+	player.Character = character(old.Name)
+	player.Character:PivotTo(at + Vector3.new(0, 2, 0))
+	old:Destroy()
+end
+
+-- drives the car you sit in along a list of points { x, z } with the gamepad. Calls watch(car, t) every frame.
+function World.pad(steer, gas, brake, buttons)
+	local x = math.abs(steer) < 0.004 and 0 or math.sign(steer) * (0.12 + 0.86 * math.min(1, math.abs(steer)) ^ (1 / 1.5))
+	MOCK.UIS.GamepadEnabled = true
+	MOCK.pad = {
+		{ KeyCode = Enum.KeyCode.Thumbstick1, Position = Vector3.new(x, 0, 0), UserInputState = Enum.UserInputState.Change },
+		{ KeyCode = Enum.KeyCode.ButtonR2, Position = Vector3.new(0, 0, gas), UserInputState = Enum.UserInputState.Change },
+		{ KeyCode = Enum.KeyCode.ButtonL2, Position = Vector3.new(0, 0, brake), UserInputState = Enum.UserInputState.Change },
+	}
+	for _, b in buttons or {} do table.insert(MOCK.pad, { KeyCode = Enum.KeyCode[b], Position = Vector3.new(0, 0, 1), UserInputState = Enum.UserInputState.Begin }) end
+end
+function World.follow(client, route, dt, watch, limit)
+	local pts, idx, t, off = route.pts, 2, 0, 0
+	while t < (limit or 90) do
+		local car = client.car()
+		if not car then return "NO CAR", t, off end
+		local cf = car.chassis.CFrame * car.rig.frame
+		local pos, right, fwd = cf.Position, cf.RightVector, cf.LookVector
+		local sp = car.chassis.AssemblyLinearVelocity.Magnitude
+		local look = math.clamp(sp * 0.42, 10, 46)
+		local target
+		while true do
+			local p, q = pts[idx - 1], pts[idx]
+			local d = Vector3.new(q[1] - p[1], 0, q[2] - p[2])
+			local L = d.Magnitude d /= L
+			local rel = Vector3.new(pos.X - p[1], 0, pos.Z - p[2])
+			local s = rel:Dot(d)
+			if s > L - 2 and idx < #pts then idx += 1 continue end
+			if s >= L - 2 and idx == #pts then return "ok", t, off end
+			off = math.max(off, (rel - d * s).Magnitude)
+			local s2, i2 = s + look, idx
+			while s2 > L and i2 < #pts do
+				s2 -= L i2 += 1
+				p, q = pts[i2 - 1], pts[i2]
+				d = Vector3.new(q[1] - p[1], 0, q[2] - p[2]) L = d.Magnitude d /= L
+			end
+			target = Vector3.new(p[1], 0, p[2]) + d * s2
+			break
+		end
+		if route.stop and pos.X > route.stop then return "ok", t, off end
+		local rel = target - Vector3.new(pos.X, 0, pos.Z)
+		local err = math.atan2(rel:Dot(right), rel:Dot(fwd))
+		-- slow down before corners
+		local want = route.speed
+		local brakeDist = sp * sp / (2 * 38) + 8
+		local p, q = pts[idx - 1], pts[idx]
+		local d0 = Vector3.new(q[1] - p[1], 0, q[2] - p[2]).Unit
+		local s, i3 = Vector3.new(q[1] - pos.X, 0, q[2] - pos.Z).Magnitude, idx
+		while s < brakeDist and i3 < #pts do
+			local m, n = pts[i3], pts[i3 + 1]
+			local d1 = Vector3.new(n[1] - m[1], 0, n[2] - m[2]).Unit
+			if math.acos(math.clamp(d0:Dot(d1), -1, 1)) > 0.3 then want = math.min(want, route.corner) end
+			s += Vector3.new(n[1] - m[1], 0, n[2] - m[2]).Magnitude
+			d0 = d1 i3 += 1
+		end
+		if math.abs(err) > 0.12 then want = math.min(want, math.max(route.corner, sp * 0.96)) end
+		local sim = car.sim
+		local angle = math.atan(sim.wheelbase * 2 * math.sin(err) / look)
+		local steer = math.clamp(angle / math.min(sim.maxSteer, math.atan(sim.wheelbase * sim.gripAccel / math.max(sp * sp, 1)) + 0.05), -1, 1)
+		World.pad(steer, math.clamp((want - sp) * 0.25, 0, 1), math.clamp((sp - want - 1) * 0.12, 0, 1))
+		World.step(dt)
+		t += dt
+		if watch then watch(car, t) end
+	end
+	return "STUCK", t, off
+end
+local function arc(cx, cz, r, a0, a1, n)
+	local t = {}
+	for i = 0, n do local a = math.rad(a0 + (a1 - a0) * i / n) table.insert(t, { cx + r * math.cos(a), cz + r * math.sin(a) }) end
+	return t
+end
+local function join(...) local t = {} for _, l in { ... } do for _, p in l do table.insert(t, p) end end return t end
+World.ROUTES = {
+	McAllen = { speed = 48, corner = 24, pts = { { -230, -8 }, { -430, -8 }, { -444, -20 }, { -444, -138 }, { -456, -156 }, { -560, -156 }, { -576, -140 }, { -576, -16 }, { -560, 8 }, { -240, 8 } } },
+	Mochis = { speed = 48, corner = 24, pts = { { 240, 8 }, { 430, 8 }, { 456, -10 }, { 456, -138 }, { 470, -156 }, { 556, -156 }, { 576, -140 }, { 576, -24 }, { 560, -8 }, { 250, -8 } } },
+	Oval = { speed = 200, corner = 70, pts = join({ { -740, 191 }, { -560, 191 } }, arc(-548, 398, 207, -90, 90, 14), { { -560, 605 }, { -740, 605 } }, arc(-758, 398, 207, 90, 270, 14), { { -650, 191 } }) },
+	Strip = { speed = 300, corner = 300, pts = { { 328, 389 }, { 600, 389 }, { 1010, 389 } }, stop = 868 },
+	Jump = { speed = 60, corner = 60, pts = { { -1063, -150 }, { -1063, -227 }, { -1063, -275 }, { -1063, -360 } } },
+	BigRamp = { speed = 200, corner = 200, pts = { { 805, 120 }, { 805, 274 }, { 805, 491 }, { 805, 640 } } },
+	Motocross = { speed = 62, corner = 62, pts = { { -800, 510 }, { -760, 510 }, { -700, 510 }, { -600, 510 }, { -545, 510 } } },
+}
+
+-- a vehicle, made the way the game makes it. kind = dealer model name, "Moto" or "Renta_<kind>"
+local serverStarted
+function World.server()
+	if serverStarted then return end
+	serverStarted = true
+	World.run("src/place/ServerScriptService/vehicleServer.server.luau", game:GetService("ServerScriptService"), {
+		['local event = ReplicatedStorage:FindFirstChild("VehicleEvent")'] = "local event = MOCK.event",
+		['m:SetAttribute("OwnerUserId", player.UserId)'] = 'm:SetAttribute("OwnerUserId", player.UserId) MOCK.spawned = m',
+		['	Setup.prepare(m)\n	pcall(function() chassis:SetNetworkOwner(player) end)\n	mopeds[player] = m\n	player:SetAttribute("HasMoped", true)\n\n	-- clean up'] = '	Setup.prepare(m) MOCK.spawned = m\n	pcall(function() chassis:SetNetworkOwner(player) end)\n	mopeds[player] = m\n	player:SetAttribute("HasMoped", true)\n\n	-- clean up',
+	}, "MOCK.server = { spawnFor = spawnFor, rentFor = rentFor, despawn = despawn, lastSpawn = lastSpawn }")
+end
+function World.make(kind, x, z, yaw)
+	local model
+	local gy = World.floor(x, z)
+	local spot = CFrame.new(x, gy, z) * CFrame.Angles(0, yaw or 0, 0)
+	World.server()
+	MOCK.spawned = nil
+	if kind == "Moto" or string.sub(kind, 1, 6) == "Renta_" then
+		table.clear(MOCK.server.lastSpawn)
+		if kind == "Moto" then
+			me.Character:PivotTo(spot * CFrame.new(-4, 3, 0))
+			MOCK.server.spawnFor(me)
+		else
+			MOCK.server.rentFor(me, string.sub(kind, 7))
+		end
+		model = MOCK.spawned
+		if not model then error(kind .. " was not made: " .. tostring(World.log[#World.log])) end
+	else
+		model = SS.Vehicles[kind]:Clone()
+		for _, d in model:GetDescendants() do if d:IsA("LuaSourceContainer") then d:Destroy() end end
+		model:SetAttribute("OwnerUserId", me.UserId)
+		model:PivotTo(CFrame.new(0, 500, 0))
+		local chassis = model.Chassis
+		local rel = chassis.CFrame:ToObjectSpace(model:GetPivot())
+		model:PivotTo(spot * CFrame.new(0, model:GetAttribute("RideHeight") + 0.3, 0) * rel)
+		model.Parent = workspace
+		World.run("src/place/ServerStorage/Vehicles/Toro/TrucaControl.server.luau", model)
+	end
+	World.track(model)
+	-- put it exactly where the test wants it
+	if string.sub(kind, 1, 6) == "Renta_" then
+		model.Chassis.CFrame = spot * CFrame.new(0, model:GetAttribute("RideHeight") + 0.4, 0)
+	end
+	return model
+end
+function World.sit(model, player)
+	player = player or me
+	local hum = player.Character:FindFirstChildOfClass("Humanoid")
+	if hum.SeatPart then World.stand(player) end
+	model.Seat:Sit(hum)
+	return hum.SeatPart == model.Seat
+end
+function World.client()
+	World.run("src/place/StarterPlayer/StarterPlayerScripts/vehicle client.client.luau", RS, {
+		['ReplicatedStorage:WaitForChild("VehicleEvent")'] = "MOCK.event",
+		['ReplicatedStorage:WaitForChild("VehicleState", 60)'] = "MOCK.state",
+	}, "MOCK.client = { car = function() return car end, fx = function() return fx end, driving = function() return driving end, cam = cam, controls = controls, dash = dash, others = others, screen = screen, toast = toastLabel, getOff = getOff, park = park }")
+	return MOCK.client
+end

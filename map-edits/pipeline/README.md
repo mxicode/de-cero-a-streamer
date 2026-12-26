@@ -40,7 +40,10 @@ LUNE=<scratch>/lune/bin/lune CONFIRM_PUBLISH=78689508614588 map-edits/pipeline/d
 LUNE=... ALLOW_REAL_PLACE=1 CONFIRM_PUBLISH=136078190015044 map-edits/pipeline/deploy.sh 136078190015044 136078190015044 <scratch>/deployN
 ```
 Without `CONFIRM_PUBLISH` it stops after the verified Saved upload. It refuses uncommitted `src/` changes, never deletes
-instances (place-only scripts are reported as EXTRA), and stops if it would create new instances.
+instances (place-only scripts are reported as EXTRA), and stops if it would create new instances. When new modules are
+planned, list them in a file, one `<Class> <full name>` per line (for example `ModuleScript ReplicatedStorage.Shared.Foo`),
+and add `PLANNED_NEW=<file>`: the run stops unless exactly those are created, and the in-game check wants the counts to
+grow by exactly that many.
 Uploading a byte-identical file returns the existing version number instead of a new one.
 
 ## Flow by hand (example: push one `src/` script change into the place)

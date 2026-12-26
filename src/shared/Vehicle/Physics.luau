@@ -26,12 +26,13 @@
 
 local dot, cross, magnitude, normalize, vec = vector.dot, vector.cross, vector.magnitude, vector.normalize, vector.create
 local abs, min, max, clamp, sqrt, sign = math.abs, math.min, math.max, math.clamp, math.sqrt, math.sign
-local atan, atan2, tan, sin, cos, exp, floor, ceil = math.atan, math.atan2, math.tan, math.sin, math.cos, math.exp, math.floor, math.ceil
+local atan, atan2, tan, sin, cos, ceil = math.atan, math.atan2, math.tan, math.sin, math.cos, math.ceil
 local noise, pi, huge = math.noise, math.pi, math.huge
 
 local ZERO = vector.zero
 local WORLD_UP = vec(0, 1, 0)
 local RPM = 60 / (2 * pi)
+local TURN = 2 * pi
 
 local Physics = {}
 Physics.__index = Physics
@@ -83,7 +84,7 @@ function Physics.new(spec, wheels)
 	self.wheels = {}
 	for i, w in ipairs(wheels) do
 		self.wheels[i] = {
-			x = w.x, y = w.y, z = w.z, radius = w.radius, width = w.width, front = w.front,
+			x = w.x, y = w.y, z = w.z, y0 = w.y, radius = w.radius, width = w.width, front = w.front,
 			s = 0, sv = 0, wv = 0, omega = 0, zx = 0, zy = 0, angle = 0, spin = 0,
 			N = 0, Fx = 0, Fy = 0, sigma = 0, slipRatio = 0, slipAngle = 0, slipSpeed = 0,
 			contact = false, surface = Physics.Surfaces.asphalt, surfaceName = "asphalt",
@@ -99,7 +100,7 @@ function Physics.new(spec, wheels)
 	self.twist = 0             -- how far the clutch and shafts are wound up, rad
 	self.steer = 0             -- current road wheel angle (before left/right difference)
 	self.lean, self.bikeTurn = 0, 0   -- motorcycles: how far the rider leans (+ = right) and the turn rate that gives
-	self.reverseHold = 0
+	self.reverseHold, self.stopping = 0, false
 	self.nitro, self.drift, self.airTime, self.fresh = 0, 0, 0, true
 	self.throttle, self.brake, self.hand, self.burn = 0, 0, 0, false
 	self.abs, self.tcs, self.esc = false, false, false
@@ -116,6 +117,10 @@ function Physics:tune(spec)
 	local g = spec.gravity
 	local nf, nr, zf, zr, xf, xr, rf, rr, yf = 0, 0, 0, 0, 0, 0, 0, 0, 0
 	for _, w in ipairs(W) do
+		-- a lift kit sets the wheels lower under the body; a wheel that is moving keeps its place in the world
+		local y, top = w.y0 - (spec.lift or 0), w.y + (w.bump or 0)
+		w.y = y
+		w.oldTop = w.bump and top
 		if w.front then nf += 1 zf += w.z xf = max(xf, abs(w.x)) rf += w.radius yf += w.y
 		else nr += 1 zr += w.z xr = max(xr, abs(w.x)) rr += w.radius end
 	end
@@ -149,6 +154,7 @@ function Physics:tune(spec)
 		w.bump, w.droop = axle.bump, axle.droop
 		w.travel = axle.bump + axle.droop
 		w.s0 = axle.bump
+		if w.oldTop then w.s = clamp(w.s + (w.y + w.bump - w.oldTop), 0, w.travel) end
 		w.kb = w.ks * (spec.bumpStop or 6)
 		w.mu = spec.unsprung * ((w.front and spec.frontWeight / nf or (1 - spec.frontWeight) / nr) * 4)
 		w.sag = spec.tireSag or 0.07                 -- how much the tire flattens standing still
@@ -190,7 +196,7 @@ function Physics:tune(spec)
 	-- (the air would stop it at topMargin x top speed; an electronic limiter holds the exact number)
 	local vmax = spec.maxSpeed * (spec.topMargin or 1.1)
 	self.vmax = vmax
-	self.limitSpeed = spec.maxSpeed * 1.01
+	self.limitSpeed = spec.maxSpeed * 1.028
 	local e = spec.engine
 	self.redline, self.idle = e.redline / RPM, e.idle / RPM
 	self.launchRpm = e.launch / RPM
@@ -472,11 +478,15 @@ function Physics:step(dt, input)
 		self.reversing = true
 	else
 		self.reversing = false
-		if brk > 0.05 and gas < 0.05 and forward < 1.2 then
-			self.reverseHold += dt
-			if self.reverseHold > 0.12 then self.gear, self.shiftLeft, self.reverseHold = -1, 0, 0 end
+		if brk > 0.05 and gas < 0.05 then
+			-- braked to a stop: stands still for a moment first; pressed when already stopped: backs up right away
+			if forward > 4 then self.stopping = true end
+			if forward < 1.2 then
+				self.reverseHold += dt
+				if self.reverseHold > (self.stopping and 0.45 or 0.1) then self.gear, self.shiftLeft, self.reverseHold = -1, 0, 0 end
+			end
 		else
-			self.reverseHold = 0
+			self.reverseHold, self.stopping = 0, false
 		end
 	end
 	-- pedal feel: quick, not instant
@@ -591,9 +601,12 @@ function Physics:step(dt, input)
 	end
 
 	if spec.bike and grounded > 0 and speed > 6 then
-		-- the rider keeps the tail from coming around
-		driftHelp = beta * 40 + self.bikeTurn * 9
+		-- the rider keeps the tail from coming around; with DERRAPE the tail is let out on purpose, up to an angle
+		local out = min(1, self.drift * 1.5) * smooth(10, 20, forward)
+		local course = clamp(self.latAcc or 0, -self.gripAccel, self.gripAccel) / max(speed, 10)
+		driftHelp = (beta + steerIn * math.rad(spec.bike.slide) * out) * 40 + (self.bikeTurn + (course - self.bikeTurn) * out) * 9
 		driftDamp = 9
+		if handbrake > 0.3 and speed >= 14 then throttle *= spec.bike.slideGas end   -- the rider feathers the gas against the brake
 	end
 
 	-- which way is "level" for a car in the air: square to its flight path
@@ -902,7 +915,7 @@ function Physics:step(dt, input)
 				w.omega = om
 				w.brakeCut = 1
 			end
-			w.spin += w.omega * h
+			w.spin = (w.spin + w.omega * h) % TURN
 		end
 
 		-- traction control: ease the gas while the driven wheels spin
@@ -931,9 +944,7 @@ function Physics:step(dt, input)
 			torque -= turning * (a.damp * self.Ix * airHelp)
 			if grounded == 0 then torque -= up * (dot(ang, up) * a.damp * 0.4 * self.Iy) end
 		end
-		if grounded == 0 then
-			-- nothing to do on the ground
-		elseif spec.rollGuard > 0 and #W > 2 then
+		if grounded > 0 and spec.rollGuard > 0 and #W > 2 then
 			-- tall vehicles: help against tipping over in a turn
 			local n3 = ZERO
 			for _, w in ipairs(W) do if w.contact then n3 += w.normal end end

@@ -1,0 +1,30 @@
+#!/usr/bin/env python3
+"""Put a test script and the game's own vehicle scripts into one file that Luau Execution can run.
+The test gets every script's text in the table SRC (key = path in the repo) and OPT (KEY=VALUE from the command line).
+Usage: pack.py test.luau [KEY=VALUE ...] > out.luau     (world.luau next to this file is put in front of the test)"""
+import glob, os, sys
+HERE = os.path.dirname(os.path.abspath(__file__))
+ROOT = os.path.abspath(os.path.join(HERE, "..", "..", ".."))
+files = sorted(glob.glob(os.path.join(ROOT, "src/shared/Vehicle/*.luau"))) + [os.path.join(ROOT, p) for p in (
+    "src/place/StarterPlayer/StarterPlayerScripts/vehicle client.client.luau",
+    "src/place/ServerScriptService/vehicleServer.server.luau",
+    "src/place/ServerScriptService/ArranconesCarrera.server.luau",
+    "src/place/ServerScriptService/Streaming.server.luau",
+    "src/place/ServerStorage/Vehicles/Toro/TrucaControl.server.luau")]
+out = ["--!optimize 1", "local SRC = {"]
+for f in files:
+    text = open(f, encoding="utf-8").read()
+    level = 4
+    while "]" + "=" * level + "]" in text: level += 1
+    eq = "=" * level
+    out.append(f'["{os.path.relpath(f, ROOT)}"] = [{eq}[\n{text}]{eq}],')
+out.append("}")
+out.append("local OPT = {")
+for a in sys.argv[2:]:
+    k, v = a.split("=", 1)
+    out.append(f'{k} = "{v}",')
+out.append("}")
+for name in ("world.luau", sys.argv[1]):
+    path = name if os.path.isabs(name) or os.path.exists(name) else os.path.join(HERE, name)
+    out.append(open(path, encoding="utf-8").read())
+sys.stdout.write("\n".join(out))

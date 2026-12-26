@@ -5,9 +5,10 @@ set -uo pipefail
 UNIVERSE=10772182760
 BASE=https://apis.roblox.com/cloud/v2/universes/$UNIVERSE/places/$1
 [ "$2" != latest ] && BASE=$BASE/versions/$2
-BODY=$(python3 -I -c 'import json,sys;print(json.dumps({"script":open(sys.argv[1]).read()}))' "$3")
+BODY=$(mktemp); trap 'rm -f "$BODY"' EXIT   # a file, because long scripts do not fit on a command line
+python3 -I -c 'import json,sys;json.dump({"script":open(sys.argv[1],encoding="utf-8").read()},open(sys.argv[2],"w"))' "$3" "$BODY" || exit 1
 for attempt in 1 2 3 4; do
-  R=$(curl -sS -X POST -H 'Content-Type: application/json' --data "$BODY" "$BASE/luau-execution-session-tasks")
+  R=$(curl -sS -X POST -H 'Content-Type: application/json' --data-binary @"$BODY" "$BASE/luau-execution-session-tasks")
   P=$(echo "$R" | python3 -I -c 'import json,sys;print(json.load(sys.stdin).get("path",""))' 2>/dev/null)
   [ -n "$P" ] && break; echo "submit failed ($R), retrying" >&2; sleep 15
 done

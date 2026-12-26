@@ -7,9 +7,13 @@
   WHAT IT DOES
   - Every player gets a free starter motoneta (orange for Pochos, green for Plebes).
   - Tap the MOTO button: it appears next to you and you hop on. Tap GUARDAR to put it away.
-  - One moped per player. Jump to get off. It disappears when you leave the game,
-    or when you take out your truck from the Lote de Trocas.
-  Tune speed and handling in the VehicleClient CONFIG.
+  - One moped per player. It disappears when you leave the game, or when you take out your truck from the
+    Lote de Trocas.
+  How it drives: ReplicatedStorage > Shared > Vehicle > Specs (design sheet "Moto" and one per rental).
+
+  v4 REAL DRIVING: no hover movers any more. Setup (ReplicatedStorage > Shared > Vehicle) puts every wheel on its own
+  joint, the driver's device runs the simulation, and startRelay passes steering, engine and skids to the players
+  nearby. The wheels of the rentals were lying flat; now they stand, also on the ones parked at the stand.
 
   v3 OFF-ROAD RENTALS: the Renta Off-Road stand in Los Mochis (from the Los Mochis v4.1 script).
   Walk up to a RENTA post and hold E: you get that Razer / Canam / Cuatrimoto / Arenero at the dunes
@@ -19,13 +23,14 @@
   - The spawn spot ignores see-through or walk-through parts (decorations, invisible floors)
     and only lands on real solid ground or terrain.
   - It checks the spot is free before placing it; if not, it tries other spots around you.
-  - The moped now hovers on the ground like a real suspension (the client does this),
-    so it can't sink into floors, terrain or thin parts.
 ]]
 
 local Players = game:GetService("Players")
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
 local CollectionService = game:GetService("CollectionService")
+
+local Setup = require(ReplicatedStorage:WaitForChild("Shared"):WaitForChild("Vehicle"):WaitForChild("Setup"))
+Setup.startRelay()
 
 local RENTAL_MINUTES = 10
 
@@ -60,7 +65,6 @@ local function buildMoped(base, color, ownerId)
 	pcall(function() m.ModelStreamingMode = Enum.ModelStreamingMode.Atomic end)
 	m:SetAttribute("OwnerUserId", ownerId)
 
-	local parts = {}
 	local function p(name, size, offset, props)
 		props = props or {}
 		local part = Instance.new("Part")
@@ -81,16 +85,18 @@ local function buildMoped(base, color, ownerId)
 			part.Massless = true
 		end
 		part.Parent = m
-		table.insert(parts, part)
 		return part
 	end
 
-	-- chassis (floorboard) + sliding collider balls (the moped glides; the client script drives it)
+	-- chassis (floorboard) + invisible balls: one at each wheel, and two small ones that hold it up like a kickstand
+	-- while it is parked (Setup and Drive take care of them)
 	local chassis = p("Chassis", Vector3.new(1.6, 0.4, 4.6), CFrame.new(0, 0, 0), { Color = Color3.fromRGB(40, 40, 44) })
-	local slick = PhysicalProperties.new(0.7, 0, 0, 100, 1)
 	for _, z in ipairs({ -2.1, 2.1 }) do
-		local ball = p("Collider", Vector3.new(2.2, 2.2, 2.2), CFrame.new(0, -0.05, z), { Shape = Enum.PartType.Ball, Transparency = 1 })
-		ball.CustomPhysicalProperties = slick
+		local ball = p("Collider", Vector3.new(2.4, 2.4, 2.4), CFrame.new(0, -0.15, z), { Shape = Enum.PartType.Ball, Transparency = 1 })
+		ball.CanQuery = false
+	end
+	for _, x in ipairs({ -1, 1 }) do
+		local ball = p("Soporte", Vector3.new(1, 1, 1), CFrame.new(x, -0.85, 0.3), { Shape = Enum.PartType.Ball, Transparency = 1 })
 		ball.CanQuery = false
 	end
 
@@ -129,50 +135,8 @@ local function buildMoped(base, color, ownerId)
 	m:SetAttribute("IsMoped", true)
 	seat:SetAttribute("OwnerUserId", ownerId)
 	seat.Parent = m
-	table.insert(parts, seat)
-
-	-- movers (the driver's client sets these every frame)
-	local att = Instance.new("Attachment")
-	att.Name = "DriveAttachment"
-	att.Parent = chassis
-
-	local lv = Instance.new("LinearVelocity")
-	lv.Name = "DriveVelocity"
-	lv.Attachment0 = att
-	lv.RelativeTo = Enum.ActuatorRelativeTo.World
-	lv.VelocityConstraintMode = Enum.VelocityConstraintMode.Vector
-	lv.ForceLimitMode = Enum.ForceLimitMode.PerAxis
-	lv.MaxAxesForce = Vector3.new(40000, 0, 40000) -- no vertical force, so gravity still works
-	lv.VectorVelocity = Vector3.zero
-	lv.Parent = chassis
-
-	local ao = Instance.new("AlignOrientation")
-	ao.Name = "DriveAlign"
-	ao.Mode = Enum.OrientationAlignmentMode.OneAttachment
-	ao.Attachment0 = att
-	ao.MaxTorque = 1e6
-	ao.Responsiveness = 35
-	ao.CFrame = base - base.Position
-	ao.Parent = chassis
-
-	-- weld everything to the chassis, then unanchor
-	for _, part in ipairs(parts) do
-		if part ~= chassis then
-			local w = Instance.new("WeldConstraint")
-			w.Part0 = chassis
-			w.Part1 = part
-			w.Parent = chassis
-		end
-	end
-	for _, part in ipairs(parts) do part.Anchored = false end
 
 	m.PrimaryPart = chassis
-
-	-- stop gliding when nobody is driving
-	seat:GetPropertyChangedSignal("Occupant"):Connect(function()
-		if not seat.Occupant then lv.VectorVelocity = Vector3.zero end
-	end)
-
 	return m, seat, chassis
 end
 
@@ -253,6 +217,7 @@ local function spawnFor(player)
 	local base = CFrame.new(hit.Position + Vector3.new(0, 1.6, 0)) * yawCF
 	local m, seat, chassis = buildMoped(base, color, player.UserId)
 	m.Parent = workspace
+	Setup.prepare(m)
 	pcall(function() chassis:SetNetworkOwner(player) end)
 	mopeds[player] = m
 	player:SetAttribute("HasMoped", true)
@@ -348,43 +313,9 @@ local function rentFor(player, kind)
 	local passenger = m:FindFirstChild("Pasajero")
 	if passenger then passenger.Disabled = false end
 
-	local att = Instance.new("Attachment")
-	att.Name = "DriveAttachment"
-	att.Parent = chassis
-	local lv = Instance.new("LinearVelocity")
-	lv.Name = "DriveVelocity"
-	lv.Attachment0 = att
-	lv.RelativeTo = Enum.ActuatorRelativeTo.World
-	lv.VelocityConstraintMode = Enum.VelocityConstraintMode.Vector
-	lv.ForceLimitMode = Enum.ForceLimitMode.PerAxis
-	lv.MaxAxesForce = Vector3.new(60000, 0, 60000)
-	lv.VectorVelocity = Vector3.zero
-	lv.Parent = chassis
-	local ao = Instance.new("AlignOrientation")
-	ao.Name = "DriveAlign"
-	ao.Mode = Enum.OrientationAlignmentMode.OneAttachment
-	ao.Attachment0 = att
-	ao.MaxTorque = 2e6
-	ao.Responsiveness = 30
-	ao.CFrame = chassis.CFrame - chassis.Position
-	ao.Parent = chassis
-	for _, d in ipairs(m:GetDescendants()) do
-		if d:IsA("BasePart") and d ~= chassis then
-			local w = Instance.new("WeldConstraint")
-			w.Part0 = chassis
-			w.Part1 = d
-			w.Parent = chassis
-		end
-	end
-	for _, d in ipairs(m:GetDescendants()) do
-		if d:IsA("BasePart") then d.Anchored = false end
-	end
 	m.PrimaryPart = chassis
-	seat:GetPropertyChangedSignal("Occupant"):Connect(function()
-		if not seat.Occupant then lv.VectorVelocity = Vector3.zero end
-	end)
-
 	m.Parent = workspace
+	Setup.prepare(m)
 	pcall(function() chassis:SetNetworkOwner(player) end)
 	mopeds[player] = m
 	player:SetAttribute("HasMoped", true)
@@ -432,4 +363,9 @@ end
 for _, post in ipairs(CollectionService:GetTagged("RentalPost")) do hookRentalPost(post) end
 CollectionService:GetInstanceAddedSignal("RentalPost"):Connect(hookRentalPost)
 
-print("[DeCero] Starter moped + off-road rentals ready (v3)")
+-- the ones on display: wheels standing up
+for _, m in ipairs(workspace:GetDescendants()) do
+	if m:IsA("Model") and m:GetAttribute("IsRentalDisplay") then Setup.stand(m) end
+end
+
+print("[DeCero] Starter moped + off-road rentals ready (v4)")

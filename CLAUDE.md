@@ -34,6 +34,11 @@ Poll the returned task path with GET until `state` is COMPLETE or FAILED and rea
 - Any change to `default.project.json` must pass `map-edits/pipeline/rojo_check.luau` against a fresh download first.
 - Studio can hold unpublished edits that are newer than the published place. Rojo overwrites Studio's copy of every mapped script, so check with Eze before mapping scripts he may be editing in Studio.
 
+## Driving (since 2026-12-26)
+- All vehicles run on a real simulation in `src/shared/Vehicle/` (12 modules; list and tests in `map-edits/driving-tests/README.md`). To change how one vehicle drives, edit its sheet in `Specs.luau`; prices, top speed and upgrades still come from the vehicle's attributes.
+- Roblox physics does not run in Luau Execution, so the tests move vehicles with a stand-in. How it feels has to be checked by Eze in the game. Three quick taps on the gauges show a line of numbers; ask for a screenshot of it when something feels off.
+- The client script, `vehicleServer`, `TrucaControl` and the modules belong together: change and commit them in one commit.
+
 ## Place file pipeline: required checks (every time)
 Test place for dry runs: `78689508614588` (same universe). Full commands: `map-edits/pipeline/README.md`.
 1. **Download fresh first** (`download.sh`). Never edit an older copy; note the revision you started from.

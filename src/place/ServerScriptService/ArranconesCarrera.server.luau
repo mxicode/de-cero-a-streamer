@@ -2,11 +2,44 @@
   DE CERO A STREAMER - ArranconesCarrera (server) - made by DeCeroAStreamer_ArranconesPro
   Runs the drag races on the Arrancones Los Mochis strip: staging, start lights, false starts,
   timing at META, results on the boards and on screen, server record.
+  It also takes the sand off the strip when the server starts (see below).
 ]]
 local Players = game:GetService("Players")
 local RunService = game:GetService("RunService")
 local CollectionService = game:GetService("CollectionService")
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
+
+---------------------------------------------------------------------
+-- The dunes were 1.5 to 2 studs above the asphalt over the second half of the strip (x 672-1044), its return lane and
+-- the turn between them. Real tires need the asphalt, so the sand there goes down to just below it. The sand next to
+-- the strip stays and slopes down to it.
+---------------------------------------------------------------------
+do
+	local terrain = workspace.Terrain
+	local LEVEL = 0.4 -- how full the ground layer is left (its surface ends about half a stud under the asphalt)
+	for _, a in ipairs({ { 672, 1044, 364, 428 }, { 672, 1044, 316, 340 }, { 996, 1044, 340, 364 } }) do
+		local ok, err = pcall(function()
+			local region = Region3.new(Vector3.new(a[1], -4, a[3]), Vector3.new(a[2], 12, a[4])):ExpandToGrid(4)
+			local material, fill = terrain:ReadVoxels(region, 4)
+			for x = 1, material.Size.X do
+				for y = 1, material.Size.Y do
+					for z = 1, material.Size.Z do
+						local m = material[x][y][z]
+						if m ~= Enum.Material.Air and m ~= Enum.Material.Water then
+							if y == 1 then
+								fill[x][y][z] = math.min(fill[x][y][z], LEVEL)
+							else
+								material[x][y][z], fill[x][y][z] = Enum.Material.Air, 0
+							end
+						end
+					end
+				end
+			end
+			terrain:WriteVoxels(region, 4, material, fill)
+		end)
+		if not ok then warn("[Arrancones] arena en la pista: " .. tostring(err)) end
+	end
+end
 
 local START_X, FINISH_X = 336, 860
 local LANES = { 375, 389, 403, 417 }

@@ -39,7 +39,10 @@ local CONFIG = {
 	ZoneRepeatDrop = 0.55,       -- each repeat at the same spot pays this much of the last one
 	ZoneRecover = 180,           -- seconds away from a spot before it pays full again
 	MissionBonusMax = 0.30,      -- live bonus on mission pay at full hype (+30%)
-	MinJumpAir = 0.8,            -- seconds in the air to count as a jump
+	MinJumpAir = 0.4,            -- seconds with all wheels off the ground to count as a jump anywhere
+	MinRampAir = 0.2,            -- the same, at a ramp that pays
+	JumpFull = 0.5,              -- a jump this long pays the ramp's price; half as long pays half, twice as long double (up to 4x)
+	DonutSpin = 1.1,             -- how fast it has to spin (radians per second) to count as a donut
 	CrashDrop = 0.85,            -- viewers kept after a crash
 	IdleSeconds = 25,            -- standing still this long and viewers start leaving
 	ReferralMinutes = 5,         -- a referred new player has to play this long to count
@@ -222,6 +225,54 @@ end
 ---------------------------------------------------------------------
 local rayParams = RaycastParams.new()
 rayParams.FilterType = Enum.RaycastFilterType.Exclude
+rayParams.RespectCanCollide = true
+
+-- is any wheel on (or very near) the ground?
+local function wheelsDown(vehicle, seat)
+	local chassis, rig = vehicle:FindFirstChild("Chassis"), vehicle:FindFirstChild("Suspension")
+	if not (chassis and rig) then
+		return workspace:Raycast(seat.Position, Vector3.new(0, -7, 0), rayParams) ~= nil
+	end
+	local cf = chassis.CFrame
+	local lift = math.max(0, (vehicle:GetAttribute("RideHeight") or 0) - (vehicle:GetAttribute("BaseRideHeight") or math.huge))
+	for _, joint in ipairs(rig:GetChildren()) do
+		if joint:GetAttribute("Kind") == "wheel" then
+			local reach = (joint:GetAttribute("Radius") or 1.5) + lift + (joint:GetAttribute("Hang") or 1) + 0.2
+			if workspace:Raycast(cf:PointToWorldSpace(joint.C0.Position), -cf.UpVector * reach, rayParams) then return true end
+		end
+	end
+	return false
+end
+
+-- real jumps last between 0.2 and 1.8 seconds: this runs 20 times per second, the rest of the watching 4 times
+local function watchJumps(player, s)
+	local char = player.Character
+	local hum = char and char:FindFirstChildOfClass("Humanoid")
+	local seat = hum and hum.Health > 0 and hum.SeatPart
+	local vehicle = seat and seat:IsA("VehicleSeat") and seat:FindFirstAncestorOfClass("Model")
+	if not vehicle then s.air = nil return end
+	rayParams.FilterDescendantsInstances = { vehicle, char }
+	local now = os.clock()
+	-- upside down does not count as flying
+	local up = seat.CFrame.UpVector.Y
+	if not wheelsDown(vehicle, seat) and up > 0.3 then
+		if not s.air then s.air = { t0 = now, zone = zoneAt(seat.Position) } end
+	elseif s.air then
+		local air = now - s.air.t0
+		local zone = s.air.zone or zoneAt(seat.Position)
+		s.air = nil
+		local ramp = zone and zone:GetAttribute("Tipo") == "rampa"
+		if air >= (ramp and CONFIG.MinRampAir or CONFIG.MinJumpAir) and up > 0.3 then
+			local strength = math.clamp(air / CONFIG.JumpFull, 0.4, 4)
+			local rep = zoneFactor(s, zone or "saltoLibre")
+			local f = hype(player, 8 * strength, 0.02 * strength, rep)
+			send(player, "salto", { aire = math.floor(air * 10) / 10, seguidores = f })
+			if ramp and not s.enMision then
+				donate(player, (zone:GetAttribute("Pago") or 30) * strength * rep, "salto")
+			end
+		end
+	end
+end
 
 local TICK = 0.25
 local function watch(player, s, dt)
@@ -240,26 +291,7 @@ local function watch(player, s, dt)
 	if speed < 2 then s.idle = s.idle + dt else s.idle = 0 end
 
 	if inVehicle then
-		-- in the air?
-		local vehicle = seat:FindFirstAncestorOfClass("Model") or seat
-		rayParams.FilterDescendantsInstances = { vehicle, char }
-		local hit = workspace:Raycast(pos, Vector3.new(0, -7, 0), rayParams)
-		if not hit then
-			if not s.air then s.air = { t0 = NOW, zone = zoneAt(pos) } end
-		elseif s.air then
-			local air = NOW - s.air.t0
-			local zone = s.air.zone or zoneAt(pos)
-			s.air = nil
-			if air >= CONFIG.MinJumpAir then
-				local strength = math.clamp(air, 0.8, 4)
-				local rep = zoneFactor(s, zone or "saltoLibre")
-				local f = hype(player, 8 * strength, 0.02 * strength, rep)
-				send(player, "salto", { aire = math.floor(air * 10) / 10, seguidores = f })
-				if zone and zone:GetAttribute("Tipo") == "rampa" and not s.enMision then
-					donate(player, (zone:GetAttribute("Pago") or 30) * strength * rep, "salto")
-				end
-			end
-		end
+		-- jumps are timed in watchJumps (below)
 		local vehicleModel = seat:FindFirstAncestorOfClass("Model")
 		local maxSpeed = (vehicleModel and vehicleModel:GetAttribute("MaxSpeed")) or 60
 		s.max = maxSpeed
@@ -285,7 +317,7 @@ local function watch(player, s, dt)
 		-- burnout / donuts: spinning in place
 		local spin = math.abs(seat.AssemblyAngularVelocity.Y)
 		local zone = zoneAt(pos)
-		if zone and zone:GetAttribute("Tipo") == "burnout" and spin > 1.6 and speed < maxSpeed * 0.6 then
+		if zone and zone:GetAttribute("Tipo") == "burnout" and spin > CONFIG.DonutSpin and speed < maxSpeed * 0.6 then
 			s.donut = s.donut + dt
 			if s.donut >= 4 then
 				s.donut = 0
@@ -297,7 +329,6 @@ local function watch(player, s, dt)
 			s.donut = math.max(0, s.donut - dt)
 		end
 	else
-		s.air = nil
 		s.donut = 0
 	end
 	s.lastSpeed = speed
@@ -497,6 +528,18 @@ end
 ---------------------------------------------------------------------
 -- Main loop
 ---------------------------------------------------------------------
+task.spawn(function()
+	while true do
+		task.wait(0.05)
+		for player, s in pairs(S) do
+			if player.Parent == Players then
+				local ok, err = pcall(watchJumps, player, s)
+				if not ok then warn("Streaming:", err) end
+			end
+		end
+	end
+end)
+
 local saveTimer, refTimer, pushTimer = 0, 0, 0
 while true do
 	local dt = task.wait(TICK)

@@ -139,6 +139,8 @@ local function scan()
 				adopt(d, 3)
 			elseif not big and d:IsA("TextButton") and string.upper(d.Text):find("TIENDA", 1, true) then
 				adopt(d, 1)
+			elseif d:GetAttribute("OwnPlace") then
+				handled[d] = true -- the driving screen already puts BAJAR next to this menu, or below it on a narrow screen
 			elseif not big and hasText(d, "BAJAR") then
 				moveBajar(d)
 			end

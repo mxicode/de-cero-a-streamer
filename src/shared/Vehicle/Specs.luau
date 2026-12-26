@@ -175,13 +175,24 @@ V.Moto = {
 	rear = { freq = 2.3, bumpDamp = 0.35, reboundDamp = 0.6, bump = 0.5, droop = 0.35, antiRoll = 0 },
 	unsprung = 0.05,
 	tire = { mu = 1.5, front = 1.05, rear = 1.0, alphaF = 9, alphaR = 7.5, kappa = 0.12 },
-	brakes = { power = 1.6, front = 0.55, hand = 0.55 },
+	brakes = { power = 1.6, front = 0.55, hand = 0.4 },
 	steering = { lock = 38, rate = 5, bite = 1 },
 	air = { level = 24, damp = 8 },
 	offroad = 1,
 	-- lean: `gravity` sets how much it leans for a given turn, `quick` / `rate` how fast the rider moves
-	bike = { maxLean = 43, gravity = 66, quick = 9, rate = 3.4, trim = 0.12, stiff = 260, damp = 28 },
+	-- `slide` = how far the tail comes out with DERRAPE, `slideGas` = how much of the gas gets through meanwhile
+	bike = { maxLean = 43, gravity = 66, quick = 9, rate = 3.4, trim = 0.12, stiff = 260, damp = 28, slide = 22, slideGas = 0.6 },
 }
+
+-- where the hood camera sits, from the chassis center: just above the hood, in front of the windshield
+V.Toro.hood = vector.create(0, 2.6, -3.3)
+V.Pony.hood = vector.create(0, 2.7, -2.5)
+V.Resortera.hood = vector.create(0, 2.7, -2.3)
+V.Raptor.hood, V.MamalonaUsada.hood = vector.create(0, 4.1, -4.7), vector.create(0, 4.1, -4.7)
+V.RazerXP.hood = vector.create(0, 3.6, -2.8)
+for _, k in ipairs({ "Razer", "Canam", "Arenero" }) do V[k].hood = vector.create(0, 3.1, -2.3) end
+V.Cuatrimoto.hood = vector.create(0, 3.5, -1.7)
+V.Moto.hood = vector.create(0, 3.4, -1.7)
 
 for _, v in pairs(V) do
 	if not v.gravity then

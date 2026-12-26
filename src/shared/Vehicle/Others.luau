@@ -1,0 +1,247 @@
+--[[
+  DE CERO A STREAMER - Others: every vehicle you are not driving yourself (client)
+
+    local others = Others.new(remote)          remote = ReplicatedStorage.VehicleState (from Setup.startRelay), or nil
+    others:listen(remote)                      when the remote arrives later
+    others:update(dt, mine)                    every frame before physics; `mine` = the vehicle Drive is moving, or nil
+    others:adopt(model, spins)                 you parked it: keep its wheels turned the way they were
+    others:send(dt, state)                     tells the players nearby what your vehicle is doing (about 10 times a second)
+
+  Roblox already sends where each vehicle is. From that, and the small message its driver sends (steering, engine,
+  how much the tires slide), this turns the wheels, moves the suspension, and makes the engine and tires sound.
+  Vehicles far away or parked and untouched cost nothing.
+]]
+
+local Workspace = game:GetService("Workspace")
+
+local Rig = require(script.Parent.Rig)
+local Specs = require(script.Parent.Specs)
+local Ground = require(script.Parent.Ground)
+local Effects = require(script.Parent.Effects)
+
+local Others = {}
+Others.__index = Others
+
+local FULL, WHEELS_ONLY, HEAR = 130, 360, 190   -- studs: moving arms and rays / just wheels / sound and smoke
+local MOST_SOUNDS = 5
+
+---------------------------------------------------------------------
+-- The message: 10 bytes
+---------------------------------------------------------------------
+Others.StateBytes = 10
+local function byte(x) return math.clamp(math.floor(x + 0.5), 0, 255) end
+function Others.pack(s)
+	local b = buffer.create(Others.StateBytes)
+	local flags = (s.on and 1 or 0) + (s.brake and 2 or 0) + (s.reverse and 4 or 0) + ((s.nitro or 0) > 0.5 and 8 or 0) + (s.air and 16 or 0)
+	buffer.writeu8(b, 0, flags)
+	buffer.writei8(b, 1, math.clamp(math.floor(s.steer / 0.75 * 127 + 0.5), -127, 127))
+	buffer.writeu8(b, 2, byte(s.rpm / 1.1 * 255))
+	buffer.writeu8(b, 3, byte(s.throttle * 255))
+	buffer.writeu8(b, 4, byte(s.slideF * 4))
+	buffer.writeu8(b, 5, byte(s.slideR * 4))
+	buffer.writei16(b, 6, math.clamp(math.floor(s.wheel * 64 + 0.5), -32000, 32000))
+	buffer.writeu8(b, 8, (s.shifted or 0) % 256)
+	return b
+end
+function Others.unpack(b)
+	if typeof(b) ~= "buffer" or buffer.len(b) ~= Others.StateBytes then return nil end
+	local flags = buffer.readu8(b, 0)
+	local function has(bit) return bit32.band(flags, bit) ~= 0 end
+	return {
+		on = has(1), brake = has(2), reverse = has(4), nitro = has(8) and 1 or 0, air = has(16),
+		steer = buffer.readi8(b, 1) / 127 * 0.75,
+		rpm = buffer.readu8(b, 2) / 255 * 1.1,
+		throttle = buffer.readu8(b, 3) / 255,
+		slideF = buffer.readu8(b, 4) / 4,
+		slideR = buffer.readu8(b, 5) / 4,
+		wheel = buffer.readi16(b, 6) / 64,
+		shifted = buffer.readu8(b, 8),
+	}
+end
+
+---------------------------------------------------------------------
+function Others.new(remote)
+	local self = setmetatable({ cars = {}, remote = remote, sinceList = 10, sinceSent = 0, spins = {} }, Others)
+	self.spins = setmetatable({}, { __mode = "k" })
+	self.heard = setmetatable({}, { __mode = "k" })
+	if remote then self:listen(remote) end
+	return self
+end
+
+function Others:listen(remote)
+	self.remote = remote
+	remote.OnClientEvent:Connect(function(model, state)
+		local s = typeof(model) == "Instance" and Others.unpack(state)
+		if s then
+			s.at = os.clock()
+			self.heard[model] = s
+		end
+	end)
+end
+
+function Others:adopt(model, spins)
+	self.spins[model] = spins
+end
+
+function Others:send(dt, s)
+	if not self.remote then return end
+	self.sinceSent += dt
+	if self.sinceSent < 0.1 then return end
+	local b = Others.pack(s)
+	local text = buffer.tostring(b)
+	-- nothing new: once in a while is enough
+	if text == self.lastSent and self.sinceSent < 0.6 then return end
+	self.lastSent, self.sinceSent = text, 0
+	pcall(function() self.remote:FireServer(b) end)
+end
+
+-- keeps the list of vehicles up to date, a few times per second
+function Others:list(mine)
+	local cam = Workspace.CurrentCamera
+	local eye = cam and cam.CFrame.Position or Vector3.zero
+	local seen = {}
+	for _, m in ipairs(Workspace:GetChildren()) do
+		if m ~= mine and Ground.isVehicle(m) then
+			local chassis = m:FindFirstChild("Chassis")
+			local d = (chassis.Position - eye).Magnitude
+			if d < WHEELS_ONLY then
+				local car = self.cars[m]
+				if not car then
+					local rig = Rig.open(m)
+					if rig then
+						local sheet = Specs.forVehicle(m:GetAttributes())
+						car = { model = m, chassis = chassis, rig = rig, sheet = sheet, spin = {}, rise = {}, steer = 0, rpm = 0, throttle = 0, slideF = 0, slideR = 0 }
+						local old = self.spins[m]
+						for i in ipairs(rig.wheels) do car.spin[i], car.rise[i] = old and old[i] or 0, 0 end
+						car.changed = m.AttributeChanged:Connect(function(n)
+							if n == "RideHeight" or n == "BaseRideHeight" then car.sheet, car.rest = Specs.forVehicle(m:GetAttributes()), nil end
+						end)
+						self.cars[m] = car
+					end
+				end
+				if car then
+					car.distance = d
+					seen[m] = car
+				end
+			end
+		end
+	end
+	for m, car in pairs(self.cars) do
+		if seen[m] ~= car then self:drop(m) end
+	end
+	-- only the closest few make noise and smoke
+	local order = {}
+	for m, car in pairs(self.cars) do
+		local seat = m:FindFirstChild("Seat")
+		car.driven = seat ~= nil and seat:IsA("VehicleSeat") and seat.Occupant ~= nil
+		if car.distance < HEAR and (car.driven or car.fx) then table.insert(order, car) end
+	end
+	table.sort(order, function(a, b) return a.distance < b.distance end)
+	for i, car in ipairs(order) do
+		if i <= MOST_SOUNDS and car.driven then
+			car.fx = car.fx or Effects.new(car.model, car.sheet, false)
+		elseif car.fx and i > MOST_SOUNDS then
+			car.fx:destroy()
+			car.fx = nil
+		end
+	end
+	for _, car in pairs(self.cars) do
+		if car.fx and car.distance >= HEAR then
+			car.fx:destroy()
+			car.fx = nil
+		end
+	end
+end
+
+function Others:drop(m)
+	local car = self.cars[m]
+	if not car then return end
+	self.spins[m] = car.spin
+	car.changed:Disconnect()
+	if car.fx then car.fx:destroy() end
+	self.cars[m] = nil
+end
+
+local function toward(a, b, k) return a + (b - a) * k end
+
+function Others:car(car, dt)
+	local rig, chassis = car.rig, car.chassis
+	if not rig:alive() then return self:drop(car.model) end
+	local vel = chassis.AssemblyLinearVelocity
+	local speed = vel.Magnitude
+	local cf = chassis.CFrame * rig.frame
+	-- parked and untouched for a moment: leave it alone
+	if speed > 0.15 or car.driven or not car.rest or (cf.Position - car.rest).Magnitude > 0.01 then
+		car.rest, car.still = cf.Position, 0
+	else
+		car.still += dt
+		if car.still > 0.6 then
+			if car.fx then car.fx:sleep() end
+			return
+		end
+	end
+
+	local heard = self.heard[car.model]
+	local now = os.clock()
+	local state = car.driven and heard and now - heard.at < 2.5 and heard or nil
+	local k = 1 - math.exp(-14 * dt)
+	car.steer = toward(car.steer, state and state.steer or 0, k)
+	car.rpm = toward(car.rpm, state and state.rpm or 0.12, k)
+	car.throttle = toward(car.throttle, state and state.throttle or 0, k)
+	car.slideF = toward(car.slideF, state and state.slideF or 0, k)
+	car.slideR = toward(car.slideR, state and state.slideR or 0, k)
+
+	local up, right, look = cf.UpVector, cf.RightVector, cf.LookVector
+	local forward = vel:Dot(look)
+	local full = car.distance < FULL
+	local lift = car.sheet.lift or 0
+	local wheels = {}
+	for i, w in ipairs(rig.wheels) do
+		local ends = w.front and car.sheet.front or car.sheet.rear
+		local rise, hit = car.rise[i], nil
+		if full then
+			local center = chassis.CFrame:PointToWorldSpace(w.center)
+			hit = Ground.ray(center + up * 1.6, up * -(1.6 + w.radius + lift + ends.droop + 0.3))
+			local want = hit and (w.radius - ((center - hit.Position):Dot(up))) or -(lift + ends.droop)
+			rise = toward(rise, math.clamp(want, -lift - ends.droop, -lift + ends.bump), 1 - math.exp(-30 * dt))
+		else
+			rise = -lift
+		end
+		car.rise[i] = rise
+		-- driven wheels turn as fast as the driver says (burnouts); the rest roll with the road
+		local rim = forward
+		if not w.front and state then rim = state.wheel end
+		car.spin[i] = (car.spin[i] + rim / w.radius * dt) % (2 * math.pi)
+		rig:pose(i, rise, w.front and car.steer or 0, car.spin[i], not full)
+		if full and car.fx then
+			wheels[#wheels + 1] = {
+				point = hit and hit.Position, normal = hit and hit.Normal, right = right, contact = hit ~= nil,
+				surface = hit and Ground.surface(hit.Material) or "asphalt",
+				slide = w.front and car.slideF or car.slideR, width = w.width,
+			}
+		end
+	end
+	if car.fx then
+		if car.driven then
+			car.fx:update(dt, {
+				speed = speed, rpm = car.rpm, throttle = car.throttle, on = true, shifted = state and state.shifted or 0,
+				brake = state ~= nil and state.brake, reverse = state ~= nil and state.reverse, nitro = state and state.nitro or 0, wheels = wheels,
+			})
+		else
+			car.fx:sleep()
+		end
+	end
+end
+
+function Others:update(dt, mine)
+	self.sinceList += dt
+	if mine and self.cars[mine] then self:drop(mine) end
+	if self.sinceList > 0.35 then
+		self.sinceList = 0
+		self:list(mine)
+	end
+	Ground.refresh()
+	for _, car in pairs(self.cars) do self:car(car, dt) end
+end
+
+return Others
