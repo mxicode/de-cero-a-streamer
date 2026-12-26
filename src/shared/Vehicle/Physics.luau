@@ -1,0 +1,994 @@
+--!native
+--!optimize 2
+--[[
+  DE CERO A STREAMER - Vehicle physics core
+
+  A real vehicle simulation, with no Roblox objects in it. It only does math, so the same file runs in the
+  game (on the driver's device) and in the test simulator (map-edits/driving-tests).
+
+  What is simulated for every wheel, about 240 times per second:
+   - spring, damper (soft when compressing, firm when extending), anti-roll bar and bump stop
+   - the weight of the wheel itself bouncing between the spring and the tire
+   - tire grip: side slip and wheel spin share one grip limit, more load gives less grip per kilo, a sliding
+     tire grips less than a rolling one, and a parked tire holds the car on a hill
+   - brakes with ABS, handbrake, traction control and stability control
+  Plus: engine torque curve, clutch, automatic / manual gearbox or CVT, limited-slip differentials,
+  air drag, downforce and engine braking.
+
+  UNITS: studs, seconds, radians. 1 stud = 0.28 m, so 1 stud/s = 1 km/h. Everything is per unit of vehicle
+  mass (forces are accelerations), so Roblox's mass does not change how a vehicle drives.
+
+  HOW IT IS USED EACH FRAME
+    sim:begin(dt, pos, right, up, back, vel, angVel)      where the chassis is and how it moves
+    for each wheel: ask the world for the ground at sim:castPose(i), then sim:setGround(i, ...)
+    vel, angVel = sim:step(dt, input)                     how it should be moving after dt seconds
+]]
+
+local dot, cross, magnitude, normalize, vec = vector.dot, vector.cross, vector.magnitude, vector.normalize, vector.create
+local abs, min, max, clamp, sqrt, sign = math.abs, math.min, math.max, math.clamp, math.sqrt, math.sign
+local atan, atan2, tan, sin, cos, exp, floor, ceil = math.atan, math.atan2, math.tan, math.sin, math.cos, math.exp, math.floor, math.ceil
+local noise, pi, huge = math.noise, math.pi, math.huge
+
+local ZERO = vector.zero
+local WORLD_UP = vec(0, 1, 0)
+local RPM = 60 / (2 * pi)
+
+local Physics = {}
+Physics.__index = Physics
+
+---------------------------------------------------------------------
+-- Ground types. mu = grip against dry asphalt, roll = rolling drag (in g), slide = grip kept while sliding,
+-- bump = height of the small bumps in the surface, loose = 1 for ground that all-terrain tires bite into
+---------------------------------------------------------------------
+Physics.Surfaces = {
+	asphalt = { mu = 1.00, roll = 0.012, slide = 0.78, bump = 0.000, loose = 0 },
+	concrete = { mu = 0.98, roll = 0.012, slide = 0.78, bump = 0.000, loose = 0 },
+	tile = { mu = 0.80, roll = 0.010, slide = 0.72, bump = 0.000, loose = 0 },
+	metal = { mu = 0.80, roll = 0.010, slide = 0.72, bump = 0.000, loose = 0 },
+	wood = { mu = 0.85, roll = 0.015, slide = 0.76, bump = 0.010, loose = 0 },
+	dirt = { mu = 0.80, roll = 0.030, slide = 0.90, bump = 0.045, loose = 0.7 },
+	grass = { mu = 0.66, roll = 0.045, slide = 0.88, bump = 0.040, loose = 0.8 },
+	sand = { mu = 0.64, roll = 0.085, slide = 0.94, bump = 0.050, loose = 1 },
+	ice = { mu = 0.25, roll = 0.010, slide = 0.85, bump = 0.000, loose = 0 },
+}
+
+local function smooth(a, b, x)
+	local t = clamp((x - a) / (b - a), 0, 1)
+	return t * t * (3 - 2 * t)
+end
+local function approach(x, target, step)
+	if x < target then return min(target, x + step) end
+	return max(target, x - step)
+end
+local function curve(points, x)
+	local n = #points
+	if x <= points[1][1] then return points[1][2] end
+	for i = 2, n do
+		local p = points[i]
+		if x <= p[1] then
+			local q = points[i - 1]
+			return q[2] + (p[2] - q[2]) * (x - q[1]) / (p[1] - q[1])
+		end
+	end
+	return points[n][2]
+end
+Physics.curve = curve
+
+---------------------------------------------------------------------
+-- Building a vehicle from its design sheet (Specs) and where its wheels are
+--   wheels: array of { x, y, z, radius, width, front = bool }  positions from the chassis center, car standing still
+---------------------------------------------------------------------
+function Physics.new(spec, wheels)
+	local self = setmetatable({}, Physics)
+	self.wheels = {}
+	for i, w in ipairs(wheels) do
+		self.wheels[i] = {
+			x = w.x, y = w.y, z = w.z, radius = w.radius, width = w.width, front = w.front,
+			s = 0, sv = 0, wv = 0, omega = 0, zx = 0, zy = 0, angle = 0, spin = 0,
+			N = 0, Fx = 0, Fy = 0, sigma = 0, slipRatio = 0, slipAngle = 0, slipSpeed = 0,
+			contact = false, surface = Physics.Surfaces.asphalt, surfaceName = "asphalt",
+			contactPos = ZERO, contactNormal = WORLD_UP, brakeCut = 1, escBrake = 0,
+			aHit = false, aP = ZERO, aN = WORLD_UP, aReach = 0, aVel = ZERO,
+			bHit = false, bP = ZERO, bN = WORLD_UP, bReach = 0, bVel = ZERO,
+		}
+	end
+	self.pos, self.right, self.up, self.back = ZERO, vec(1, 0, 0), vec(0, 1, 0), vec(0, 0, 1)
+	self.vel, self.ang = ZERO, ZERO
+	self.gear, self.shiftLeft, self.shiftTo, self.sinceShift = 1, 0, 1, 1
+	self.engine = 0            -- engine speed, rad/s
+	self.twist = 0             -- how far the clutch and shafts are wound up, rad
+	self.steer = 0             -- current road wheel angle (before left/right difference)
+	self.lean, self.bikeTurn = 0, 0   -- motorcycles: how far the rider leans (+ = right) and the turn rate that gives
+	self.reverseHold = 0
+	self.nitro, self.drift, self.airTime, self.fresh = 0, 0, 0, true
+	self.throttle, self.brake, self.hand, self.burn = 0, 0, 0, false
+	self.abs, self.tcs, self.esc = false, false, false
+	self.cut = 1               -- engine cut from traction / stability control
+	self:tune(spec)
+	self:reset()
+	return self
+end
+
+-- (re)compute everything that depends on the design sheet; called again when upgrades change it
+function Physics:tune(spec)
+	self.spec = spec
+	local W = self.wheels
+	local g = spec.gravity
+	local nf, nr, zf, zr, xf, xr, rf, rr, yf = 0, 0, 0, 0, 0, 0, 0, 0, 0
+	for _, w in ipairs(W) do
+		if w.front then nf += 1 zf += w.z xf = max(xf, abs(w.x)) rf += w.radius yf += w.y
+		else nr += 1 zr += w.z xr = max(xr, abs(w.x)) rr += w.radius end
+	end
+	zf /= nf zr /= nr rf /= nf rr /= nr yf /= nf
+	self.zf, self.zr, self.wheelbase = zf, zr, zr - zf
+	self.halfTrackF, self.halfTrackR = xf, xr
+	self.driveRadius = (spec.drive == "FWD") and rf or rr
+	local ground = yf - rf                         -- height of the ground under a car standing still
+	local comZ = zf + (zr - zf) * (1 - spec.frontWeight)
+	self.com = vec(0, ground + spec.comHeight, comZ)
+	self.comHeight = spec.comHeight
+	self.groundY = ground
+	-- turning inertia per unit of mass (a box of the vehicle's size)
+	local L, B, H = spec.length, spec.width, spec.height
+	local k = spec.inertia or 1
+	self.Ix = (L * L + H * H) / 12 * k * (spec.pitchInertia or 1)
+	self.Iy = (L * L + B * B) / 12 * k
+	self.Iz = (B * B + H * H) / 12 * k * (spec.rollInertia or 1)
+
+	local loadF, loadR = g * spec.frontWeight, g * (1 - spec.frontWeight)
+	local mateF, mateR = {}, {}
+	for i, w in ipairs(W) do
+		local axle = w.front and spec.front or spec.rear
+		w.N0 = w.front and loadF / nf or loadR / nr
+		local m = w.N0 / g
+		local wn = 2 * pi * axle.freq
+		w.ks = wn * wn * m
+		local crit = 2 * wn * m
+		w.cb, w.cr = axle.bumpDamp * crit, axle.reboundDamp * crit
+		w.knee = spec.damperKnee or 3.5
+		w.bump, w.droop = axle.bump, axle.droop
+		w.travel = axle.bump + axle.droop
+		w.s0 = axle.bump
+		w.kb = w.ks * (spec.bumpStop or 6)
+		w.mu = spec.unsprung * ((w.front and spec.frontWeight / nf or (1 - spec.frontWeight) / nr) * 4)
+		w.sag = spec.tireSag or 0.07                 -- how much the tire flattens standing still
+		w.kt = (w.N0 + w.mu * g) / w.sag
+		w.ct = 2 * 0.16 * sqrt(w.kt * w.mu)
+		w.J = spec.wheelInertia * w.radius * w.radius * (w.front and 1 or (nr == 1 and 1.8 or 1))
+		w.maxN = w.N0 * 7
+		local tire = spec.tire
+		w.muPeak = tire.mu * (w.front and (tire.front or 1) or (tire.rear or 1))
+		w.alphaPeak = math.rad(w.front and tire.alphaF or tire.alphaR)
+		w.kappaPeak = tire.kappa
+		w.Lx, w.Ly = tire.relaxX or 0.8, tire.relaxY or 1.5
+		w.arb = 0
+		w.steered = w.front
+		if w.front then table.insert(mateF, i) else table.insert(mateR, i) end
+	end
+	-- anti-roll bars join the two wheels of an axle
+	self.pairs = {}
+	if #mateF == 2 then
+		local a, b = W[mateF[1]], W[mateF[2]]
+		table.insert(self.pairs, { a = a, b = b, k = a.ks * spec.front.antiRoll, front = true })
+	end
+	if #mateR == 2 then
+		local a, b = W[mateR[1]], W[mateR[2]]
+		table.insert(self.pairs, { a = a, b = b, k = a.ks * spec.rear.antiRoll, front = false })
+	end
+
+	-- driven wheels and how the torque is shared
+	self.driven = {}
+	local share = spec.frontTorque or 0
+	if spec.drive == "RWD" then share = 0 elseif spec.drive == "FWD" then share = 1 end
+	self.frontShare = share
+	for _, w in ipairs(W) do
+		w.share = w.front and share / nf or (1 - share) / nr
+		if w.share > 0 then table.insert(self.driven, w) end
+	end
+
+	-- engine: the top speed and launch numbers of the vehicle set the gears, the torque and the air drag
+	-- (the air would stop it at topMargin x top speed; an electronic limiter holds the exact number)
+	local vmax = spec.maxSpeed * (spec.topMargin or 1.1)
+	self.vmax = vmax
+	self.limitSpeed = spec.maxSpeed * 1.01
+	local e = spec.engine
+	self.redline, self.idle = e.redline / RPM, e.idle / RPM
+	self.launchRpm = e.launch / RPM
+	local R = self.driveRadius
+	local eff = 0.92
+	self.eff = eff
+	local tq = curve(e.torque, 0.94)
+	if spec.gearbox == "CVT" then
+		local first = vmax * spec.firstGear
+		self.cvtLow = self.redline * R / first
+		self.cvtHigh = self.redline * 0.97 * R / vmax
+		self.cvt = self.cvtLow
+		self.gearRatio = { self.cvtLow }
+		self.topThrustRatio = self.cvtHigh
+	else
+		local n = spec.gears
+		local v1, vn = vmax * spec.firstGear, vmax * 1.06
+		self.gearRatio = {}
+		for i = 1, n do
+			local f = ((i - 1) / (n - 1)) ^ (spec.gearSpread or 0.92)
+			self.gearRatio[i] = self.redline * R / (v1 * (vn / v1) ^ f)
+		end
+		self.topThrustRatio = self.gearRatio[n]
+	end
+	local reverseSpeed = spec.reverseSpeed or 24
+	self.reverseRatio = self.redline * 0.8 * R / reverseSpeed
+	self.reverseSpeed = reverseSpeed
+	-- `power` = push the engine could give in first gear; `launch` = the most the electronics let through
+	local a1 = spec.accel * spec.power
+	self.launchCap = spec.accel * spec.launch
+	self.peakTorque = a1 * R / (self.gearRatio[1] * eff)
+	self.engineJ = 0.16 * R * R / (self.gearRatio[1] ^ 2)
+	self.engineDrag = self.peakTorque * (spec.engineBrake or 0.22)
+	self.clutchMax = self.peakTorque * 2.2
+	local topThrust = self.peakTorque * tq * self.topThrustRatio * eff / R
+	local roll = 0.012 * g
+	self.drag = max(0.00005, (topThrust - roll) / (vmax * vmax))
+	self.downforce = (spec.downforce or 0) * g / (118 * 118)
+
+	-- brakes: strong enough to lock every wheel on asphalt, ABS does the rest
+	local b = spec.brakes
+	for _, w in ipairs(W) do
+		local bias = w.front and b.front or (1 - b.front)
+		local per = bias / (w.front and nf or nr)
+		w.brakeMax = b.power * g * per * w.radius
+		w.handMax = (not w.front) and (spec.tire.mu * w.N0 * (b.hand or 1.5) * w.radius) or 0
+	end
+	-- cornering limit on asphalt, used by the steering help
+	self.gripAccel = spec.tire.mu * g * 0.95
+	self.maxSteer = math.rad(spec.steering.lock)
+	-- the slowest speed where full lock is more than the tires can take
+	local rmin = self.wheelbase / tan(self.maxSteer)
+	self.gripSpeed = sqrt(self.gripAccel * rmin)
+	self.ready = true
+end
+
+-- put the wheels at rest height, turning at the speed the car is moving
+function Physics:reset()
+	local v = -dot(self.vel, self.back)
+	for _, w in ipairs(self.wheels) do
+		w.s, w.wv = w.s0, dot(self.vel, self.up)
+		w.omega = v / w.radius
+		w.zx, w.zy, w.N = 0, 0, w.N0
+		w.aHit, w.bHit = false, false
+		w.brakeCut, w.escBrake = 1, 0
+	end
+	self.engine = max(self.idle, abs(v) / self.driveRadius * self.gearRatio[1])
+	self.engine = min(self.engine, self.redline)
+	self.gear, self.shiftLeft, self.sinceShift, self.twist = 1, 0, 1, 0
+	self.steer, self.lean, self.drift, self.airTime, self.cut = 0, 0, 0, 0, 1
+	self.fresh = true
+end
+
+---------------------------------------------------------------------
+-- Each frame, part 1: where is the car, and where will each wheel be at the end of the frame?
+---------------------------------------------------------------------
+function Physics:begin(dt, pos, right, up, back, vel, ang)
+	-- pos is the chassis center; vel is the velocity at the chassis center
+	self.right, self.up, self.back = right, up, back
+	local com = self.com
+	local off = right * com.x + up * com.y + back * com.z
+	self.pos = pos + off
+	self.vel = vel + cross(ang, off)
+	self.ang = ang
+	-- predicted pose at the end of the frame
+	local rot = ang * dt
+	self.pr = normalize(right + cross(rot, right))
+	self.pu = normalize(up + cross(rot, up))
+	self.pb = normalize(back + cross(rot, back))
+	self.pp = self.pos + self.vel * dt
+end
+
+-- top of the suspension travel for wheel i at the end of the frame, the direction down, and the wheel's axle
+function Physics:castPose(i)
+	local w = self.wheels[i]
+	local com = self.com
+	local top = self.pp + self.pr * (w.x - com.x) + self.pu * (w.y + w.bump - com.y) + self.pb * (w.z - com.z)
+	return top, self.pu, self.pr, self.pb
+end
+
+-- the answer: `distance` = how far the wheel's center travels down from the top before the tire touches
+-- (nil = nothing there); contact point, surface normal, surface name and the ground's own velocity
+function Physics:setGround(i, distance, point, normal, surfaceName, groundVel)
+	local w = self.wheels[i]
+	-- last frame's sample is the ground at the start of this frame
+	w.aHit, w.aP, w.aN, w.aReach, w.aVel = w.bHit, w.bP, w.bN, w.bReach, w.bVel
+	if not distance then
+		w.bHit = false
+	else
+		local top, up = self:castPose(i)
+		-- a wheel riding up an edge: use a gentler plane so the climb is not exaggerated
+		local c = dot(normal, up)
+		local least = self.spec.bike and 0.6 or 0.82
+		if c < least then
+			local side = normal - up * c
+			local m = magnitude(side)
+			if m > 1e-4 then normal = normalize(up * least + side * (sqrt(1 - least * least) / m)) else normal = up end
+		end
+		local center = top - up * distance
+		w.bHit, w.bP, w.bN = true, point, normal
+		w.bReach = dot(center - point, normal)
+		w.bVel = groundVel or ZERO
+		local surf = Physics.Surfaces[surfaceName]
+		w.surface, w.surfaceName = surf or Physics.Surfaces.asphalt, surf and surfaceName or "asphalt"
+	end
+	if self.fresh then w.aHit, w.aP, w.aN, w.aReach, w.aVel = w.bHit, w.bP, w.bN, w.bReach, w.bVel end
+end
+
+---------------------------------------------------------------------
+-- Engine helpers
+---------------------------------------------------------------------
+function Physics:ratio()
+	local r
+	if self.gear == -1 then return -self.reverseRatio end
+	if self.gear == 0 then return 0 end
+	if self.spec.gearbox == "CVT" then r = self.cvt else r = self.gearRatio[self.gear] end
+	return r / (1 + self.nitro * ((self.nitroPower or 1) - 1))
+end
+
+function Physics:rpm() return self.engine * RPM end
+
+local function engineTorque(self, throttle)
+	local x = self.engine / self.redline
+	local t = curve(self.spec.engine.torque, x)
+	-- fuel cut at the redline
+	if x > 1 then t = t * clamp(1 - (x - 1) * 40, 0, 1) end
+	local boost = 1 + self.nitro * ((self.nitroAccel or 1) - 1)
+	local full = t * boost * self.peakTorque * (self.limp and 0.5 or 1)
+	if not self.burn then
+		-- low gears push harder than the tires can take: hold the torque back
+		full = min(full, self.launchCap * boost * self.driveRadius / (max(abs(self:ratio()), 0.1) * self.eff))
+	end
+	if self.burn then full *= self.spec.burnPower end
+	local drive = throttle * full
+	local dragT = (1 - throttle) * self.engineDrag * (0.35 + 0.65 * x)
+	-- idle control keeps it from stalling
+	if self.engine < self.idle then
+		drive = max(drive, self.peakTorque * clamp((self.idle - self.engine) / (self.idle * 0.15), 0, 1) * 0.5)
+		dragT = 0
+	end
+	return drive - dragT
+end
+
+---------------------------------------------------------------------
+-- Gear choice (once per frame)
+---------------------------------------------------------------------
+local function chooseGear(self, dt, forward, input)
+	local spec = self.spec
+	self.sinceShift += dt
+	if self.shiftLeft > 0 then
+		self.shiftLeft -= dt
+		if self.shiftLeft <= 0 then
+			self.gear, self.shiftLeft, self.sinceShift = self.shiftTo, 0, 0
+			self.shifted = (self.shifted or 0) + 1
+		end
+		return
+	end
+	if self.gear < 1 then return end
+	local R = self.driveRadius
+	if spec.gearbox == "CVT" then
+		-- belt drive: hold the engine where the driver's foot asks and let the ratio follow the speed
+		local want = self.redline * (0.42 + 0.53 * self.throttle)
+		if self.nitro > 0 then want = self.redline * 0.96 end
+		local v = max(abs(forward), 2) / (1 + self.nitro * ((self.nitroPower or 1) - 1))
+		local r = clamp(want * R / v, self.cvtHigh, self.cvtLow)
+		self.cvt += (r - self.cvt) * min(1, dt * 9)
+		return
+	end
+	local n = #self.gearRatio
+	local function shift(to, time)
+		self.shiftTo, self.shiftLeft = to, time
+		self.shiftUp = to > self.gear
+	end
+	if input.manual then
+		if input.shiftUp and self.gear < n then shift(self.gear + 1, spec.shiftTime)
+		elseif input.shiftDown and self.gear > 1 then
+			-- refuse a downshift that would blow the engine
+			if abs(forward) / R * self.gearRatio[self.gear - 1] < self.redline * 1.03 then shift(self.gear - 1, spec.shiftTime * 0.8) end
+		end
+		return
+	end
+	if self.airTime > 0.05 then return end
+	if self.burn then
+		-- sliding on the power: pick the gear that lets the rear wheels spin well past the road speed
+		local rim = (abs(forward) * 1.55 + 22) / R / self.redline
+		local to = 1
+		while to < n and rim * self.gearRatio[to] > 1 do to += 1 end
+		if to ~= self.gear and self.sinceShift > 0.25 then shift(to, spec.shiftTime) end
+		return
+	end
+	local scale = 1 + self.nitro * ((self.nitroPower or 1) - 1)
+	local road = max(forward, 0) / R / scale     -- wheel speed from the road, so wheelspin does not cause shifts
+	local here = road * self.gearRatio[self.gear] / self.redline
+	local up = 0.55 + 0.42 * self.throttle
+	if self.gear < n and here > up and self.sinceShift > 0.18 and self.throttle > 0.05 then
+		shift(self.gear + 1, spec.shiftTime)
+		return
+	end
+	if self.gear > 1 and self.sinceShift > 0.25 then
+		-- best lower gear for how hard the driver is asking
+		local floorX = 0.34 + 0.24 * self.throttle + 0.14 * self.brake
+		local ceilX = 0.62 + 0.28 * max(self.throttle, self.brake)
+		if here < floorX then
+			local to = self.gear
+			while to > 1 and road * self.gearRatio[to - 1] / self.redline < ceilX do
+				to -= 1
+				if road * self.gearRatio[to] / self.redline > floorX then break end
+			end
+			if to < self.gear then shift(to, spec.shiftTime * 0.9) end
+		end
+	end
+end
+
+---------------------------------------------------------------------
+-- Each frame, part 2: run the simulation for dt seconds.
+-- input = { steer -1..1, gas 0..1, brake 0..1, hand 0..1, nitro = bool, nitroPower, nitroAccel, limp = bool,
+--           manual, shiftUp, shiftDown, assist = 0..1 }
+-- returns the velocity at the chassis center and the angular velocity after dt seconds
+---------------------------------------------------------------------
+function Physics:step(dt, input)
+	local spec = self.spec
+	local W = self.wheels
+	local g = spec.gravity
+	local com = self.com
+	local right, up, back = self.right, self.up, self.back
+	local pos, vel, ang = self.pos, self.vel, self.ang
+	self.fresh = false
+
+	local grounded = 0
+	for _, w in ipairs(W) do if w.contact then grounded += 1 end end
+	if grounded == 0 then self.airTime += dt else self.airTime = 0 end
+	self.grounded = grounded
+
+	local forward = -dot(vel, back)
+	local sideways = dot(vel, right)
+	local speed = magnitude(vel)
+	self.forward, self.sideways, self.speed = forward, sideways, speed
+	-- slide angle of the rear axle: 0 when it just rolls, large when the tail is out
+	local rearSide = sideways + dot(cross(ang, back * (self.zr - com.z)), right)
+	local beta = speed > 4 and atan2(rearSide, abs(forward)) or 0
+	self.beta = beta
+	local yawRate = -dot(ang, up)                   -- positive = turning right
+
+	-- pedals: gas and brake; holding the brake when stopped backs up, like every driving game
+	local gas, brk = clamp(input.gas or 0, 0, 1), clamp(input.brake or 0, 0, 1)
+	local hand = clamp(input.hand or 0, 0, 1)
+	if self.gear == -1 then
+		if gas > 0.05 and brk < 0.05 then
+			if forward > -1.5 then self.gear, self.reverseHold = 1, 0 end
+			gas, brk = 0, max(gas, 0.35)
+		elseif brk > 0.05 then
+			gas, brk = brk, gas
+			-- reversing speed is limited
+			gas *= clamp((self.reverseSpeed + forward) / 3, 0, 1)
+		else
+			gas = 0
+			if forward > -0.6 then self.gear = 1 end
+		end
+		self.reversing = true
+	else
+		self.reversing = false
+		if brk > 0.05 and gas < 0.05 and forward < 1.2 then
+			self.reverseHold += dt
+			if self.reverseHold > 0.12 then self.gear, self.shiftLeft, self.reverseHold = -1, 0, 0 end
+		else
+			self.reverseHold = 0
+		end
+	end
+	-- pedal feel: quick, not instant
+	self.throttle = approach(self.throttle, gas, dt * (gas > self.throttle and 7 or 12))
+	self.brake = approach(self.brake, brk, dt * (brk > self.brake and 8 or 14))
+	self.hand = approach(self.hand, hand, dt * 14)
+	local throttle, brake, handbrake = self.throttle, self.brake, self.hand
+	-- no pedals: under walking speed it brakes gently to a stop and then holds, also on a hill
+	local hold = 0
+	if gas < 0.03 and brk < 0.03 and speed < 12 then hold = speed < 2.2 and 0.6 or 0.3 * (1 - speed / 12) end
+	self.holding = hold
+
+	-- nitro: more torque and longer gears
+	self.nitroPower, self.nitroAccel = input.nitroPower or 1, input.nitroAccel or 1
+	self.nitro = approach(self.nitro, (input.nitro and gas > 0.05) and 1 or 0, dt * 5)
+	self.limp = input.limp and true or false
+	local limit = self.limitSpeed * (self.limp and 0.6 or 1) * (1 + self.nitro * (self.nitroPower - 1))
+	local governor = clamp((limit - forward) / (0.03 * limit), 0, 1)
+	chooseGear(self, dt, forward, input)
+
+	-- drifting on purpose: the handbrake relaxes the electronics for a moment.
+	-- handbrake + gas = burnout / power slide: all the torque goes to the rear wheels and they may spin
+	local assist = input.assist or 1
+	if handbrake > 0.3 then self.drift = 1 end
+	local sliding = abs(beta) > 0.16
+	self.drift = approach(self.drift, 0, dt * ((sliding and gas > 0.3) and 0.6 or 1.4))
+	local help = assist * (1 - 0.9 * self.drift)
+	self.burn = handbrake > 0.3 and gas > 0.3 and self.gear > 0 and (not spec.bike or speed < 14)
+
+	-- STEERING. At walking speed the wheel angle follows the stick. At speed the front tires are pointed so the
+	-- stick asks for grip: full stick = the tire's best slip angle, never far past it. Because the angle is
+	-- measured from where the car is really going, letting go or steering out of a slide counter-steers.
+	local st = spec.steering
+	local steerIn = clamp(input.steer or 0, -1, 1)
+	local fv = vel + cross(ang, back * (self.zf - com.z))
+	local ff, fs = -dot(fv, back), dot(fv, right)
+	local travelAngle = (ff > 3) and atan2(fs, ff) or 0
+	local aPeak = math.rad(spec.tire.alphaF) * st.bite
+	local limitAngle = min(self.maxSteer, atan(self.wheelbase * self.gripAccel / max(forward * forward, 1)) + aPeak)
+	local direct = steerIn * limitAngle
+	local bySlip = travelAngle * st.caster + steerIn * aPeak
+	local blend = (forward > 0 and grounded > 0) and smooth(self.gripSpeed * 0.55, self.gripSpeed * 1.25, forward) * (st.slip or 1) or 0
+	local target = clamp(direct + (bySlip - direct) * blend, -self.maxSteer, self.maxSteer)
+	if spec.bike then
+		-- a bike turns by leaning: the stick asks for a lean, and the bike turns as much as it is leaning
+		local b = spec.bike
+		local most = math.rad(b.maxLean)
+		local sp = max(abs(forward), 1)
+		local tight = atan(sp * sp * tan(self.maxSteer) / self.wheelbase / b.gravity)   -- lean of the tightest turn
+		local want = steerIn * min(most, tight) * (grounded > 0 and 1 or 0.3)
+		self.lean = approach(self.lean, self.lean + (want - self.lean) * min(1, dt * b.quick), dt * b.rate)
+		local side = b.gravity * tan(self.lean)
+		local wish = side / max(sp, 5)
+		self.bikeTurn = wish
+		target = atan(self.wheelbase * side / max(sp * sp, 20)) + clamp(wish - yawRate, -1, 1) * b.trim
+		if forward < 0 then target = steerIn * self.maxSteer * 0.6 end
+		target = clamp(target, -self.maxSteer, self.maxSteer)
+	end
+	self.steer = approach(self.steer, target, dt * st.rate)
+
+	-- left / right wheels turn different amounts so neither scrubs
+	local L = self.wheelbase
+	local t = tan(self.steer)
+	for _, w in ipairs(W) do
+		if w.steered then
+			w.angle = atan(L * t / (L - w.x * t))
+		else
+			w.angle = 0
+		end
+		w.escBrake = 0
+	end
+
+	-- STABILITY CONTROL: brakes one front wheel and eases the gas when the car turns more than asked
+	self.esc = false
+	local escCut = 1
+	if grounded >= 2 and forward > 14 and help > 0 and #W > 2 then
+		local slideLimit = math.rad(spec.stability.angle)
+		local wish = steerIn * self.gripAccel / forward
+		local over = 0
+		if abs(beta) > slideLimit then over = (abs(beta) - slideLimit) * spec.stability.gain * -sign(beta) end
+		-- spinning faster than the grip can hold
+		local extra = yawRate - clamp(wish, -huge, huge)
+		local spinLimit = self.gripAccel / forward * 0.35 + 0.25
+		local damp = 0
+		if abs(extra) > spinLimit and sign(extra) == sign(yawRate) then damp = (abs(extra) - spinLimit) * sign(extra) * spec.stability.damp end
+		-- beta > 0: sliding to the right = nose points left of travel = turning left too much. Needs a push to the right.
+		local moment = (-over + 0) * 1 - damp          -- positive = turn right
+		moment = clamp(moment * help, -spec.stability.max, spec.stability.max)
+		if abs(moment) > 0.4 then
+			self.esc = true
+			escCut = clamp(1 - abs(moment) / spec.stability.max * 0.8, 0.2, 1)
+			-- braking the right front wheel turns the car right
+			for _, w in ipairs(W) do
+				if w.front and ((moment > 0 and w.x > 0) or (moment < 0 and w.x < 0)) then
+					w.escBrake = abs(moment) * self.Iy / max(abs(w.x), 1) * w.radius
+				end
+			end
+		end
+	end
+
+	-- DRIFT HELP: with the rear wheels loose, steer towards a slide angle instead of spinning around
+	local driftHelp, driftDamp = 0, 0
+	if self.drift > 0.4 and grounded >= 2 and speed > 16 and #W > 2 and assist > 0 then
+		local dr = spec.drift
+		local wantBeta = -steerIn * math.rad(dr.angle)
+		local ramp = smooth(16, 32, speed) * self.drift * assist
+		-- turning rate that keeps the car on the curve it is sliding along, plus a pull to the wanted angle
+		local course = clamp(self.latAcc or 0, -self.gripAccel, self.gripAccel) / max(speed, 10)
+		local pull = (beta - wantBeta) * dr.gain
+		driftHelp = (pull + course * dr.damp) * ramp
+		driftDamp = dr.damp * ramp
+	end
+
+	if spec.bike and grounded > 0 and speed > 6 then
+		-- the rider keeps the tail from coming around
+		driftHelp = beta * 40 + self.bikeTurn * 9
+		driftDamp = 9
+	end
+
+	-- which way is "level" for a car in the air: square to its flight path
+	local airHelp, airUp = 0, WORLD_UP
+	do
+		local frontOn, rearOn = false, false
+		for _, w in ipairs(W) do if w.contact then if w.front then frontOn = true else rearOn = true end end end
+		if grounded == 0 then airHelp = min(1, 0.4 + self.airTime * 6)
+		elseif speed > 12 and not (frontOn and rearOn) then airHelp = 0.8 end
+		if airHelp > 0 and speed > 12 then
+			local dir = vel / speed
+			local flat = WORLD_UP - dir * (dir.y * spec.air.follow)
+			airUp = normalize(flat)
+		end
+	end
+
+	-- number of small steps
+	local n = clamp(ceil(dt * 240 - 0.25), 1, 24)
+	local h = dt / n
+	local ix, iy, iz = 1 / self.Ix, 1 / self.Iy, 1 / self.Iz
+	local driven = self.driven
+	local nd = #driven
+	local tcsOn = help > 0.2 or false
+	local rollC = spec.rollCenter or 0.3
+	local isBike = spec.bike
+	local latAcc, longAcc = 0, 0
+	local tcsActive, absActive = false, false
+	local gripScale = spec.grip or 1
+	local burn = self.burn
+	local shifting = self.shiftLeft > 0
+	local maxImpact = 0
+
+	for step = 1, n do
+		local f = (step - 0.5) / n
+		local force = WORLD_UP * -g
+		local torque = ZERO
+
+		-- 1. suspension and tire load
+		for _, w in ipairs(W) do
+			local q = right * (w.x - com.x) + up * (w.y + w.bump - com.y) + back * (w.z - com.z)
+			local top = pos + q
+			local d, normal, gv
+			if w.aHit and w.bHit then
+				local ca, cb = dot(w.aN, up), dot(w.bN, up)
+				local da = ca > 0.25 and (dot(top - w.aP, w.aN) - w.aReach) / ca or huge
+				local db = cb > 0.25 and (dot(top - w.bP, w.bN) - w.bReach) / cb or huge
+				if da == huge then d = db elseif db == huge then d = da else d = da + (db - da) * f end
+				normal = normalize(w.aN + (w.bN - w.aN) * f)
+				gv = w.bVel
+			elseif w.bHit then
+				local cb = dot(w.bN, up)
+				d = cb > 0.25 and (dot(top - w.bP, w.bN) - w.bReach) / cb or huge
+				normal, gv = w.bN, w.bVel
+			elseif w.aHit and f < 0.5 then
+				local ca = dot(w.aN, up)
+				d = ca > 0.25 and (dot(top - w.aP, w.aN) - w.aReach) / ca or huge
+				normal, gv = w.aN, w.aVel
+			else
+				d, normal, gv = huge, up, ZERO
+			end
+			local surf = w.surface
+			if surf.bump > 0 and d < huge and speed > 1 then
+				-- small bumps in dirt, grass and sand
+				local p = top
+				d -= surf.bump * (noise(p.x * 0.31, p.z * 0.31, 3.7) + 0.5 * noise(p.x * 0.83, p.z * 0.83, 9.1)) * min(1, speed / 12)
+			end
+			w.q = q
+			local hubV = vel + cross(ang, q)
+			local mv = dot(hubV, up)
+			local squash = w.s - d + w.sag
+			local N = 0
+			if squash > 0 then
+				local wheelV = hubV + up * (w.wv - mv) - gv
+				local rate = -dot(wheelV, normal) / max(dot(normal, up), 0.3)
+				N = w.kt * squash + w.ct * rate
+				if N < 0 then N = 0 elseif N > w.maxN then N = w.maxN end
+			end
+			w.N = N
+			w.contact = N > 0
+			w.normal = normal
+			w.gv = gv
+			w.mv = mv
+			w.hubV = hubV
+		end
+		for _, p in ipairs(self.pairs) do
+			local tw = (p.b.s - p.a.s) * p.k          -- a more compressed than b: push a's corner up
+			p.a.arb, p.b.arb = tw, -tw
+		end
+		for _, w in ipairs(W) do
+			local sv = w.mv - w.wv                    -- + = extending
+			local c = sv < 0 and w.cb or w.cr
+			local av = abs(sv)
+			local fd = av < w.knee and c * av or c * (w.knee + 0.3 * (av - w.knee))
+			local Fs = w.N0 + w.ks * (w.s0 - w.s) + w.arb + (sv < 0 and fd or -fd)
+			local stop = w.bump * 0.35
+			if w.s < stop then
+				local x = stop - w.s
+				Fs += w.kb * x * (1 + 2 * x / stop)
+			end
+			if Fs < -w.N0 * 0.5 then Fs = -w.N0 * 0.5 end
+			-- the wheel itself
+			w.wv += ((w.N - Fs) / w.mu - g * dot(up, WORLD_UP)) * h
+			w.s += (w.mv - w.wv) * h
+			if w.s < 0 then
+				w.s = 0
+				if w.wv > w.mv then w.wv = w.mv end
+				if w.N > Fs then Fs = w.N maxImpact = max(maxImpact, w.N) end
+			elseif w.s > w.travel then
+				w.s = w.travel
+				if w.wv < w.mv then w.wv = w.mv end
+				Fs = max(Fs, 0) * 0
+			end
+			w.sv = sv
+			w.Fs = Fs
+			force += up * Fs
+			torque += cross(w.q, up * Fs)
+		end
+
+		-- 2. engine, clutch, gearbox, differentials
+		local ratio = shifting and 0 or self:ratio()
+		if shifting and spec.gearbox ~= "CVT" and self.shiftTo >= 1 then ratio = 0 end
+		local cut = self.cut * escCut
+		local power = throttle * governor * cut
+		if shifting then power = self.shiftUp and 0 or 0.35 end
+		local te = engineTorque(self, power)
+		local wheelSpeed = 0
+		local burnShare = 0
+		for _, w in ipairs(driven) do
+			local sh = w.share
+			if burn and self.frontShare > 0 and self.frontShare < 1 then sh = w.front and 0 or (0.5 / (nd == 4 and 1 or 1)) end
+			w.sh = sh
+			w.gearing = w.radius / self.driveRadius   -- evens out front and rear wheels of different size
+			burnShare += sh
+			wheelSpeed += w.omega * w.gearing * sh
+		end
+		wheelSpeed /= max(burnShare, 1e-6)
+		local clutchT = 0
+		self.engine += te / self.engineJ * h
+		if ratio == 0 then
+			self.twist = 0
+		else
+			local gs = wheelSpeed * ratio
+			local cap = self.clutchMax * (1 + self.nitro * (self.nitroAccel - 1))
+			-- pulling away: the clutch slips so the engine stays in its power
+			local bite = self.idle + (self.launchRpm - self.idle) * throttle
+			if gs < bite then
+				local e = clamp((self.engine - self.idle * 0.95) / max(bite - self.idle * 0.95, 1), 0, 1)
+				cap = cap * e * e * 0.55
+				if throttle < 0.03 then cap = 0 end
+			end
+			-- inertia seen on the other side of the clutch
+			local Jg = 0
+			for _, w in ipairs(driven) do Jg += w.J * (w.sh > 0 and 1 or 0) end
+			Jg = Jg / (ratio * ratio)
+			-- the clutch and shafts act like a stiff spring with a damper between the engine and the wheels
+			local dw = self.engine - gs
+			local kc, cc = self.engineJ * 12800, self.engineJ * 160
+			local soft = 1 + h * (kc * h + cc) * (1 / self.engineJ + 1 / Jg)
+			local twist = self.twist + dw * h
+			clutchT = (kc * twist + cc * dw) / soft
+			if clutchT > cap then clutchT = cap elseif clutchT < -cap then clutchT = -cap end
+			local most = cap * soft / kc
+			self.twist = clamp(twist, -most, most)
+			self.engine -= clutchT * h / self.engineJ
+		end
+		if self.engine > self.redline * 1.06 then self.engine = self.redline * 1.06 end
+		if self.engine < 0 then self.engine = 0 end
+		local axleT = clutchT * ratio * self.eff
+		-- limited-slip: some torque moves from the faster wheel to the slower one
+		local lsd = spec.lsd or 0.3
+		for _, w in ipairs(driven) do
+			local diff = wheelSpeed - w.omega * w.gearing
+			w.Td = axleT * w.sh * w.gearing / max(burnShare, 1e-6)
+			if w.sh > 0 then
+				local lock = lsd * w.J * 60 * diff
+				local capT = (abs(axleT) * 0.5 + w.N0 * w.radius * 0.35) * lsd
+				w.Td += clamp(lock, -capT, capT)
+			end
+		end
+
+		-- 3. tires
+		local worstSpin = 0
+		for _, w in ipairs(W) do
+			local surf = w.surface
+			local Td = w.Td or 0
+			local R = w.radius
+			local N = w.N
+			local J = w.J
+			-- brakes
+			local tb = brake * w.brakeMax * w.brakeCut + w.escBrake
+			if hold > 0 then tb = max(tb, w.brakeMax * hold) end
+			local th = handbrake * w.handMax
+			if burn and w.share > 0 then th = 0 end
+			if N > 0 then
+				local n3 = w.normal
+				local s = w.s
+				local qc = w.q - up * (s + R)
+				local hx = w.angle ~= 0 and (back * -cos(w.angle) + right * sin(w.angle)) or -back
+				local tl = normalize(hx - n3 * dot(hx, n3))
+				local ts = cross(tl, n3)
+				local vc = vel + cross(ang, qc) - w.gv
+				local Vx, Vy = dot(vc, tl), dot(vc, ts)
+				local aVx = abs(Vx)
+				local sx, sy = w.omega * R - Vx, -Vy
+				local kp, ap = w.kappaPeak, w.alphaPeak
+				if surf.loose > 0 then kp = kp * (1 + surf.loose) ap = ap * (1 + 0.7 * surf.loose) end
+				local Lx, Ly = w.Lx, w.Ly
+				-- grip on this surface
+				local mu = w.muPeak * surf.mu
+				if surf.loose > 0 then
+					mu *= 1 + ((spec.offroad or 1) - 1) * surf.loose
+					if gripScale > 1 then mu *= 1 + (gripScale - 1) * (0.35 + 0.65 * surf.loose) end
+				elseif gripScale > 1 then
+					mu *= 1 + (gripScale - 1) * 0.35
+				end
+				local loadX = N / w.N0
+				mu *= clamp(1 - spec.tire.loadSens * (loadX - 1), 0.6, 1.15)
+				if burn and not w.front then mu *= spec.burnGrip end
+				local grip = mu * N / max(dot(n3, up), 0.5)
+				-- how far the rubber is stretched (builds up as the wheel rolls)
+				local decay = 1 + h * aVx / Lx
+				local zx = (w.zx + sx * h) / decay
+				local zy = (w.zy + sy * h) / (1 + h * aVx / Ly)
+				local slow = max(0, 1 - aVx / 8) * 0.022
+				local kx = (zx + sx * slow) / (Lx * kp)
+				local ky = (zy + sy * slow * 1.4) / (Ly * ap)
+				local sig = sqrt(kx * kx + ky * ky)
+				-- a tire can't stretch forever: past the limit it slides
+				local vref = max(aVx, 3)
+				local ssx, ssy = sx / vref / kp, sy / vref / ap
+				local sigMax = max(1.05, sqrt(ssx * ssx + ssy * ssy) * 1.05)
+				if sig > sigMax then
+					local m = sigMax / sig
+					zx *= m zy *= m kx *= m ky *= m sig = sigMax
+				end
+				w.zx, w.zy = zx, zy
+				local shape, slope
+				if sig < 1 then
+					shape = 2 * sig / (1 + sig * sig)
+					slope = 2 / (1 + sig * sig)
+				else
+					local sl = surf.slide
+					shape = sl + (1 - sl) * 2 * sig / (1 + sig * sig)
+					slope = 0
+				end
+				local Fx, Fy = 0, 0
+				if sig > 1e-6 then
+					local ux, uy = kx / sig, ky / sig
+					if sig > 1 then
+						-- fully sliding: friction points straight against the slide
+						local sm = sqrt(sx * sx + sy * sy)
+						if sm > 0.5 then
+							local b = 1 - 1 / sig
+							ux += (sx / sm - ux) * b
+							uy += (sy / sm - uy) * b
+						end
+					end
+					Fx, Fy = grip * shape * ux, grip * shape * uy
+				end
+				-- wheel speed: solved so that a stiff tire can't make it oscillate
+				local k = slope * grip / (Lx * kp) * (h / decay + slow)
+				local troll = (surf.roll * (surf.loose > 0 and 1 / (spec.offroad or 1) / (1 + (gripScale - 1) * 1.5) or 1)) * N * R
+				local om = w.omega
+				local wo = om + h / J * (Td - Fx * R) / (1 + h / J * k * R * R)
+				-- handbrake locks the wheel, ABS keeps the foot brake from doing it
+				local stopT = (tb + th + troll * min(1, aVx)) * h / J / (1 + h / J * k * R * R)
+				if wo > stopT then wo -= stopT elseif wo < -stopT then wo += stopT else wo = 0 end
+				w.omega = wo
+				-- slip numbers for the driving aids, sound and smoke
+				local kap = (wo * R - Vx) / max(aVx, 4)
+				w.slipRatio = kap
+				w.slipAngle = aVx > 2 and atan2(Vy, aVx) or 0
+				w.sigma = sig
+				w.slipSpeed = sqrt(sx * sx + sy * sy)
+				if brake > 0.05 and hold == 0 and aVx > 4 then
+					local lockup = -kap * sign(Vx) / kp
+					if lockup > 0.95 then
+						w.brakeCut = max(0, w.brakeCut - h * 14) absActive = true
+					else
+						w.brakeCut = min(1, w.brakeCut + h * 9)
+					end
+				else
+					w.brakeCut = min(1, w.brakeCut + h * 9)
+				end
+				if w.share > 0 and throttle > 0.05 then worstSpin = max(worstSpin, kap * sign(ratio == 0 and 1 or ratio) / kp) end
+				w.Fx, w.Fy = Fx, Fy
+				local F = tl * Fx + ts * Fy
+				-- side push of a tilted surface
+				local cn = max(dot(n3, up), 0.5)
+				F += n3 * (N / cn) - up * N
+				force += F
+				torque += cross(qc + up * rollC, F)
+				if step == n then
+					w.contactPos = pos + qc
+					w.contactNormal = n3
+					w.groundVelX = Vx
+				end
+				latAcc += Fy / n
+				longAcc += Fx / n
+			else
+				w.zx, w.zy = 0, 0
+				w.Fx, w.Fy, w.sigma, w.slipRatio, w.slipSpeed = 0, 0, 0, 0, 0
+				local om = w.omega + Td / J * h
+				local stopT = (tb + th + 0.02) * h / J
+				if om > stopT then om -= stopT elseif om < -stopT then om += stopT else om = 0 end
+				w.omega = om
+				w.brakeCut = 1
+			end
+			w.spin += w.omega * h
+		end
+
+		-- traction control: ease the gas while the driven wheels spin
+		if tcsOn and not burn and worstSpin > spec.tcsSlip then
+			tcsActive = true
+			self.cut = max(0.12, self.cut - h * 16 * min(3, worstSpin - spec.tcsSlip + 0.2))
+		else
+			self.cut = min(1, self.cut + h * 5)
+		end
+
+		-- 4. air
+		local sp = magnitude(vel)
+		if sp > 0.1 then
+			force -= vel * (self.drag * sp)
+			if grounded > 0 and self.downforce > 0 then
+				force -= up * (self.downforce * sp * sp)
+			end
+		end
+		if airHelp > 0 then
+			-- flying (or a wheel pair already in the air): the body follows the arc of the jump, so it lands on its wheels
+			local a = spec.air
+			local tip = cross(up, airUp)
+			local turning = ang - up * dot(ang, up)
+			if isBike then tip = right * dot(tip, right) turning = right * dot(turning, right) end
+			torque += tip * (a.level * self.Ix * airHelp)
+			torque -= turning * (a.damp * self.Ix * airHelp)
+			if grounded == 0 then torque -= up * (dot(ang, up) * a.damp * 0.4 * self.Iy) end
+		end
+		if grounded == 0 then
+			-- nothing to do on the ground
+		elseif spec.rollGuard > 0 and #W > 2 then
+			-- tall vehicles: help against tipping over in a turn
+			local n3 = ZERO
+			for _, w in ipairs(W) do if w.contact then n3 += w.normal end end
+			if magnitude(n3) > 0.1 then
+				n3 = normalize(n3)
+				local lean = dot(n3, right)           -- + = leaning onto its left side (right side up)
+				local ex = abs(lean) - spec.rollGuardAngle
+				if ex > 0 then
+					local rollRate = dot(ang, back)
+					torque += back * ((-sign(lean) * ex * spec.rollGuard - rollRate * 3) * self.Iz)
+				end
+			end
+		end
+		if driftHelp ~= 0 or driftDamp > 0 then
+			-- holds the slide angle the stick asks for (gentle: the tires still do the work)
+			local r = -dot(ang, up)
+			local m = clamp(driftHelp - driftDamp * r, -spec.drift.max, spec.drift.max)
+			torque -= up * (m * self.Iy)
+		end
+		if isBike then
+			-- the rider decides the lean; the tires only turn and push the bike
+			torque += back * (self:balance(up, right, ang, back) * self.Iz - dot(torque, back))
+		end
+
+		-- 5. move the body
+		vel += force * h
+		local alpha = right * (dot(torque, right) * ix) + up * (dot(torque, up) * iy) + back * (dot(torque, back) * iz)
+		ang += alpha * h
+		local turn = ang * h
+		pos += vel * h
+		up = normalize(up + cross(turn, up))
+		right += cross(turn, right)
+		right = normalize(right - up * dot(right, up))
+		back = cross(right, up)
+	end
+
+	self.latAcc, self.longAcc = latAcc, longAcc
+	self.abs, self.tcs = absActive, tcsActive
+	self.impact = maxImpact
+	local limitTurn = 9
+	local am = magnitude(ang)
+	if am > limitTurn then ang = ang * (limitTurn / am) end
+	self.endVel, self.endAng = vel, ang
+	self.endRight, self.endUp, self.endBack, self.endPos = right, up, back, pos
+	-- back to the chassis center
+	local off = right * com.x + up * com.y + back * com.z
+	return vel - cross(ang, off), ang
+end
+
+-- two wheels: roll acceleration (about `back`) that holds the lean the rider wants
+function Physics:balance(up, right, ang, back)
+	local b = self.spec.bike
+	local lean = atan2(-dot(right, WORLD_UP), dot(up, WORLD_UP))    -- + = leaning right
+	local rate = -dot(ang, back)
+	return rate * b.damp - (self.lean - lean) * b.stiff
+end
+
+return Physics

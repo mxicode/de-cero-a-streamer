@@ -1,0 +1,222 @@
+--[[
+  DE CERO A STREAMER - Vehicle design sheets
+
+  One entry per vehicle. The numbers players see and buy (top speed, launch, grip, lift, nitro) still come from
+  the vehicle's attributes, so the garage upgrades work as before: they change the real engine, gears, tires and
+  suspension in the simulation.
+
+  UNITS: studs (1 stud = 0.28 m), seconds, degrees for angles. See Physics for what each part does.
+    frontWeight   share of the weight on the front axle            comHeight  height of the center of mass
+    freq          how stiff the springs are (bounces per second)   antiRoll   anti-roll bar, against the spring
+    bump / droop  how far the wheel can move up / down
+    tire.mu       grip   alphaF/R  slip angle where the front / rear tires grip most
+    firstGear     speed at the redline in first gear, as a share of top speed
+    launch        push off the line, against the vehicle's "Accel" number
+    power         what the engine could push in first gear without that limit (sets how hard it pulls at speed)
+]]
+
+local Specs = {}
+
+local function merge(base, over)
+	local out = table.clone(base)
+	for k, v in pairs(over) do
+		if type(v) == "table" and type(out[k]) == "table" and #v == 0 then out[k] = merge(out[k], v) else out[k] = v end
+	end
+	return out
+end
+
+-- engine torque against engine speed (0 = stopped, 1 = redline)
+local V12 = { { 0, 0.35 }, { 0.15, 0.62 }, { 0.35, 0.82 }, { 0.55, 0.94 }, { 0.75, 1.0 }, { 0.9, 0.97 }, { 1, 0.88 } }
+local FLAT6 = { { 0, 0.3 }, { 0.15, 0.55 }, { 0.35, 0.78 }, { 0.55, 0.92 }, { 0.78, 1.0 }, { 0.92, 0.97 }, { 1, 0.9 } }
+local TURBO4 = { { 0, 0.3 }, { 0.15, 0.5 }, { 0.3, 0.86 }, { 0.42, 1.0 }, { 0.7, 0.98 }, { 0.88, 0.86 }, { 1, 0.72 } }
+local V8 = { { 0, 0.4 }, { 0.14, 0.72 }, { 0.3, 0.94 }, { 0.48, 1.0 }, { 0.68, 0.96 }, { 0.86, 0.84 }, { 1, 0.7 } }
+local TWIN = { { 0, 0.4 }, { 0.2, 0.7 }, { 0.45, 0.92 }, { 0.7, 1.0 }, { 0.9, 0.95 }, { 1, 0.85 } }
+
+local BASE = {
+	name = "Vehículo",
+	gravity = 42,             -- a touch heavier than real gravity at this scale (35)
+	drive = "RWD", frontTorque = 0, lsd = 0.4,
+	gearbox = "AUTO", gears = 6, firstGear = 0.3, shiftTime = 0.12, launch = 1.4, power = 2, topMargin = 1.1,
+	reverseSpeed = 24, engineBrake = 0.22,
+	engine = { idle = 850, redline = 7000, launch = 3200, torque = V8, sound = "V8", cylinders = 8 },
+	length = 17, width = 7.4, height = 4.6, inertia = 0.66,
+	frontWeight = 0.5, comHeight = 1.5, rollCenter = 0.45,
+	front = { freq = 2.0, bumpDamp = 0.32, reboundDamp = 0.55, bump = 0.75, droop = 0.5, antiRoll = 0.6 },
+	rear = { freq = 2.1, bumpDamp = 0.32, reboundDamp = 0.55, bump = 0.75, droop = 0.5, antiRoll = 0.4 },
+	bumpStop = 6, damperKnee = 3.5,
+	unsprung = 0.035, tireSag = 0.07, wheelInertia = 0.013,
+	tire = { mu = 1.6, front = 0.98, rear = 1.0, alphaF = 8.5, alphaR = 7.5, kappa = 0.11, loadSens = 0.08, relaxX = 0.8, relaxY = 1.4 },
+	offroad = 1,
+	brakes = { power = 2.1, front = 0.62 },
+	steering = { lock = 34, bite = 1.12, caster = 0.85, rate = 4.2, slip = 1 },
+	stability = { angle = 7, gain = 26, damp = 2.2, max = 6 },
+	tcsSlip = 1.0,
+	downforce = 0,
+	air = { level = 16, damp = 6, follow = 0.75 },
+	drift = { angle = 34, gain = 9, damp = 5, max = 9 },   -- slide angle at full stick with handbrake + gas
+	burnPower = 1.6, burnGrip = 0.85,                      -- handbrake + gas: extra torque, polished rear tires
+	rollGuard = 0, rollGuardAngle = 0.2,
+}
+
+local V = {}
+
+-- Toro V12: all-wheel-drive mid-engine supercar
+V.Toro = {
+	name = "Toro V12",
+	drive = "AWD", frontTorque = 0.32, lsd = 0.45,
+	gears = 7, firstGear = 0.3, shiftTime = 0.07, launch = 1.4, power = 2.25,
+	engine = { idle = 1000, redline = 8500, launch = 4200, torque = V12, sound = "V12", cylinders = 12 },
+	length = 18.4, width = 7.8, height = 4.4, inertia = 0.6,
+	frontWeight = 0.43, comHeight = 1.3, rollCenter = 0.3,
+	front = { freq = 1.95, bumpDamp = 0.34, reboundDamp = 0.6, bump = 0.6, droop = 0.4, antiRoll = 0.4 },
+	rear = { freq = 2.1, bumpDamp = 0.34, reboundDamp = 0.6, bump = 0.6, droop = 0.4, antiRoll = 0.2 },
+	tire = { mu = 1.85, front = 0.97, rear = 1.03, alphaF = 8, alphaR = 7, kappa = 0.1 },
+	brakes = { power = 2.5, front = 0.6 },
+	downforce = 0.35, offroad = 0.8,
+}
+
+-- Pony GT3: rear-wheel-drive, engine behind the rear axle
+V.Pony = {
+	name = "Pony GT3",
+	drive = "RWD", lsd = 0.5,
+	gears = 7, firstGear = 0.31, shiftTime = 0.07, launch = 1.4, power = 2.2,
+	engine = { idle = 950, redline = 9000, launch = 4500, torque = FLAT6, sound = "FLAT6", cylinders = 6 },
+	length = 17.6, width = 7.3, height = 4.9, inertia = 0.58,
+	frontWeight = 0.4, comHeight = 1.3, rollCenter = 0.3,
+	front = { freq = 2.0, bumpDamp = 0.34, reboundDamp = 0.6, bump = 0.6, droop = 0.4, antiRoll = 0.5 },
+	rear = { freq = 2.15, bumpDamp = 0.34, reboundDamp = 0.6, bump = 0.6, droop = 0.4, antiRoll = 0.2 },
+	tire = { mu = 1.82, front = 0.98, rear = 1.06, alphaF = 8, alphaR = 7, kappa = 0.1 },
+	brakes = { power = 2.5, front = 0.58 },
+	downforce = 0.45, offroad = 0.8,
+}
+
+-- Resortera: three wheels, two in front and one driven wheel behind
+V.Resortera = {
+	name = "Resortera",
+	drive = "RWD", lsd = 0,
+	gears = 6, firstGear = 0.34, shiftTime = 0.1, launch = 1.35, power = 2.2,
+	engine = { idle = 950, redline = 8200, launch = 3800, torque = TURBO4, sound = "TURBO4", cylinders = 4 },
+	length = 13.6, width = 7.2, height = 4.4, inertia = 0.66,
+	frontWeight = 0.64, comHeight = 1.2, rollCenter = 0.5,
+	front = { freq = 2.3, bumpDamp = 0.34, reboundDamp = 0.58, bump = 0.6, droop = 0.4, antiRoll = 1.4 },
+	rear = { freq = 2.2, bumpDamp = 0.34, reboundDamp = 0.58, bump = 0.6, droop = 0.4, antiRoll = 0 },
+	tire = { mu = 1.7, front = 0.97, rear = 1.1, alphaF = 8.5, alphaR = 8, kappa = 0.11 },
+	brakes = { power = 2.2, front = 0.72 },
+	offroad = 0.85,
+}
+
+-- Mamalona: heavy pickup with a V8, tall and soft
+V.Raptor = {
+	name = "Mamalona",
+	drive = "AWD", frontTorque = 0.36, lsd = 0.45,
+	gears = 6, firstGear = 0.33, shiftTime = 0.16, launch = 1.3, power = 2.1,
+	engine = { idle = 700, redline = 5800, launch = 2400, torque = V8, sound = "V8", cylinders = 8 },
+	length = 21.5, width = 8.4, height = 6.6, inertia = 0.6, rollInertia = 1.1,
+	frontWeight = 0.55, comHeight = 2.1, rollCenter = 0.7,
+	front = { freq = 1.6, bumpDamp = 0.3, reboundDamp = 0.5, bump = 1.0, droop = 0.75, antiRoll = 0.55 },
+	rear = { freq = 1.7, bumpDamp = 0.3, reboundDamp = 0.5, bump = 1.0, droop = 0.75, antiRoll = 0.25 },
+	unsprung = 0.045,
+	tire = { mu = 1.4, front = 0.96, rear = 1.02, alphaF = 9.5, alphaR = 8.5, kappa = 0.12 },
+	brakes = { power = 1.8, front = 0.6 },
+	steering = { lock = 34, rate = 3.4 },
+	stability = { angle = 6, gain = 26, damp = 2.4, max = 6 },
+	offroad = 1.12, rollGuard = 40, rollGuardAngle = 0.16,
+	burnPower = 2.3, burnGrip = 0.72,
+}
+V.OldPickup = V.Raptor
+V.MamalonaUsada = merge(V.Raptor, {
+	name = "Mamalona Usada", shiftTime = 0.22,
+	-- worn shocks: it floats a little more
+	front = { bumpDamp = 0.22, reboundDamp = 0.36 },
+	rear = { bumpDamp = 0.2, reboundDamp = 0.34 },
+	tire = { mu = 1.32 },
+})
+
+-- side-by-side off-roaders: long suspension, belt drive, all-wheel drive
+local UTV = {
+	drive = "AWD", frontTorque = 0.42, lsd = 0.6,
+	gearbox = "CVT", firstGear = 0.36, launch = 1.2, power = 1.9,
+	engine = { idle = 1300, redline = 8300, launch = 3600, torque = TWIN, sound = "TWIN", cylinders = 2 },
+	length = 11.5, width = 6.4, height = 6, inertia = 0.75,
+	frontWeight = 0.46, comHeight = 1.75, rollCenter = 0.6,
+	front = { freq = 1.65, bumpDamp = 0.3, reboundDamp = 0.5, bump = 1.15, droop = 0.8, antiRoll = 0.5 },
+	rear = { freq = 1.75, bumpDamp = 0.3, reboundDamp = 0.5, bump = 1.15, droop = 0.8, antiRoll = 0.3 },
+	unsprung = 0.05,
+	tire = { mu = 1.35, front = 0.97, rear = 1.02, alphaF = 10, alphaR = 9, kappa = 0.14 },
+	brakes = { power = 1.8, front = 0.56 },
+	steering = { lock = 34, rate = 4 },
+	stability = { angle = 9, gain = 22, damp = 2, max = 6 },
+	offroad = 1.4, rollGuard = 50, rollGuardAngle = 0.18,
+	air = { level = 24, damp = 8 },
+}
+V.RazerXP = merge(UTV, { name = "Razer XP" })
+V.Razer = merge(UTV, { name = "Razer", length = 10.8 })
+V.Canam = merge(UTV, { name = "Canam", length = 11.7, width = 7 })
+V.Arenero = merge(UTV, {
+	name = "Arenero", drive = "RWD", frontTorque = 0, length = 11.3, width = 7.2, frontWeight = 0.4, comHeight = 1.6,
+	gearbox = "AUTO", gears = 4, firstGear = 0.36, shiftTime = 0.14, launch = 1.25, power = 2,
+	engine = { idle = 900, redline = 6200, launch = 2800, torque = V8, sound = "V8", cylinders = 8 },
+	offroad = 1.45,
+})
+V.Cuatrimoto = merge(UTV, {
+	name = "Cuatrimoto", length = 7.6, width = 5, height = 5, comHeight = 1.25, rollCenter = 0.55,
+	front = { freq = 2.1, bump = 0.8, droop = 0.55 }, rear = { freq = 2.2, bump = 0.8, droop = 0.55 },
+	steering = { lock = 36, rate = 4.6 },
+})
+
+-- Moto: two wheels, leans into turns
+V.Moto = {
+	name = "Moto",
+	drive = "RWD", lsd = 0, gearbox = "CVT", firstGear = 0.4, launch = 1.1, power = 1.7,
+	engine = { idle = 1500, redline = 9000, launch = 3600, torque = TWIN, sound = "MOTO", cylinders = 1 },
+	length = 6.4, width = 2.2, height = 4.4, inertia = 0.9, rollInertia = 1.6,
+	frontWeight = 0.46, comHeight = 1.45, rollCenter = 0,
+	front = { freq = 2.2, bumpDamp = 0.35, reboundDamp = 0.6, bump = 0.5, droop = 0.35, antiRoll = 0 },
+	rear = { freq = 2.3, bumpDamp = 0.35, reboundDamp = 0.6, bump = 0.5, droop = 0.35, antiRoll = 0 },
+	unsprung = 0.05,
+	tire = { mu = 1.5, front = 1.05, rear = 1.0, alphaF = 9, alphaR = 7.5, kappa = 0.12 },
+	brakes = { power = 1.6, front = 0.55, hand = 0.55 },
+	steering = { lock = 38, rate = 5, bite = 1 },
+	air = { level = 24, damp = 8 },
+	offroad = 1,
+	-- lean: `gravity` sets how much it leans for a given turn, `quick` / `rate` how fast the rider moves
+	bike = { maxLean = 43, gravity = 66, quick = 9, rate = 3.4, trim = 0.12, stiff = 260, damp = 28 },
+}
+
+for _, v in pairs(V) do
+	if not v.gravity then
+		local full = merge(BASE, v)
+		for k, x in pairs(full) do v[k] = x end
+	end
+end
+Specs.Vehicles = V
+Specs.Base = BASE
+
+-- which sheet fits this vehicle? (model = the vehicle Model, or a plain table of attributes in tests)
+function Specs.keyOf(attr)
+	return attr.VehicleKey or attr.RentalKind or "Moto"
+end
+
+-- the design sheet with this vehicle's own numbers (attributes) filled in
+local STOCK = { Moto = { 48, 26 } }
+function Specs.forVehicle(attr)
+	local key = Specs.keyOf(attr)
+	local sheet = V[key] or V.RazerXP
+	local s = table.clone(sheet)
+	local stock = STOCK[key]
+	s.key = V[key] and key or "RazerXP"
+	s.maxSpeed = attr.MaxSpeed or (stock and stock[1]) or 60
+	s.accel = attr.Accel or (stock and stock[2]) or 28
+	s.grip = attr.Grip or 1
+	local base = attr.BaseRideHeight
+	s.lift = (base and attr.RideHeight) and math.max(0, attr.RideHeight - base) or 0
+	if s.lift > 0 then
+		-- lift kit: taller, with more wheel travel
+		s.comHeight = s.comHeight + s.lift * 0.8
+		s.front = merge(s.front, { bump = s.front.bump + s.lift * 0.45, droop = s.front.droop + s.lift * 0.35 })
+		s.rear = merge(s.rear, { bump = s.rear.bump + s.lift * 0.45, droop = s.rear.droop + s.lift * 0.35 })
+	end
+	return s
+end
+
+return Specs
