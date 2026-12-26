@@ -11,3 +11,9 @@ Roblox needed, and uses the real physics module, so a change can be checked in s
     lune run trace.luau Toro 6 5        # launch, step by step
 
 `layouts.luau` holds each vehicle's wheel positions, measured from the models in the place.
+
+`cloud/` runs the same physics on the REAL map, in a throwaway copy of the place (nothing is saved). A robot driver
+takes every vehicle through streets, the oval, the drag strip and the ramps, with real shape casts for the wheels:
+
+    python3 cloud/bundle.py cloud/drive_map.luau > /tmp/drive.luau
+    ../pipeline/luau_run.sh 136078190015044 latest /tmp/drive.luau
