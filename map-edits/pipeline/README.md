@@ -64,6 +64,8 @@ Note: in step 4 on the real place, "latest saved" becomes N, so later Luau Execu
 - Writes `CustomPhysicalProperties` in the older format; values (incl. `AcousticAbsorption` = 1.0) survived here. A non-default `AcousticAbsorption` might not: compare.luau checks it.
 - Writes `Sound.RollOffMin/MaxDistance` under legacy names (`EmitterSize`, `xmlRead_MaxDistance_3`); values survive.
 - Snaps near-zero rotation values (e.g. -0 to 0), differences under 0.000001; compare.luau ignores those.
+- New parts: once in the place, sizes read back a few millionths off (0.8 -> 0.800003). When an in-game check rebuilds an edit to compare fingerprints, round sizes (3 decimals), as `verify` scripts for edit 010 do.
+- Lune has no `Font` from `Enum.Font` on `TextLabel.Font`; set `FontFace = Font.fromEnum(...)` instead (writing fails otherwise).
 - Reorders instances, changes tag storage and compression (file grows ~4.4 to ~5.8 MB). Harmless.
 
 ## Script layout and Rojo safety
