@@ -14,5 +14,5 @@ sleep 2
 read_side cand "$3" "$4" & B=$!
 wait $A; ra=$?; wait $B; rb=$?
 [ $ra = 0 ] && [ $rb = 0 ] || exit 2
-strip() { grep -v -E '^(task:|state:|PlaceVersion)' "$1"; }
+strip() { grep -v -E '^(task:|state:|PlaceVersion|submit failed .*retrying$)' "$1"; }   # lines of the runner, not of the place
 if diff <(strip "$OUT/live.txt") <(strip "$OUT/cand.txt"); then echo "IDENTICAL"; exit 0; else exit 1; fi
