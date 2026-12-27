@@ -38,7 +38,7 @@ Poll the returned task path with GET until `state` is COMPLETE or FAILED and rea
 - All vehicles run on a real simulation in `src/shared/Vehicle/` (12 modules; list and tests in `map-edits/driving-tests/README.md`). To change how one vehicle drives, edit its sheet in `Specs.luau`; prices, top speed and upgrades still come from the vehicle's attributes.
 - Roblox physics does not run in Luau Execution, so the tests move vehicles with a stand-in. How it feels has to be checked by Eze in the game. Three quick taps on the gauges show a line of numbers; ask for a screenshot of it when something feels off.
 - Drifting of the slingshot (`Resortera`) and both Razers: the `slide` table in their sheet (live since version 175, 2026-12-27; the line of numbers starts with v12). Vehicles without one never run that code. Test with `slides.luau` (see the README there).
-- Climbing of both Razers: the `climb` table in their sheet; they get up any terrain (the Cerro, the sierra, the dunes). Only terrain counts, not built ramps or walls. The line of numbers starts with v13. Test with `cloud/climb.luau` (see the README there).
+- Climbing of both Razers: the `climb` table in their sheet; they get up any terrain (the Cerro, the sierra, the dunes). Live since version 178 (2026-12-27). Only terrain counts, not built ramps or walls. The line of numbers starts with v13. Test with `cloud/climb.luau` (see the README there).
 - The client script, `vehicleServer`, `TrucaControl` and the modules belong together: change and commit them in one commit.
 - Live since version 173 (2026-12-26). The last version with the old driving is 172; an older version can be fetched with `asset-delivery-api/v1/assetId/<place>/version/<n>` and uploaded again to go back.
 
