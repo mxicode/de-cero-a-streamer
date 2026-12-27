@@ -5,6 +5,7 @@
     h:play("tap")      a small button           h:play("press")   a pedal
     h:play("gear")     a gear change            h:play("abs")     one beat of the ABS (call it while it works)
     h:play("nitro")    the bottle opens         h:play("hit")     a crash or a hard landing
+    h:play("trick")    a trick worked: two beats
     h.on = false       this player does not want any (Options)
 
   Each effect is a short curve of { milliseconds, strength 0..1 }. A device that cannot vibrate just does nothing.
@@ -19,8 +20,9 @@ local CURVES = {
 	gear = { { 0, 0.2 }, { 10, 0.75 }, { 32, 0.45 }, { 50, 0 } },
 	abs = { { 0, 0.5 }, { 22, 0.5 }, { 36, 0 } },
 	nitro = { { 0, 0.3 }, { 90, 1 }, { 320, 0.55 }, { 520, 0 } },
+	trick = { { 0, 0.8 }, { 45, 0.8 }, { 60, 0 }, { 120, 0 }, { 130, 1 }, { 210, 1 }, { 260, 0 } },
 }
-local GAP = { tap = 0.05, press = 0.05, gear = 0.12, abs = 0.09, nitro = 0.5, hit = 0.12 } -- seconds between two of the same
+local GAP = { tap = 0.05, press = 0.05, gear = 0.12, abs = 0.09, nitro = 0.5, hit = 0.12, trick = 0.5 } -- seconds between two of the same
 
 function Haptics.new(parent)
 	local self = setmetatable({ on = true, effects = {}, last = {} }, Haptics)

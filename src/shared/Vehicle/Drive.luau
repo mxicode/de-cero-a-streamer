@@ -42,6 +42,8 @@ function Drive.new(model)
 	self.model, self.rig, self.chassis = model, rig, rig.chassis
 	self.spec = Specs.forVehicle(model:GetAttributes())
 	self.sim = Physics.new(self.spec, rig.layout, shell(model, rig))
+	self.sim.landing = function(from, velocity, gravity) return self:landing(from, velocity, gravity) end
+	self.sim.clear = function(from, to) return Ground.ray(from, to - from) == nil end
 	self.casters = {}
 	for i, w in ipairs(self.sim.wheels) do self.casters[i] = Ground.newWheel(w.radius, w.width) end
 
@@ -177,6 +179,24 @@ function Drive:frame(dt, input)
 	end
 	self.speed = sim.forward
 	return true
+end
+
+-- how long a flight that starts here lasts (seconds, 3 at the most) and which way the ground faces where it comes down.
+-- The rider of a motorcycle has to know before turning over (TRICKS in Physics). `from` = the center of mass
+local LONGEST = 3
+function Drive:landing(from, velocity, gravity)
+	local low = self.sim.groundY - self.sim.com.y + 0.25 -- the tires, a little above their lowest point
+	local under = Ground.ray(from, Vector3.new(0, low, 0))
+	if under then return 0, under.Normal end
+	local at, t = from + Vector3.new(0, low, 0), 0
+	while t < LONGEST do
+		local dt = t < 1 and 0.1 or 0.2
+		local move = velocity * dt - Vector3.new(0, gravity * dt * (t + dt / 2), 0)
+		local hit = Ground.ray(at, move)
+		if hit then return t + dt * hit.Distance / math.max(vector.magnitude(move), 0.01), hit.Normal end
+		at, t = at + move, t + dt
+	end
+	return LONGEST, Vector3.yAxis
 end
 
 ---------------------------------------------------------------------

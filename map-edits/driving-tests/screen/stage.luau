@@ -154,7 +154,8 @@ Stage.standIn = {
 		end
 		local car = { model = model, spec = model.spec, crash = 0, twisted = 0, rig = { alive = function() return true end },
 			chassis = { AssemblyLinearVelocity = Vector3.zero, CFrame = roblox.CFrame.new(), Position = Vector3.zero, Size = Vector3.new(5, 1, 9), ReceiveAge = 0 },
-			sim = { wheels = wheels, speed = 0, forward = 0, engine = 900, redline = 6500, throttle = 0, brake = 0, gear = 1, shifted = 0, grounded = 4, airTime = 0, latAcc = 0, longAcc = 0, right = Vector3.new(1, 0, 0), climb = { steep = 0, n = Vector3.new(0, 1, 0) } } }
+			sim = { wheels = wheels, speed = 0, forward = 0, engine = 900, redline = 6500, throttle = 0, brake = 0, gear = 1, shifted = 0, grounded = 4, airTime = 0, latAcc = 0, longAcc = 0, right = vector.create(1, 0, 0), up = vector.create(0, 1, 0), back = vector.create(0, 0, 1),
+				climb = { steep = 0, n = Vector3.new(0, 1, 0) }, trick = { mode = nil, mix = 0, flips = 0 } } }
 		for k, v in self.state or {} do car.sim[k] = v end
 		function car.frame(c, _, input) c.input = input return true end
 		function car.rescue(c, why) table.insert(self.did, "rescue " .. why) end
@@ -167,9 +168,10 @@ Stage.standIn = {
 		next = function() table.insert(self.did, "camera") return "Lejos" end, start = nothing, stop = nothing, hit = nothing,
 		update = function(_, _, _, look) self.look.yaw += look.yaw self.look.pitch += look.pitch self.look.zoom += look.zoom end,
 	} end } end,
-	Effects = function() return { new = function() return { update = nothing, crash = nothing, land = nothing, destroy = nothing, loaded = function() return 12, 12 end } end } end,
+	Effects = function() return { fetch = nothing, new = function() return { update = nothing, crash = nothing, land = nothing, destroy = nothing, loaded = function() return 12, 12 end } end } end,
 	Others = function() return { new = function() return { listen = nothing, update = nothing, adopt = nothing, send = nothing } end } end,
 	Ground = function() return { ray = function() return nil end } end,
+	Rider = function() return { new = function() return nil end } end,
 }
 
 -- runs the real `vehicle client`; `opt.ride` = the vehicle to get on right away, `opt.state` = what its gauges say

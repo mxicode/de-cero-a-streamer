@@ -362,10 +362,15 @@ local function apply(model, v, vkey)
 	ex:ClearAllChildren()
 	local sh = shape(model, chassis)
 	local cf = chassis.CFrame
+	-- the real motorcycle says where its exhaust ends (pointing back) and where lamps and the glow fit
+	local pipe, belly, lampSpots = model:GetAttribute("PipeAt"), model:GetAttribute("GlowAt"), nil
+	if pipe then lampSpots = { model:GetAttribute("StrobeRear"), model:GetAttribute("StrobeFront") } end
+	local LYING = CFrame.Angles(0, math.rad(90), 0)
 	local neon = v.isel.Neon and option("Neon", v.isel.Neon)
 	if neon then
 		local col = c3(neon.color)
-		local bar = weldPart(model, chassis, "Neon", Vector3.new(math.max(1, sh.w * 0.7), 0.15, math.max(2, sh.rear * 1.5)), cf * CFrame.new(0, sh.bottom + 0.35, 0), col, Enum.Material.Neon)
+		local bar = belly and weldPart(model, chassis, "Neon", Vector3.new(0.34, 0.08, 1.1), cf * CFrame.new(belly), col, Enum.Material.Neon)
+			or weldPart(model, chassis, "Neon", Vector3.new(math.max(1, sh.w * 0.7), 0.15, math.max(2, sh.rear * 1.5)), cf * CFrame.new(0, sh.bottom + 0.35, 0), col, Enum.Material.Neon)
 		local l = Instance.new("PointLight")
 		l.Color = col
 		l.Range = math.max(8, sh.w * 1.6)
@@ -382,6 +387,11 @@ local function apply(model, v, vkey)
 	local tips = {}
 	if (inst.Escape or 0) > 0 then
 		local sides = vkey == "Moto" and { 0.25 } or { -0.3, 0.3 }
+		if pipe then
+			-- a longer polished end on its own muffler
+			table.insert(tips, weldPart(model, chassis, "Escape", Vector3.new(0.5, 0.3, 0.3), cf * pipe * CFrame.new(0, 0, 0.1) * LYING, Color3.fromRGB(225, 225, 232), Enum.Material.Metal, Enum.PartType.Cylinder))
+			sides = {}
+		end
 		for _, sx in ipairs(sides) do
 			local tip = weldPart(model, chassis, "Escape", Vector3.new(1.4, 0.55, 0.55), cf * CFrame.new(sx * sh.w, sh.bottom + 0.9, sh.rear + 0.2) * CFrame.Angles(0, math.rad(90), 0), Color3.fromRGB(205, 205, 212), Enum.Material.Metal, Enum.PartType.Cylinder)
 			table.insert(tips, tip)
@@ -389,6 +399,11 @@ local function apply(model, v, vkey)
 	end
 	if (inst.EscapeDirecto or 0) > 0 then
 		local sides = vkey == "Moto" and { -0.25 } or { -0.42, 0.42 }
+		if pipe then
+			-- an open pipe over the whole muffler
+			table.insert(tips, weldPart(model, chassis, "EscapeDirecto", Vector3.new(1.7, 0.44, 0.44), cf * pipe * CFrame.new(0, 0, -0.45) * LYING, Color3.fromRGB(58, 50, 46), mat("CorrodedMetal", Enum.Material.Metal), Enum.PartType.Cylinder))
+			sides = {}
+		end
 		for _, sx in ipairs(sides) do
 			local tip = weldPart(model, chassis, "EscapeDirecto", Vector3.new(2.2, 0.8, 0.8), cf * CFrame.new(sx * sh.w, sh.bottom + 1.1, sh.rear + 0.5) * CFrame.Angles(0, math.rad(90), 0), Color3.fromRGB(40, 36, 34), mat("CorrodedMetal", Enum.Material.Metal), Enum.PartType.Cylinder)
 			table.insert(tips, tip)
@@ -398,8 +413,13 @@ local function apply(model, v, vkey)
 		local cols = { Color3.fromRGB(255, 30, 30), Color3.fromRGB(40, 90, 255), Color3.fromRGB(255, 255, 255), Color3.fromRGB(40, 90, 255) }
 		local spots = { { -0.3, sh.top + 0.25, -sh.rear * 0.25 }, { 0.3, sh.top + 0.25, -sh.rear * 0.25 }, { -0.3, sh.top + 0.25, sh.rear * 0.6 }, { 0.3, sh.top + 0.25, sh.rear * 0.6 } }
 		if vkey == "Moto" then spots = { { 0, sh.top + 0.2, 0 } } end
+		local lampSize = Vector3.new(0.9, 0.35, 0.9)
+		if lampSpots then
+			spots, lampSize = {}, Vector3.new(0.34, 0.16, 0.2)
+			for _, at in ipairs(lampSpots) do table.insert(spots, { at.X / sh.w, at.Y, at.Z }) end
+		end
 		for i, sp in ipairs(spots) do
-			local st = weldPart(model, chassis, "Estrobo", Vector3.new(0.9, 0.35, 0.9), cf * CFrame.new(sp[1] * sh.w, sp[2], sp[3]), Color3.fromRGB(30, 30, 34), Enum.Material.SmoothPlastic)
+			local st = weldPart(model, chassis, "Estrobo", lampSize, cf * CFrame.new(sp[1] * sh.w, sp[2], sp[3]), Color3.fromRGB(30, 30, 34), Enum.Material.SmoothPlastic)
 			st:SetAttribute("OnColor", cols[i])
 			local l = Instance.new("PointLight")
 			l.Name = "LuzEstrobo"
@@ -449,7 +469,7 @@ local function apply(model, v, vkey)
 	model:SetAttribute("MusicaOn", nil)
 	if #tips == 0 then
 		-- nitro still gets a flame point at the back, hidden
-		table.insert(tips, weldPart(model, chassis, "PuntoNitro", Vector3.new(0.2, 0.2, 0.2), cf * CFrame.new(0, sh.bottom + 0.9, sh.rear + 0.2), Color3.new(0, 0, 0), Enum.Material.SmoothPlastic))
+		table.insert(tips, weldPart(model, chassis, "PuntoNitro", Vector3.new(0.2, 0.2, 0.2), pipe and cf * pipe or cf * CFrame.new(0, sh.bottom + 0.9, sh.rear + 0.2), Color3.new(0, 0, 0), Enum.Material.SmoothPlastic))
 		tips[1].Transparency = 1
 	end
 	for _, tip in ipairs(tips) do
@@ -487,7 +507,7 @@ local function apply(model, v, vkey)
 	-- emitters point backwards in the vehicle frame
 	for _, tip in ipairs(tips) do
 		local att = tip:FindFirstChild("Flama")
-		if att then att.WorldCFrame = cf - cf.Position + tip.Position end
+		if att then att.WorldCFrame = (pipe and cf * pipe or cf).Rotation + tip.Position end
 	end
 end
 

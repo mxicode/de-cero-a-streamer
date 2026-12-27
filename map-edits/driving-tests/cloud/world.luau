@@ -395,7 +395,7 @@ function World.server()
 	serverStarted = true
 	World.run("src/place/ServerScriptService/vehicleServer.server.luau", game:GetService("ServerScriptService"), {
 		['local event = ReplicatedStorage:FindFirstChild("VehicleEvent")'] = "local event = MOCK.event",
-		['m:SetAttribute("OwnerUserId", player.UserId)'] = 'm:SetAttribute("OwnerUserId", player.UserId) MOCK.spawned = m',
+		['m:SetAttribute("IsRentalDisplay", nil)'] = 'm:SetAttribute("IsRentalDisplay", nil) MOCK.spawned = m',
 		['	Setup.prepare(m)\n	pcall(function() chassis:SetNetworkOwner(player) end)\n	mopeds[player] = m\n	player:SetAttribute("HasMoped", true)\n\n	-- clean up'] = '	Setup.prepare(m) MOCK.spawned = m\n	pcall(function() chassis:SetNetworkOwner(player) end)\n	mopeds[player] = m\n	player:SetAttribute("HasMoped", true)\n\n	-- clean up',
 	}, "MOCK.server = { spawnFor = spawnFor, rentFor = rentFor, despawn = despawn, lastSpawn = lastSpawn }")
 end
@@ -444,6 +444,53 @@ function World.client()
 	World.run("src/place/StarterPlayer/StarterPlayerScripts/vehicle client.client.luau", RS, {
 		['ReplicatedStorage:WaitForChild("VehicleEvent")'] = "MOCK.event",
 		['ReplicatedStorage:WaitForChild("VehicleState", 60)'] = "MOCK.state",
-	}, "MOCK.client = { car = function() return car end, fx = function() return fx end, driving = function() return driving end, cam = cam, controls = controls, dash = dash, others = others, screen = screen, options = options, haptics = haptics, toast = toastLabel, getOff = getOff, park = park }")
+	}, "MOCK.client = { car = function() return car end, fx = function() return fx end, box = function() return box end, driving = function() return driving end, cam = cam, controls = controls, dash = dash, others = others, screen = screen, options = options, haptics = haptics, toast = toastLabel, getOff = getOff, park = park }")
 	return MOCK.client
+end
+
+---------------------------------------------------------------------
+-- the stream: the server's own code watches the player (Streaming), what it would pay or say goes in a list.
+--   local crowd = World.crowd()   crowd.fresh() starts over; crowd.eyes() once per frame; crowd.events() what happened, as text
+---------------------------------------------------------------------
+function World.crowd()
+	local text = SRC["src/place/ServerScriptService/Streaming.server.luau"]
+	local function cut(from, to)
+		local a = assert(string.find(text, from, 1, true), from)
+		local b = assert(string.find(text, to, a, true), to)
+		return string.sub(text, a, b - 1)
+	end
+	MOCK.log = {}
+	SRC.watcher = table.concat({
+		"local CollectionService = game:GetService('CollectionService') local NOW = 0 local L = MOCK.log",
+		cut("local CONFIG = {", "\n}\n") .. "\n}",
+		"local function hype(p, n, share, rep) table.insert(L, { 'hype', n * (rep or 1) }) return 1 end",
+		"local function send(p, kind, d) table.insert(L, { kind, d and d.aire, d }) end",
+		"local function donate(p, n, why) table.insert(L, { 'pays', math.floor(n), why }) return n end",
+		cut("local function zoneFactor", "\n-----"), cut("local function zoneAt", "\n-----"), cut("local rayParams = RaycastParams.new()", "\n-----"),
+		"MOCK.watch = { jumps = watchJumps, rest = watch, tick = function(t) NOW = t end }",
+	}, "\n")
+	World.run("watcher", RS)
+	local W, crowd, n = MOCK.watch, {}, 0
+	function crowd.fresh()
+		crowd.state = { viewers = 10, hype = 0, enMision = false, zonas = {}, air = nil, idle = 0, lastSpeed = 0, donut = 0, topSpeedPaid = {}, seguidores = 100, caballito = 0 }
+		table.clear(MOCK.log)
+	end
+	function crowd.eyes()
+		n += 1
+		if n % 3 == 0 then W.jumps(me, crowd.state) end
+		if n % 15 == 0 then W.tick(World.clock) W.rest(me, crowd.state, 0.25) end
+	end
+	function crowd.events()
+		local out = {}
+		for _, e in MOCK.log do
+			if e[1] == "salto" then table.insert(out, "JUMP " .. tostring(e[2]) .. " s")
+			elseif e[1] == "mortal" then table.insert(out, string.format("FLIP x%d %s s", e[3].vueltas, tostring(e[2])))
+			elseif e[1] == "caballito" then table.insert(out, string.format("WHEELIE %s s%s", tostring(e[3].tiempo), e[3].record and " (record)" or ""))
+			elseif e[1] == "pays" then table.insert(out, "$" .. e[2] .. " (" .. e[3] .. ")")
+			elseif e[1] ~= "hype" and e[1] ~= "grabar" then table.insert(out, e[1]) end
+		end
+		return #out > 0 and table.concat(out, ", ") or "nothing"
+	end
+	crowd.fresh()
+	return crowd
 end

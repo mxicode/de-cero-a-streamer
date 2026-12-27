@@ -4,10 +4,12 @@
     local cam = Camera.new()
     cam:start(model, chassis)      takes the screen camera
     cam:update(dt, state, look)    every frame before drawing. state = { vel, up, forward, latAcc, longAcc, airTime,
-                                   nitro (0..1), offroad (0..1), hood (Vector3), bike, steep (0..1) and ground (the
-                                   normal) while climbing }; look = Controls:takeLook()
+                                   nitro (0..1), offroad (0..1), hood (Vector3), hoodDown (how far that view looks down,
+                                   radians), bike, steep (0..1) and ground (the normal) while climbing };
+                                   look = Controls:takeLook()
     cam:hit(size)                  shake: crashes and hard landings (size 0..1)
-    cam:next()                     near -> far -> hood; returns the name of the view
+    cam:next()                     near -> far -> hood (a motorcycle: over the handlebars); returns the name of the view
+    cam:inside()                   true while the picture is taken from the rider's place on a motorcycle
     cam:stop()                     gives the camera back to Roblox
 
   Near / far: follows behind with a little delay, so you see the car turn; in a drift it looks where the car is
@@ -79,7 +81,11 @@ end
 function Camera:next()
 	self.view = self.view % #VIEWS + 1
 	self.from, self.blend = Workspace.CurrentCamera.CFrame, 0.35
-	return VIEWS[self.view]
+	return self.view == 3 and self.bike and "MANUBRIO" or VIEWS[self.view]
+end
+
+function Camera:inside()
+	return self.on and self.bike and self.view == 3 and (not self.from or self.blend > 0.6)
 end
 
 function Camera:hit(size)
@@ -99,6 +105,7 @@ function Camera:update(dt, s, look)
 	dt = math.min(dt, 0.1)
 	if cam.CameraType ~= Enum.CameraType.Scriptable then cam.CameraType = Enum.CameraType.Scriptable end
 	self.clock += dt
+	self.bike = s.bike == true
 
 	local cf, vel = chassis.CFrame, s.vel
 	local flat = vel * Vector3.new(1, 0, 1)
@@ -180,7 +187,13 @@ function Camera:update(dt, s, look)
 	if self.view == 3 then
 		-- on the hood: moves with the car
 		local at = s.hood or Vector3.new(0, 3, -2)
-		local turn = CFrame.Angles(0, self.freeYaw + (look.back and math.pi or 0), 0) * CFrame.Angles(math.clamp(self.freePitch, -0.35, 0.5) - 0.05, 0, 0)
+		local down = 0.05 + (s.hoodDown or 0)
+		if s.bike then
+			-- a rider keeps his eyes on the road: when the front comes up the view follows only halfway (not while turning over)
+			local level = math.clamp((cf.UpVector.Y - 0.25) / 0.35, 0, 1) * (look.back and -1 or 1)
+			down += math.asin(math.clamp(cf.LookVector.Y, -1, 1)) * 0.5 * level
+		end
+		local turn = CFrame.Angles(0, self.freeYaw + (look.back and math.pi or 0), 0) * CFrame.Angles(math.clamp(self.freePitch, -0.35, 0.5) - down, 0, 0)
 		goal = CFrame.new((cf * CFrame.new(at)).Position) * cf.Rotation * turn + jolt * 0.35
 		self.focus = pos
 	else

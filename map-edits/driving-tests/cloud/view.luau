@@ -48,9 +48,17 @@ for _, kind in string.split(OPT.CARS or "Toro", ",") do
 		if i % 45 == 0 and viewer.cars[model] then
 			local v = viewer.cars[model]
 			local fx, mfx = v.fx, client.fx()
-			table.insert(sounds, string.format("      %.2f s speed %3.0f | driver: engine %.2f, idle %.2f x%.2f, rev %.2f x%.2f, squeal %.2f, marks %s | viewer: engine %.2f, idle %.2f x%.2f, rev %.2f x%.2f, squeal %.2f, brake lights %s, distance %.0f", t, car.sim.forward,
-				car.sim.engine / car.sim.redline, mfx.idleSound.Volume, mfx.idleSound.PlaybackSpeed, mfx.revSound.Volume, mfx.revSound.PlaybackSpeed, mfx.squeal.level, tostring(mfx.wheels[3] and mfx.wheels[3].trail.Enabled or mfx.wheels[2] and mfx.wheels[2].trail.Enabled),
-				v.rpm, fx and fx.idleSound.Volume or -1, fx and fx.idleSound.PlaybackSpeed or 0, fx and fx.revSound.Volume or -1, fx and fx.revSound.PlaybackSpeed or 0, fx and fx.squeal.level or -1, tostring(fx and fx.braking), v.distance))
+			-- volume x pitch of every recording of the engine that sounds right now
+			local function engine(e)
+				if not e then return "-" end
+				local row = {}
+				for _, m in e.motors do table.insert(row, m.sound.Volume > 0.003 and string.format("%.2f x%.2f", m.sound.Volume, m.sound.PlaybackSpeed) or "quiet") end
+				return table.concat(row, ", ")
+			end
+			local box = client.box and client.box()
+			table.insert(sounds, string.format("      %.2f s speed %3.0f | driver: rev counter %.2f%s, engine [%s], squeal %.2f | viewer: rev counter %.2f, engine [%s], squeal %.2f, brake lights %s, distance %.0f", t, car.sim.forward,
+				box and box.rpm or car.sim.engine / car.sim.redline, box and " in gear " .. box.gear or "", engine(mfx), mfx.squeal.level,
+				v.rpm, engine(fx), fx and fx.squeal.level or -1, tostring(fx and fx.braking), v.distance))
 		end
 	end
 	local seen = viewer.cars[model]

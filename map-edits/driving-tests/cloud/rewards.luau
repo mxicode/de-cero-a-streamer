@@ -1,44 +1,8 @@
 -- Does the stream pay for what the player does with a car? The streaming script's own code watches the drives.
 --   pack.py rewards.luau CARS=Toro,Moto
 local client = World.client()
-local text = SRC["src/place/ServerScriptService/Streaming.server.luau"]
-local function cut(from, to)
-	local a = assert(string.find(text, from, 1, true), from)
-	local b = assert(string.find(text, to, a, true), to)
-	return string.sub(text, a, b - 1)
-end
-MOCK.log = {}
-SRC.watcher = table.concat({
-	"local CollectionService = game:GetService('CollectionService') local NOW = 0 local L = MOCK.log",
-	cut("local CONFIG = {", "\n}\n") .. "\n}",
-	"local function hype(p, n, share, rep) table.insert(L, { 'hype', n * (rep or 1) }) return 1 end",
-	"local function send(p, kind, d) table.insert(L, { kind, d and d.aire }) end",
-	"local function donate(p, n, why) table.insert(L, { 'pays', math.floor(n), why }) return n end",
-	cut("local function zoneFactor", "\n-----"), cut("local function zoneAt", "\n-----"), cut("local rayParams = RaycastParams.new()", "\n-----"),
-	"MOCK.watch = { jumps = watchJumps, rest = watch, tick = function(t) NOW = t end }",
-}, "\n")
-World.run("watcher", RS)
-local W = MOCK.watch
-local s
-local function fresh()
-	s = { viewers = 10, hype = 0, enMision = false, zonas = {}, air = nil, idle = 0, lastSpeed = 0, donut = 0, topSpeedPaid = {}, seguidores = 100 }
-	table.clear(MOCK.log)
-end
-local n = 0
-local function eyes()
-	n += 1
-	if n % 3 == 0 then W.jumps(me, s) end
-	if n % 15 == 0 then W.tick(World.clock) W.rest(me, s, 0.25) end
-end
-local function events()
-	local out = {}
-	for _, e in MOCK.log do
-		if e[1] == "salto" then table.insert(out, "JUMP " .. tostring(e[2]) .. " s")
-		elseif e[1] == "pays" then table.insert(out, "$" .. e[2] .. " (" .. e[3] .. ")")
-		elseif e[1] ~= "hype" and e[1] ~= "grabar" then table.insert(out, e[1]) end
-	end
-	return #out > 0 and table.concat(out, ", ") or "nothing"
-end
+local crowd = World.crowd()
+local fresh, eyes, events = crowd.fresh, crowd.eyes, crowd.events
 for _, kind in string.split(OPT.CARS or "Toro", ",") do
 	local line = { "== " .. kind }
 	for _, name in { "McAllen", "Mochis", "Jump", "BigRamp", "Motocross" } do

@@ -12,7 +12,11 @@
                                      modelled, turned `steer` radians to the right and rolled `spin` radians
 
   It works on every vehicle: dealer cars (Wheel_FL_*, Susp_hub_FL_*, Susp_aim_FL_*, Caliper_FL), rentals (Llanta,
-  Rin, Rayo, Amortiguador, Volante, Manubrio) and the moto (Tire, Rim, Rayo, FrontFender, Column, Handlebar...).
+  Rin, Rayo, Amortiguador, Volante, Manubrio) and the simple moto (Tire, Rim, Rayo, FrontFender, Column, Handlebar...).
+  A model can also say it itself, which the real motorcycle does (map-edits/013_motorcycle): each part's attribute
+  Join = "wheel", "hub" (steers and moves with the wheel), "fork" (steers), "swing" (swingarm) or "arm" (a shock, from
+  A to B, with Share and Grip as below), and on the model Rake (degrees the fork leans back), Trail (how far the
+  steering axis is behind the front axle, square to the fork) and SwingPivot.
   Everything is in chassis space: +X right, +Y up, -Z forward.
 ]]
 
@@ -125,7 +129,14 @@ local function plan(model, chassis)
 	local isBike = #wheels == 2
 	for _, p in ipairs(list) do
 		local name, at = p.name, p.rest.Position
-		if isTire(name) or name == "Rin" or name == "Rim" or name == "Rayo" or string.match(name, "^Wheel_%u%u_") then
+		local on = p.part:GetAttribute("Join")
+		if on == "wheel" then table.insert((nearest(at)).spin, p)
+		elseif on == "hub" then table.insert((nearest(at)).hub, p)
+		elseif on == "fork" then table.insert(fork, p)
+		elseif on == "swing" then table.insert(swing, p)
+		elseif on == "arm" then
+			table.insert((nearest(at)).arms, { p = p, a = p.part:GetAttribute("A"), b = p.part:GetAttribute("B"), share = p.part:GetAttribute("Share") or 1, grip = p.part:GetAttribute("Grip") or 0.5 })
+		elseif isTire(name) or name == "Rin" or name == "Rim" or name == "Rayo" or string.match(name, "^Wheel_%u%u_") then
 			local w, d = nearest(at)
 			if d < 1.6 then table.insert(w.spin, p) end
 		elseif string.match(name, "_AX_") or (name == "Caliper_RL" and nr == 1) then
@@ -292,15 +303,20 @@ function Rig.build(model)
 		end
 	end
 
-	-- a scooter's front fork leans back: the wheel steers and moves along it
-	local rake = p.isBike and CFrame.Angles(math.rad(15), 0, 0) or CFrame.identity
+	-- a motorcycle's front fork leans back: the wheel steers around it and moves along it. Going up a leaning fork takes
+	-- a little more way than going straight up (Slope)
+	local lean = p.isBike and math.rad(model:GetAttribute("Rake") or 15) or 0
+	local rake = p.isBike and CFrame.Angles(lean, 0, 0) or CFrame.identity
+	local trail = p.isBike and model:GetAttribute("Trail") or nil
+	local slope = trail and 1 / math.cos(lean) or nil
+	local pivot = model:GetAttribute("SwingPivot") or SWING_PIVOT
 	local forkAt = nil
 	for i, w in ipairs(p.wheels) do
 		local at = CFrame.new(w.center) * frame
 		if p.isBike and w.front then at *= rake forkAt = at end
 		-- the tire carries the rim, disc and caps
 		table.sort(w.spin, function(a, b) return (a == w.tire) and (b ~= w.tire) end)
-		join("Wheel" .. i, w.spin, at, { Kind = "wheel", Wheel = i, Radius = w.radius, Width = w.width, Front = w.front })
+		join("Wheel" .. i, w.spin, at, { Kind = "wheel", Wheel = i, Radius = w.radius, Width = w.width, Front = w.front, Trail = w.front and trail or nil, Slope = w.front and slope or nil })
 
 		-- hub: calipers turn with the wheel; a separate knuckle turns around its own ball joints
 		local round, knuckle = {}, {}
@@ -319,7 +335,7 @@ function Rig.build(model)
 	end
 	if #p.swing > 0 then
 		local i = #p.wheels
-		join("Swingarm", p.swing, CFrame.new(SWING_PIVOT) * frame, { Kind = "swing", Wheel = i, Reach = p.wheels[i].center.Z - SWING_PIVOT.Z })
+		join("Swingarm", p.swing, CFrame.new(pivot) * frame, { Kind = "swing", Wheel = i, Reach = p.wheels[i].center.Z - pivot.Z })
 	end
 	if #p.fork > 0 then
 		join("Fork", p.fork, forkAt or (CFrame.new(p.fork[1].rest.Position) * frame), { Kind = "fork", Wheel = 1 })
@@ -366,6 +382,7 @@ function Rig.open(model)
 			w.motor, w.tire = m, m.Part1
 			w.center = m.C0.Position
 			w.radius, w.width, w.front = m:GetAttribute("Radius"), m:GetAttribute("Width"), m:GetAttribute("Front")
+			w.trail, w.slope = m:GetAttribute("Trail"), m:GetAttribute("Slope") or 1
 		elseif kind == "hub" then table.insert(w.hubs, m)
 		elseif kind == "arm" then
 			table.insert(w.arms, { m = m, tip = m:GetAttribute("Tip"), share = m:GetAttribute("Share"), grip = m:GetAttribute("Grip"), steer = m:GetAttribute("Steer") })
@@ -392,11 +409,24 @@ function Rig:alive()
 	return self.chassis.Parent ~= nil and self.model.Parent ~= nil
 end
 
+-- turning around a steering axis that is `trail` studs behind the axle
+local function around(trail, steer)
+	if not trail then return CFrame.Angles(0, -steer, 0) end
+	return CFrame.new(0, 0, trail) * CFrame.Angles(0, -steer, 0) * CFrame.new(0, 0, -trail)
+end
+
+-- where the handlebar takes things (chassis space): moves a point of the fork the way it is steered
+function Rig:steered(steer)
+	local f, w = self.forks[1], self.wheels[1]
+	if not f or steer == 0 then return CFrame.identity end
+	return f.C0 * around(w.trail, steer) * f.C0:Inverse()
+end
+
 local between = CFrame.fromRotationBetweenVectors
 function Rig:pose(i, rise, steer, spin, wheelsOnly)
 	local w = self.wheels[i]
-	local lift = CFrame.new(0, rise, 0)
-	local turned = steer ~= 0 and lift * CFrame.Angles(0, -steer, 0) or lift
+	local lift = CFrame.new(0, rise * w.slope, 0)
+	local turned = steer ~= 0 and lift * around(w.trail, steer) or lift
 	w.motor.Transform = turned * CFrame.Angles(-spin, 0, 0)
 	if wheelsOnly then return end
 	-- hubs, arms and shocks only need work when the wheel moved or steered
@@ -419,7 +449,7 @@ function Rig:pose(i, rise, steer, spin, wheelsOnly)
 	end
 	if w.swing then w.swing.Transform = CFrame.Angles(-math.asin(math.clamp(rise / w.reach, -0.9, 0.9)), 0, 0) end
 	if i == 1 then
-		for _, f in ipairs(self.forks) do f.Transform = CFrame.Angles(0, -steer, 0) end
+		for _, f in ipairs(self.forks) do f.Transform = around(w.trail, steer) end
 		for _, h in ipairs(self.helms) do h.Transform = CFrame.Angles(steer * 5, 0, 0) end
 	end
 end

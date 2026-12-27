@@ -15,6 +15,7 @@ function Sim.worlds.flat(surface) return function() return 0, surface or "asphal
 
 -- the wheel (a cylinder) moved straight down until it touches the ground
 local function castWheel(world, top, up, right, back, radius, width, maxDist)
+	if up.y < 0.05 then return nil end -- upside down: there is only sky that way
 	local best, bs, bw, bp = math.huge, 0, 0, nil
 	local function try(s, w)
 		local rim = math.sqrt(math.max(0, radius * radius - s * s))
@@ -24,6 +25,15 @@ local function castWheel(world, top, up, right, back, radius, width, maxDist)
 		local d = (p.y - h) / math.max(up.y, 0.3)
 		local q = p - up * d
 		d = (p.y - (world(q.x, q.z))) / math.max(up.y, 0.3)
+		if up.y < 0.6 then
+			-- nearly on end (turning over in the air): walk along until it is under the ground
+			d = p.y < h and (p.y - h) / 0.3 or math.huge
+			for k = 0, math.ceil(maxDist / 0.1) do
+				local at = p - up * (k * 0.1)
+				if d == math.huge and at.y < world(at.x, at.z) then d = k * 0.1 end
+			end
+			if d == math.huge then return end
+		end
 		if d < best then best, bs, bw = d, s, w bp = p - up * d end
 	end
 	local n = 12
@@ -69,7 +79,7 @@ function Sim.vehicle(key, attr, world, opts)
 		key = key, spec = spec, sim = sim, world = world, lay = lay, attr = a,
 		pos = vec(x0, (world(x0, z0)) + ride + (opts.drop or 0), z0),
 		right = vec(math.cos(yaw), 0, -math.sin(yaw)), up = vec(0, 1, 0), back = vec(math.sin(yaw), 0, math.cos(yaw)),
-		vel = vec(0, 0, 0), ang = vec(0, 0, 0), t = 0, scrape = 0,
+		vel = vec(0, 0, 0), ang = vec(0, 0, 0), t = 0, scrape = 0, look = opts.look,
 	}
 	if opts.speed then v.vel = v.back * -opts.speed end
 	sim.vel, sim.back, sim.up, sim.right = v.vel, v.back, v.up, v.right
@@ -109,14 +119,42 @@ local function bodyContacts(v, dt)
 	end
 end
 
+-- the climbing helper's look ahead (Ground.feel): the first ground in that direction. opts.look: "built" or "wild" (terrain)
+local function feel(v)
+	return function(from, direction, length)
+		local world = v.world
+		local last = 0
+		for t = 0.1, length, 0.1 do
+			local at = from + direction * t
+			if at.y < (world(at.x, at.z)) then
+				for _ = 1, 5 do
+					local mid = (last + t) / 2
+					local m = from + direction * mid
+					if m.y < (world(m.x, m.z)) then t = mid else last = mid end
+				end
+				at = from + direction * t
+				local e = 0.05
+				local n = normalize(vec(-((world(at.x + e, at.z)) - (world(at.x - e, at.z))) / (2 * e), 1, -((world(at.x, at.z + e)) - (world(at.x, at.z - e))) / (2 * e)))
+				if v.look ~= "wild" and n.y < 0.8 then return nil end
+				local _, surf = world(at.x, at.z)
+				return t, surf, v.look == "wild", n
+			end
+			last = t
+		end
+		return nil
+	end
+end
+
 function Sim.frame(v, dt, input)
 	local sim = v.sim
 	sim:begin(dt, v.pos, v.right, v.up, v.back, v.vel, v.ang)
+	if v.look then sim:lookAhead(feel(v)) end
 	for i, w in sim.wheels do
 		local top, up, right, back = sim:castPose(i)
 		local raise = 1
 		local d, p, n, surf = castWheel(v.world, top + up * raise, up, right, back, w.radius, w.width, raise + w.travel + 1.5)
-		if d then sim:setGround(i, d - raise, p, n, surf) else sim:setGround(i, nil) end
+		if v.look then sim:feel(i, d and d - raise, p, n, surf, nil, v.look == "wild")
+		elseif d then sim:setGround(i, d - raise, p, n, surf) else sim:setGround(i, nil) end
 	end
 	local v1, w1 = sim:step(dt, input)
 	local v0, w0 = v.vel, v.ang

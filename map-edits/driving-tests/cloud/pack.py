@@ -14,6 +14,7 @@ files = sorted(glob.glob(os.path.join(ROOT, "src/shared/*.luau")) + glob.glob(os
     "src/place/ServerScriptService/vehicleServer.server.luau",
     "src/place/ServerScriptService/ArranconesCarrera.server.luau",
     "src/place/ServerScriptService/Streaming.server.luau",
+    "src/place/ServerScriptService/SpeedingVibesGarage.server.luau",
     "src/place/ServerStorage/Vehicles/Toro/TrucaControl.server.luau")]
 out = ["--!optimize 1", "local SRC = {"]
 for f in files:

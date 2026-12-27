@@ -127,6 +127,13 @@ local DRAW = {
 		local band = p.bar(0.5, 0.62, 0.52, 0.12, 0, 0)
 		band.BackgroundColor3 = p.hole band:SetAttribute("Hole", true)
 	end,
+	-- a motorcycle on its back wheel, with somebody on it
+	wheelie = function(p)
+		p.ring(0.26, 0.74, 0.46, 0.1) p.ring(0.78, 0.4, 0.42, 0.1)
+		p.line(0.28, 0.72, 0.5, 0.52, 0.13) p.line(0.5, 0.52, 0.66, 0.34, 0.13) p.line(0.62, 0.16, 0.77, 0.4, 0.09)
+		p.line(0.3, 0.44, 0.4, 0.22, 0.13) p.line(0.41, 0.26, 0.62, 0.22, 0.09) p.line(0.3, 0.46, 0.48, 0.52, 0.12)
+		p.dot(0.42, 0.09, 0.19)
+	end,
 	horn = function(p)
 		p.bar(0.14, 0.5, 0.24, 0.32, 0, 0.15)
 		p.bar(0.3, 0.34, 0.42, 0.13, -38) p.bar(0.3, 0.66, 0.42, 0.13, 38) p.bar(0.46, 0.5, 0.13, 0.76) p.bar(0.3, 0.5, 0.3, 0.32, 0, 0.1)

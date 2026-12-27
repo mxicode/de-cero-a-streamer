@@ -14,8 +14,17 @@ Roblox needed, and uses the real physics module, so a change can be checked in s
     lune run slides.luau RazerXP hold dirt full     # one test, one surface, with every garage upgrade
     lune run slides.luau Toro turn                  # dirt and sand without DERRAPE: does more stick turn more?
     lune run slide_trace.luau RazerXP dirt 50       # one slide step by step: what the driver's hands and feet do
+    lune run tricks.luau                # the motorcycle on its back wheel and turning over off ramps. RESULT: OK
+    lune run tricks.luau trace flip 48 14 80 all    # one trick step by step (options at the top of the file)
+    lune run rider.luau                 # do the rider's hands and feet stay on the motorcycle, for any avatar size?
+    lune run sounds/gears.luau          # the five gears you hear on the motorcycle
 
-`layouts.luau` holds each vehicle's wheel positions, measured from the models in the place.
+`layouts.luau` holds each vehicle's wheel positions, measured from the models in the place; `avatar.luau` the sizes and joints
+of Roblox's own avatar.
+
+**Did anything change for the others?** Copy `src` and `map-edits/driving-tests` of the live version somewhere else, run `quick`,
+`handling <key>` and `slides <key> all` there and here, and compare the outputs with `cmp`: vehicles a change isn't meant
+for have to give exactly the same text. (Put the newest `sim.luau` in both copies: it is the test stand.)
 
 ## The driving screen, the clips and the menus: `screen/`
 
@@ -63,6 +72,8 @@ cars push each other, how it feels) has to be tried in the game.
 | `extras.luau` | camera views, gauges, garage upgrades, the garage lift with you in the car, rentals on display |
 | `view.luau` | what another player sees and hears of your car |
 | `rewards.luau` | which jumps and donuts the stream pays for |
+| `tricks.luau` | the motorcycle's tricks: on the back wheel down a road, how the rider holds on, the view over the handlebars (`WHAT=wheelie`); turning over off the ramps (`WHAT=flips ROUTES=Jump,BigRamp,Motocross`, `PRESS=always` = button held all the way); the button held over the dunes, the sierra and the Cerro (`WHAT=wild`). It prints what the stream said and paid |
+| `garage.luau` | puts garage upgrades on a vehicle with the garage's own code and returns the vehicle as a file, to look at it outside Roblox (how to: top of the file) |
 | `rig_check.luau` (with `bundle.py`) | that putting wheels and arms on joints moves nothing |
 | `trace.luau` | one vehicle on one route, frame by frame, to find out why something happened |
 | `drive_map.luau` (with `bundle.py`) | the physics alone on the real map, without the game's scripts |
@@ -78,7 +89,8 @@ simulated one, how squeezed each wheel is, surface, sounds that arrived). A scre
 
 `src/shared/Vehicle/`: `Physics` (the simulation), `Specs` (one design sheet per vehicle: start here to change how one
 drives), `Drive` (moves your vehicle), `Ground` (what is under the wheels), `Rig` (joints of wheels and suspension),
-`Setup` (server side), `Camera`, `Effects` (sound, smoke, skid marks), `Others` (everybody else's vehicles).
+`Setup` (server side), `Camera`, `Effects` (sound, smoke, skid marks), `Engines` (which recordings make up each engine),
+`Rider` (how somebody sits on the motorcycle), `Others` (everybody else's vehicles).
 The screen: `Controls` (what fingers, keys and gamepad do), `Cockpit` (how the steering, the pedals and the buttons look),
 `Ui` (colors, sizes, and the plan of where everything goes), `Dash` (gauges), `Options` (the window CONTROLES),
 `Haptics` (vibration), and `src/shared/Icons.luau` (icons made of shapes).
@@ -157,3 +169,57 @@ After a change run `cloud/climb.luau` for that vehicle on the Cerro, the sierra 
 `smoke.luau`. `over` = it got to the other side; `SLOW` with a hard crash at the end usually means that it went over and hit a
 building or a post at the bottom (`KNOCKS=1` says which). The sierra from behind (`HILL=Back`) is a cliff: the off-roaders get
 up most of it, the cars about half and the pickups hardly ever.
+
+## Tricks
+
+Only the motorcycle has a `trick` table in its sheet (TRICKS in `Physics`). Holding CABALLITO (key X, LB on a gamepad) lifts the
+front; a rider keeps the balance and slows down only a little. In the air, or over the edge of a ramp, the same button makes it
+turn over backwards. Without the button that code does nothing.
+
+A flip only starts when it can end well: the script knows how long the flight lasts and how the ground lies where it comes
+down (`Drive:landing`), turns as fast as it must to land on its wheels, one to three times, and checks first that there
+is room for the rider's head while upside down (`headroom`). No room or no time = it just stays on its back wheel.
+
+| In `trick` | What it does |
+|---|---|
+| `angle`, `angleFast`, `fast` | how high the front goes, slowly and at `fast` studs/s (degrees); `most` = never more than this |
+| `raise`, `lower`, `stiff`, `damp`, `lean` | how quickly it goes up and comes down, how firmly it is held, how much of its lean it keeps |
+| `from`, `fromRamp`, `pop` | how fast it has to be going up to turn over: off a bump, off a built ramp; and the little jump the rider may add |
+| `spin`, `lazy`, `snap` | fastest and slowest turn (radians/s), and how quickly the turning starts and stops |
+| `head`, `headBack` | where the rider's head is, above and behind the chassis (studs) |
+
+The server pays (`Streaming`): a jump with a turn counts `FlipBonus` more for every turn; a wheelie brings viewers and hype and
+goes for the player's record (`caballito`, saved with the rest), but no money. After a change run `tricks.luau` here and in
+`cloud/`: it must always land on its wheels.
+
+## Sounds
+
+Every vehicle has the engine it really would have (`engine.sound` in its sheet, recipes in `Engines`): one big cylinder for the
+motorcycle, two for the Razers, a V8 for the pickups, twelve cylinders for the Toro, and so on. Each recipe is two to four parts of
+real recordings, from idle to flat out. They come from Roblox's licensed library (Pro Sound Effects, in the Creator Store)
+and from loops made for games by SpartanXGeneral (verified, public). Never use a copy of another game's sound, and never commit or
+upload a recording: the scripts only name the asset.
+
+How a part was chosen: a stretch where the engine holds its speed; the beat of its cylinders measured from the sound, which
+gives the revs (`rpm`: where the rev counter of that vehicle stands when it sounds as recorded); and a start and an end that fit
+together, so that repeating it makes no click. The last three numbers even the recordings out and come from `calibrate.py`: most of
+an engine is bass that a phone can't play, so on phones the bass is traded for higher notes (`TONE` in `Effects`).
+
+The motorcycle has a belt that always finds the right ratio: good to ride, dull to hear. `Engines.box` gives it five gears to hear
+and to see on the rev counter; how it drives does not change.
+
+    export RECORDINGS=<folder outside the repo>      # <asset id>.bin, downloaded with the asset delivery API
+    lune run sounds/kinds.luau > kinds.json;  python3 sounds/calibrate.py kinds.json          # the three numbers
+    lune run sounds/shots.luau > shots.json;  python3 sounds/shots.py shots.json              # starters, pops, turbo: how loud
+    lune run sounds/ride.luau Moto > ride.json;  python3 sounds/mix.py ride.json moto.wav     # hear a ride, as on a phone
+    lune run sounds/ride.luau Toro computer straight > ride.json;  python3 sounds/mix.py ride.json toro.wav computer
+
+`mix.py` is a stand-in for Roblox's sound engine: good for comparing, not the real thing. The real check is a phone in the game; the
+line of numbers (three taps on the gauges) says how many sounds arrived.
+
+## The rider
+
+`Rider` puts whoever sits on the motorcycle in place: hands on the grips, feet on the pegs, leaning, standing up on rough ground,
+back on a wheelie. Nothing is recorded: arms and legs are worked out from the points on the model (`Rider...` attributes, see
+`../013_motorcycle/README.md`), so any size of avatar fits. Each phone does it for the riders it sees; it moves only the avatar's
+joints and never the vehicle. In the view over the handlebars the own rider is not drawn.

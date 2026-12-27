@@ -5,54 +5,41 @@
     fx:update(dt, state)                            every frame
     fx:sleep()                                      quiet, no smoke (parked)
     fx:crash(size) fx:land(size)                    one-time sounds, size 0..1
+    fx:shoot(shot, volume, speed)                   plays one part of a recording once (see Engines)
     fx:destroy()
+    Effects.fetch(kind)                             gets an engine's recordings onto this device ahead of time
 
   state = {
     pos, vel, speed (studs/s), rpm (0..1 of the redline), throttle (0..1), on (engine running), shifted (counter),
-    brake (bool), reverse (bool), nitro (0..1), air (bool),
+    brake (bool), reverse (bool), nitro (0..1), air (bool), rolling (bool: it was already on the way when you saw it),
     wheels = { { point, normal, right, surface, slide (studs/s the tire slips), width, contact }, ... }
   }
 
-  ENGINE: two recordings of the same engine, one idling and one under load, blended by engine speed. Their pitch
-  follows the simulated engine exactly, so you hear every gear change; lifting off the gas makes it duller and quieter.
+  ENGINE: every kind of engine has its own recordings, from idle to flat out, blended by engine speed (Engines). Their
+  pitch follows the engine, so you hear every gear change; lifting off the gas makes it duller and quieter.
   TIRES: a squeal that follows how much the tires really slide on asphalt, a gravel slide and a rolling rumble on dirt.
-  Sounds are Roblox's licensed library (Pro Sound Effects) and free engine loops made for games by SpartanXGeneral.
+  Sounds are Roblox's licensed library (Pro Sound Effects); see Engines for the engines.
 ]]
 
 local Workspace = game:GetService("Workspace")
 local Debris = game:GetService("Debris")
 local UserInputService = game:GetService("UserInputService")
+local TweenService = game:GetService("TweenService")
+
+local Engines = require(script.Parent.Engines)
 
 local Effects = {}
 Effects.__index = Effects
 
 local function id(n) return "rbxassetid://" .. n end
 
----------------------------------------------------------------------
--- Engines: idle and rev loops. `rev` = engine speed (rpm) the rev loop was recorded at, `pitch` fits a loop to an
--- engine with fewer or more cylinders
----------------------------------------------------------------------
-local LOOPS = {
-	V8 = { idle = id(138474360849146), rev = id(84345318154654), at = 3840 },
-	SIX = { idle = id(90128839222187), rev = id(93634035970897), at = 3900 },
-	FOUR = { idle = id(100103543982989), rev = id(88371564154279), at = 3900 },
-	V12 = { idle = id(74605626841360), rev = id(128538660646440), at = 3900 },
-}
-local ENGINES = {
-	V12 = { loop = "V12", pitch = 0.92, volume = 0.52 },
-	FLAT6 = { loop = "SIX", pitch = 0.95, volume = 0.5 },
-	V8 = { loop = "V8", pitch = 1, volume = 0.54 },
-	TURBO4 = { loop = "FOUR", pitch = 0.92, volume = 0.48 },
-	TWIN = { loop = "FOUR", pitch = 0.62, volume = 0.45, quietStart = true },
-	MOTO = { loop = "FOUR", pitch = 0.72, volume = 0.34, quietStart = true },
-}
--- Measured: 87% of an engine recording is below 150 Hz, and a phone speaker can't play that. So on phones the bass
--- is traded for the higher notes (distortion makes them out of the bass); computers keep the rumble.
+-- Measured: most of what an engine recording holds is below 300 Hz, and a phone speaker can't play that. So on phones
+-- the bass is traded for the higher notes (distortion makes them out of the bass); computers keep the rumble.
 local TONE = {
-	phone = { distortion = 0.5, low = -10, mid = 9, high = 4 },
-	computer = { distortion = 0.28, low = -2, mid = 3, high = 1 },
+	phone = { distortion = 0.4, low = -8, mid = 9, high = 4 },
+	computer = { distortion = 0.12, low = 0, mid = 2, high = 1 },
 }
-Effects.Engines, Effects.Loops = ENGINES, LOOPS
+Effects.Tone = TONE
 
 -- recordings with the part to repeat, in seconds (`find` = look for the steadiest loud part on the player's device)
 local TIRES = {
@@ -62,8 +49,8 @@ local TIRES = {
 	wind = { id = id(9113286782), from = 1.0, to = 11.0, volume = 0.5 },
 }
 local CRASH = { id(9116546593), id(9116546968), id(9116546326) }
-local GLASS, SHIFT, START = id(9114600644), id(9116499192), id(9112983172)
-Effects.Tires, Effects.OneShots = TIRES, { CRASH[1], CRASH[2], CRASH[3], GLASS, SHIFT, START }
+local GLASS, SHIFT = id(9114600644), id(9116499192)
+Effects.Tires, Effects.OneShots = TIRES, { CRASH[1], CRASH[2], CRASH[3], GLASS, SHIFT }
 
 local LOOSE = { dirt = true, sand = true, grass = true }
 local DUST = {
@@ -202,11 +189,15 @@ function Texture:destroy()
 end
 
 ---------------------------------------------------------------------
-local function loopSound(parent, soundId, range)
+-- the part of a recording that repeats (`part` = { id, from, to })
+local function loopSound(parent, part, range)
 	local s = Instance.new("Sound")
 	s.Name = "Motor"
-	s.SoundId = soundId
+	s.SoundId = part.id
 	s.Looped = true
+	s.PlaybackRegionsEnabled = true
+	s.PlaybackRegion = NumberRange.new(part.from, part.to + 0.5) -- it starts at `from`, and goes back there at `to`
+	s.LoopRegion = NumberRange.new(part.from, part.to)
 	s.Volume = 0
 	s.RollOffMode = Enum.RollOffMode.InverseTapered
 	s.RollOffMinDistance = 16
@@ -237,31 +228,43 @@ local function cloud(parent)
 	return e
 end
 
+-- a recording takes a moment to arrive: the first vehicle somebody drives should not be silent until then
+local fetched = {}
+function Effects.fetch(kind)
+	local k = Engines.Kinds[kind]
+	if not k or fetched[kind] then return end
+	local list, seen = {}, {}
+	local function add(soundId)
+		if seen[soundId] then return end
+		seen[soundId] = true
+		local s = Instance.new("Sound")
+		s.SoundId = soundId
+		table.insert(list, s)
+	end
+	for _, part in ipairs(k.row) do add(part.id) end
+	add(k.start.id)
+	for _, p in ipairs(k.pop) do add(p.id) end
+	add(SHIFT)
+	fetched[kind] = list
+	task.spawn(function()
+		pcall(function() game:GetService("ContentProvider"):PreloadAsync(list) end)
+	end)
+end
+
 function Effects.new(model, sheet, near)
 	local self = setmetatable({ model = model, near = near, sheet = sheet }, Effects)
 	local chassis = model:FindFirstChild("Chassis")
 	self.chassis = chassis
 	local range = near and 220 or 190
-	local e = ENGINES[sheet.engine.sound] or ENGINES.V8
-	self.engine, self.loop = e, LOOPS[e.loop]
-	self.redline, self.idleRpm = sheet.engine.redline, sheet.engine.idle
-	self.idleSound = loopSound(chassis, self.loop.idle, range)
-	self.revSound = loopSound(chassis, self.loop.rev, range)
-	local tone = (UserInputService.TouchEnabled and not UserInputService.MouseEnabled) and TONE.phone or TONE.computer
-	self.tone = tone
-	local function shape(sound)
-		local d = Instance.new("DistortionSoundEffect")
-		d.Level = tone.distortion
-		d.Priority = 1
-		d.Parent = sound
-		local eq = Instance.new("EqualizerSoundEffect")
-		eq.LowGain, eq.MidGain, eq.HighGain = tone.low, tone.mid, tone.high
-		eq.Priority = 0
-		eq.Parent = sound
-		return eq
+	self.phone = UserInputService.TouchEnabled and not UserInputService.MouseEnabled
+	self.tone = self.phone and TONE.phone or TONE.computer
+	self.voice = Engines.voice(sheet.engine.sound, sheet, not near)
+	self.motors = {}
+	for i, part in ipairs(self.voice.row) do
+		local s = loopSound(chassis, part, range)
+		self.motors[i] = { sound = s, eq = self:shape(s), part = part }
 	end
-	shape(self.idleSound)
-	self.eq = shape(self.revSound)
+	self:parts()
 
 	self.squeal = Texture.new(chassis, TIRES.squeal, range, near)
 	self.gravel = Texture.new(chassis, TIRES.gravel, range, near)
@@ -269,13 +272,34 @@ function Effects.new(model, sheet, near)
 		self.roll = Texture.new(chassis, TIRES.roll, 120, true)
 		self.wind = Texture.new(chassis, TIRES.wind, 120, true)
 	end
-	self.load, self.heard, self.shifted = 0, 0, nil
-	self.started = false
-
 	-- tire smoke, dust and skid marks live in the world, not on the car
 	self.wheels = {}
 	self:lamps()
 	return self
+end
+
+-- distortion and equalizer: see TONE
+function Effects:shape(sound)
+	local d = Instance.new("DistortionSoundEffect")
+	d.Level = self.tone.distortion
+	d.Priority = 1
+	d.Parent = sound
+	local eq = Instance.new("EqualizerSoundEffect")
+	eq.LowGain, eq.MidGain, eq.HighGain = self.tone.low, self.tone.mid, self.tone.high
+	eq.Priority = 0
+	eq.Parent = sound
+	return eq
+end
+
+-- what the garage put on it: a turbo you can hear, and a straight pipe
+function Effects:parts()
+	local m = self.model
+	local base, accel = m:GetAttribute("BaseAccel"), m:GetAttribute("Accel")
+	local turbo = (base and accel and base > 0) and math.clamp((accel / base - 1) / 0.55, 0, 1) or 0
+	self.voice:fit({ turbo = turbo, straight = m:GetAttribute("EscapeDirecto") == true })
+	if self.near and self.voice.turbo > 0 and not self.whistle then
+		self.whistle = loopSound(self.chassis, Engines.Whistle, 90)
+	end
 end
 
 -- how many of its loops have arrived, and how many there are
@@ -301,6 +325,30 @@ function Effects:oneShot(soundId, volume, speed, range)
 	s.Parent = self.chassis
 	s:Play()
 	Debris:AddItem(s, 6)
+	return s
+end
+
+-- one part of a recording, once; it fades out at the end
+function Effects:shoot(shot, volume, speed)
+	local s = Instance.new("Sound")
+	s.Name = "Motor1"
+	s.SoundId = shot.id
+	s.PlaybackRegionsEnabled = true
+	s.PlaybackRegion = NumberRange.new(shot.from, shot.to)
+	s.PlaybackSpeed = shot.speed * (speed or 1)
+	s.Volume = shot.volume * volume
+	s.RollOffMode = Enum.RollOffMode.InverseTapered
+	s.RollOffMinDistance = 16
+	s.RollOffMaxDistance = 170
+	s.Parent = self.chassis
+	self:shape(s)
+	s:Play()
+	local length = (shot.to - shot.from) / s.PlaybackSpeed
+	local fade = math.min(0.35, length * 0.4)
+	task.delay(length - fade, function()
+		if s.Parent then TweenService:Create(s, TweenInfo.new(fade), { Volume = 0 }):Play() end
+	end)
+	Debris:AddItem(s, length + 1.5)
 	return s
 end
 
@@ -472,48 +520,49 @@ end
 -- Engine
 ---------------------------------------------------------------------
 function Effects:motor(dt, state)
-	local e, loop = self.engine, self.loop
+	-- parts can change while it is running (the garage)
+	self.sinceParts = (self.sinceParts or 0) + dt
+	if self.sinceParts > 1 then
+		self.sinceParts = 0
+		self:parts()
+	end
+	local now = self.voice:update(dt, state, self.phone)
 	if not state.on then
 		if self.started then
 			self.started = false
-			self.idleSound:Stop()
-			self.revSound:Stop()
+			for _, m in ipairs(self.motors) do m.sound:Stop() end
+			if self.whistle then self.whistle:Stop() end
 		end
 		return
 	end
-	if not self.started then
-		self.started = true
-		self.idleSound:Play()
-		self.revSound:Play()
-		if self.near and not e.quietStart then self:oneShot(START, 0.5, 1.1, 100) end
-		self.warm = 0
-	end
-	self.warm = math.min(1, (self.warm or 1) + dt / 0.7)
-	-- a little life in the needle at idle
-	local rpm = math.max(state.rpm * self.redline, self.idleRpm * 0.92)
-	local frac = math.clamp((rpm - self.idleRpm) / (self.redline - self.idleRpm), 0, 1.05)
-	local wobble = 1 + math.noise(os.clock() * 5.3, self.redline * 0.001) * 0.03 * (1 - frac)
-	self.load = ease(self.load, state.throttle, state.throttle > self.load and 14 or 7, dt)
-	local load = self.load
-	-- idle recording fades out early, the rev recording takes over
-	local mix = math.clamp((frac - 0.02) / 0.2, 0, 1)
-	mix = mix * mix * (3 - 2 * mix)
-	-- hitting the limiter: the ignition cuts in and out
-	local limiter = (state.rpm > 0.985 and load > 0.6) and (math.floor(os.clock() * 26) % 2 == 0 and 0.72 or 1) or 1
-	local volume = e.volume * self.warm * limiter * (self.near and 1 or 0.9)
-	self.idleSound.Volume = volume * (1 - mix) * 0.85
-	self.idleSound.PlaybackSpeed = math.clamp(rpm / self.idleRpm * e.pitch * wobble, 0.4, 2.6)
-	self.revSound.Volume = volume * mix * (0.5 + 0.32 * load + 0.3 * frac) * (0.72 + 0.28 * load)
-	self.revSound.PlaybackSpeed = math.clamp(rpm / loop.at * e.pitch * wobble, 0.12, 3.2)
+	self.started = true
 	-- off the gas the engine sounds duller
-	local open = math.clamp(0.25 + 0.75 * load + 0.2 * (state.nitro or 0), 0, 1)
-	self.eq.HighGain = self.tone.high - 13 * (1 - open)
-	self.eq.MidGain = math.min(10, self.tone.mid - 5 * (1 - open) + 1.5 * (state.nitro or 0))
+	local shut = (1 - now.open) * self.voice.kind.dull
+	for i, m in ipairs(self.motors) do
+		local s, volume = m.sound, now.volume[i]
+		-- a recording that has nothing to say right now rests (only on the other players' vehicles: yours must answer at once)
+		if volume > 0 or self.near then
+			if not s.Playing and s.IsLoaded then s:Play() end
+			s.Volume = volume
+			s.PlaybackSpeed = now.speed[i]
+			m.eq.HighGain = self.tone.high - shut - 3 * (1 - now.open)
+			m.eq.MidGain = math.min(10, self.tone.mid - shut * 0.55 + 1.5 * (state.nitro or 0))
+		elseif s.Playing or s.Volume > 0 then
+			s:Stop()
+			s.Volume = 0
+		end
+	end
+	if self.whistle then
+		if now.whistle > 0.002 and not self.whistle.Playing and self.whistle.IsLoaded then self.whistle:Play() end
+		self.whistle.Volume, self.whistle.PlaybackSpeed = now.whistle, now.whistleSpeed
+	end
+	for _, shot in ipairs(now.shots) do
+		if self.near or shot.pop then self:shoot(shot.shot, shot.volume * (self.near and 1 or 0.8), shot.speed) end
+	end
 	-- gear changes
-	if self.shifted == nil then self.shifted = state.shifted end
-	if state.shifted ~= self.shifted then
-		self.shifted = state.shifted
-		if self.near then self:oneShot(SHIFT, 0.22, 1.1 + math.random() * 0.1, 60) end
+	if now.changed and self.near then
+		local small = self.voice.kind.gears ~= nil -- the click of a motorcycle's gear lever
+		self:oneShot(SHIFT, small and 0.16 or 0.22, (small and 1.7 or 1.1) + math.random() * 0.1, 60)
 	end
 end
 
@@ -541,8 +590,8 @@ end
 
 function Effects:destroy()
 	self:sleep()
-	self.idleSound:Destroy()
-	self.revSound:Destroy()
+	for _, m in ipairs(self.motors) do m.sound:Destroy() end
+	if self.whistle then self.whistle:Destroy() end
 	self.squeal:destroy()
 	self.gravel:destroy()
 	if self.roll then self.roll:destroy() self.wind:destroy() end

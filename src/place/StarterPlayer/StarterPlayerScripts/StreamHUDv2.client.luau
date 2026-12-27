@@ -1,5 +1,5 @@
 --[[
-  DE CERO A STREAMER - Stream HUD (LocalScript) v2.4  -  LIVE CHAT THAT FEELS REAL
+  DE CERO A STREAMER - Stream HUD (LocalScript) v2.5  -  LIVE CHAT THAT FEELS REAL
   WHERE IT GOES: StarterPlayer > StarterPlayerScripts, replace the "StreamHUD" LocalScript with this.
   Talks to the Streaming server Script (ReplicatedStorage > StreamRemote).
 
@@ -14,6 +14,7 @@
    💬                   chat on/off
    —                    shrink the stream panel to a small pill
 
+  v2.5: the chat watches the motorcycle's tricks: it cheers while the front wheel is up, and goes crazy with a backflip.
   v2.4: THE CHAT IS THE GAME: it gets all the room on the left. It is as wide as the panel and goes down to the small
         steering button (or to the bottom when tilting), the panel is lower, a finished clip shows inside the panel
         instead of in a box over the chat, and no message is cut in half at the bottom.
@@ -321,6 +322,9 @@ end
 -- lines. {me} becomes @yourname
 local LINES = {
 	salto = { "¡QUÉ SALTOTE! 🔥", "volaste compa 😮", "W jump", "eso fue limpio", "OTRA OTRA", "clip it!!", "ni la gravedad te alcanza", "bro is flying 💀", "{me} eso estuvo ENFERMO", "se salió del mapa jajaja", "eso va al tiktok seguro", "NO MAMES 😭🔥" },
+	caballito = { "¡QUÉ CABALLITO! 🔥", "en una sola llanta 😮", "W wheelie", "{me} eres un loco", "así se maneja una moto", "relinchó y todo jajaja", "enséñame compa", "one wheel king 👑", "ni en las motos de reparto jaja", "clip it!!", "se le subió la moto 😂" },
+	aguanta = { "NO LA BAJES NO LA BAJES", "AGUANTAAAA", "one wheel!! 😮", "keep it up keep it up", "sigue sigue sigue 🔥", "míralo nomás 👀", "ya se va a caer jaja", "{me} no la sueltes", "cuántos segundos lleva??" },
+	mortal = { "¡¡DIO LA VUELTA!! 🤯", "BACKFLIP 🤯🤯", "NO MAMES 😱", "{me} ESTÁS LOCO", "eso fue de película 🎬", "W BACKFLIP", "¿¿VIERON ESO??", "CLIP CLIP CLIP", "se me cayó el taco 🌮", "WHAT WAS THAT 💀", "ese vato no le tiene miedo a nada", "OTRA VEZ OTRA VEZ 🔥" },
 	choque = { "jajaja F", "se le olvidó el freno 💀", "RIP troca", "L", "eso dolió 😭", "¿quién te enseñó a manejar?", "{me} el seguro no cubre eso", "bro no tiene licencia", "pagas tú eso 💀", "F en el chat", "ayyy cabrón", "that was ROUGH" },
 	rapido = { "va volando 🚀", "pisale pisale", "speed!!", "que no te agarren jaja", "esa troca corre 🔥", "{me} no te mates plebe", "se va a cansar el motor", "ZOOOOM", "así se maneja compa", "dale gas!!" },
 	idle = { "¿y luego?", "haz algo jaja", "aburrido 😴", "¿sigues ahí?", "me voy a otro stream...", "{me} hay que hacer algo mijo", "lag?", "¿se durmió?", "wake up streamer", "😴😴😴", "vamos a la arena!!" },
@@ -339,7 +343,7 @@ local LINES = {
 	autocenter = { "Auto Center del Valle 🚗", "ahí venden buenas trocas", "{me} ahorra primero", "puro troca nueva ahí", "el lote de trocas se ve bien" },
 	cancha = { "la cancha ⚽", "{me} a jugar el 1v1", "hay que meterle goles", "yo juego de portero jaja", "ya hay que echar cascarita" },
 	iglesia = { "la parroquia 🙏", "bendición pa' todos", "{me} échate la señal de la cruz antes de manejar", "se ve bonita la iglesia" },
-	moto = { "esa motoneta aguanta", "{me} dale con la moto", "la moto de la salsa jaja", "pochos en moto 😂" },
+	moto = { "esa moto está perrona 🔥", "{me} échate un caballito", "a ver esos caballitos", "¿y el casco plebe? jaja", "qué bonito suena esa moto", "do a wheelie!!", "{me} aviéntate un mortal en la rampa" },
 	troca = { "esa troca está pesada", "{me} qué rifada de troca", "troca grande, billetera chica jaja", "se ve bien esa troca" },
 	spam = { "W", "F", "L", "🔥", "🔥🔥🔥", "jajajaja", "xd", "KEKW", "gg", "😂😂😂", "💀", "o sea???", "uffff" },
 }
@@ -716,6 +720,15 @@ remote.OnClientEvent:Connect(function(d)
 	if k == "salto" then
 		say("salto", math.random(2, 4))
 		if d.seguidores and d.seguidores > 0 then addChat("⭐", "+" .. d.seguidores .. " seguidores (" .. d.aire .. " s en el aire)", GOLD, true) end
+	elseif k == "aguanta" then
+		say("aguanta", math.random(1, 3))
+	elseif k == "caballito" then
+		say("caballito", math.random(2, 3))
+		if d.record then addChat("SISTEMA", "🏆 Récord de caballito: " .. d.tiempo .. " s", GOLD, true) end
+		if d.seguidores and d.seguidores > 0 then addChat("⭐", "+" .. d.seguidores .. " seguidores (caballito de " .. d.tiempo .. " s)", GOLD, true) end
+	elseif k == "mortal" then
+		say("mortal", math.random(4, 6))
+		if d.seguidores and d.seguidores > 0 then addChat("⭐", "+" .. d.seguidores .. " seguidores (" .. ((d.vueltas or 1) > 1 and d.vueltas .. " vueltas en el aire" or "mortal") .. ")", GOLD, true) end
 	elseif k == "choque" then
 		say("choque", math.random(2, 4))
 	elseif k == "donacion" then

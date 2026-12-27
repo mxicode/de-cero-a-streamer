@@ -65,14 +65,15 @@ function Cockpit.pedal(parent, w, h, o)
 	Ui.corner(fill, math.floor(least * 0.16))
 	local self = { level = 0, held = false, fill = fill }
 
-	local tall = h > w * 0.9
+	local tall, low = h > w * 0.9, o.icon ~= nil and h < w * 0.5 -- (a low one has its icon next to the text)
 	local label = Ui.label(face, o.text, Enum.Font.GothamBlack, UDim2.fromOffset(3, tall and fh * 0.78 or fh * 0.6), UDim2.fromOffset(fw - 6, tall and fh * 0.17 or fh * 0.32), 14)
+	if low then label.Position, label.Size = UDim2.fromOffset(fh * 0.95, fh * 0.2), UDim2.fromOffset(fw - fh * 0.95 - 5, fh * 0.6) end
 	label.TextStrokeTransparency = 0.7
 	label.ZIndex = 3
 	self.label = label
 	if o.icon then
-		self.icon = Icons.new(face, o.icon, math.floor(fh * 0.46), Ui.WHITE, STEEL_2)
-		self.icon.Position = UDim2.fromScale(0.5, 0.35)
+		self.icon = Icons.new(face, o.icon, math.floor(fh * (low and 0.7 or o.size or 0.46)), Ui.WHITE, STEEL_2)
+		self.icon.Position = low and UDim2.new(0, fh * 0.5, 0.5, 0) or UDim2.fromScale(0.5, 0.35)
 		self.icon.ZIndex = 3
 	else
 		-- rubber grips

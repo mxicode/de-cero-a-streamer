@@ -11,6 +11,10 @@
     Lote de Trocas.
   How it drives: ReplicatedStorage > Shared > Vehicle > Specs (design sheet "Moto" and one per rental).
 
+  v6 REAL MOTORCYCLE: an enduro bike drawn for this game (ServerStorage > Vehicles > Motoneta, made by
+  map-edits/013_motorcycle) instead of a few blocks. It gets the colour of your city, your name on the plate and your
+  own racing number on the sides. If the model is missing, the simple one from before takes its place.
+
   v5 CONTROLES: keeps how each player likes to drive on the phone (sliding button or tilting, size, side, vibration)
   for the next visit. The window is ReplicatedStorage > Shared > Vehicle > Options.
 
@@ -31,6 +35,7 @@
 local Players = game:GetService("Players")
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
 local CollectionService = game:GetService("CollectionService")
+local ServerStorage = game:GetService("ServerStorage")
 
 local Setup = require(ReplicatedStorage:WaitForChild("Shared"):WaitForChild("Vehicle"):WaitForChild("Setup"))
 Setup.startRelay()
@@ -60,7 +65,79 @@ local function notify(player, text)
 end
 
 ---------------------------------------------------------------------
--- Build the moped (all parts are placed relative to `base`, the chassis center)
+-- The real motorcycle: a copy of the model, painted for its owner
+---------------------------------------------------------------------
+local PAINTED = { FrontFender = true, FrontShield = true, RearFender = true }
+local PLACES = { McAllen = "TEXAS", Mochis = "SINALOA" }
+
+-- letters on a flat invisible sheet (joined shapes can't carry them themselves)
+local function sign(m, base, name, at, size, face, draw)
+	local p = Instance.new("Part")
+	p.Name = name
+	p.Size = size
+	p.CFrame = base * at
+	p.Transparency = 1
+	p.Anchored, p.Massless = true, true
+	p.CanCollide, p.CanTouch, p.CanQuery, p.CastShadow = false, false, false, false
+	local gui = Instance.new("SurfaceGui")
+	gui.Face = face
+	gui.SizingMode = Enum.SurfaceGuiSizingMode.PixelsPerStud
+	gui.PixelsPerStud = 200
+	gui.LightInfluence = 1
+	gui.MaxDistance = 90
+	gui.Parent = p
+	draw(gui)
+	p.Parent = m
+end
+local function letters(gui, text, color, position, size, font)
+	local l = Instance.new("TextLabel")
+	l.BackgroundTransparency = 1
+	l.Position, l.Size = position, size
+	l.Text, l.TextColor3 = text, color
+	l.TextScaled = true
+	l.FontFace = font
+	l.Parent = gui
+end
+local BLACK = Color3.fromRGB(22, 22, 26)
+local HEAVY = Font.new("rbxasset://fonts/families/GothamSSm.json", Enum.FontWeight.Heavy)
+local RACE = Font.new("rbxasset://fonts/families/GothamSSm.json", Enum.FontWeight.Heavy, Enum.FontStyle.Italic)
+
+local function buildMotorcycle(base, color, player, origin)
+	local folder = ServerStorage:FindFirstChild("Vehicles")
+	local template = folder and folder:FindFirstChild("Motoneta")
+	if not (template and template:FindFirstChild("Chassis") and template:FindFirstChild("Seat")) then return nil end
+	local m = template:Clone()
+	local chassis, seat = m.Chassis, m.Seat
+	m.PrimaryPart = chassis
+	m:PivotTo(base)
+	m:SetAttribute("OwnerUserId", player.UserId)
+	m:SetAttribute("IsMoped", true)
+	seat:SetAttribute("OwnerUserId", player.UserId)
+	seat:SetAttribute("IsMoped", true)
+	for _, p in ipairs(m:GetChildren()) do
+		if p:IsA("BasePart") and (PAINTED[p.Name] or string.match(p.Name, "^Paint")) then p.Color = color end
+	end
+	local plate, side = m:GetAttribute("PlateAt"), m:GetAttribute("NumberAt")
+	if plate then
+		sign(m, base, "Letrero", plate, Vector3.new(0.54, 0.3, 0.01), Enum.NormalId.Back, function(gui)
+			letters(gui, PLACES[origin] or "STREAMER", Color3.fromRGB(190, 40, 40), UDim2.fromScale(0.1, 0.05), UDim2.fromScale(0.8, 0.25), HEAVY)
+			letters(gui, string.upper(player.DisplayName), BLACK, UDim2.fromScale(0.05, 0.32), UDim2.fromScale(0.9, 0.62), HEAVY)
+		end)
+	end
+	if side then
+		local number = tostring(player.UserId % 98 + 2) -- everybody has their own, always the same
+		for _, k in ipairs({ 1, -1 }) do
+			local at = CFrame.new(side.X * k, side.Y, side.Z)
+			sign(m, base, "Letrero", at, Vector3.new(0.01, 0.46, 0.62), k > 0 and Enum.NormalId.Right or Enum.NormalId.Left, function(gui)
+				letters(gui, number, BLACK, UDim2.fromScale(0, 0), UDim2.fromScale(1, 1), RACE)
+			end)
+		end
+	end
+	return m, seat, chassis
+end
+
+---------------------------------------------------------------------
+-- The simple one, only for when that model is missing (all parts are placed relative to `base`, the chassis center)
 ---------------------------------------------------------------------
 local function buildMoped(base, color, ownerId)
 	local m = Instance.new("Model")
@@ -218,7 +295,8 @@ local function spawnFor(player)
 	local origin2 = player:GetAttribute("Origin") or ""
 	local color = COLORS[origin2] or COLORS[""]
 	local base = CFrame.new(hit.Position + Vector3.new(0, 1.6, 0)) * yawCF
-	local m, seat, chassis = buildMoped(base, color, player.UserId)
+	local m, seat, chassis = buildMotorcycle(base, color, player, origin2)
+	if not m then m, seat, chassis = buildMoped(base, color, player.UserId) end
 	m.Parent = workspace
 	Setup.prepare(m)
 	pcall(function() chassis:SetNetworkOwner(player) end)
@@ -407,4 +485,4 @@ for _, m in ipairs(workspace:GetDescendants()) do
 	if m:IsA("Model") and m:GetAttribute("IsRentalDisplay") then Setup.stand(m) end
 end
 
-print("[DeCero] Starter moped + off-road rentals ready (v5)")
+print("[DeCero] Starter motorcycle + off-road rentals ready (v6)")

@@ -7,7 +7,8 @@ IDs: universe `10772182760`, live place `136078190015044`, test place `786895086
 The API key is added by the proxy (Network Secret on `apis.roblox.com`). Never handle it.
 
 ## One-time setup (per session)
-- Network: `fts.rbxcdn.com` must be allowed (place file downloads come from there).
+- Network: `fts.rbxcdn.com` must be allowed (place file downloads come from there), and `contentdelivery.roblox.com` to
+  download recordings from Roblox's library for the sound tests.
 - Python libs: `pip install lz4 zstandard`
 - Lune (GitHub downloads are blocked, so build from crates.io; takes a few minutes):
   `cargo install lune --locked --version 0.11.2 --root <scratch>/lune`
@@ -28,6 +29,7 @@ The API key is added by the proxy (Network Secret on `apis.roblox.com`). Never h
 | `inspect_file.py <file>` | Quick look: instance count, `workspace.Map`, `Map.Border`, LevelOfDetail. |
 | `upload.sh <placeId> <file> <Saved\|Published>` | Upload. Real place needs `ALLOW_REAL_PLACE=1`; Published needs `CONFIRM_PUBLISH=<placeId>`. |
 | `luau_run.sh <placeId> <version\|latest> <script>` | Run a Luau script with Luau Execution (nothing is saved) and print its logs. |
+| `luau_file.py <script> <out file> [place] [version]` | The same, for a script that returns a file: `return { BinaryOutput = <buffer> }`, for example a model from `SerializationService`. This is how the motorcycle was built (`../013_motorcycle/`). |
 | `compare.luau` / `compare.sh` | In-game comparison of the live place vs an uploaded version, every terrain voxel (`TERRAIN` lines: one per block of 128 studs) and the collision groups (`GROUP` lines: which parts are in which group, per map folder) included. Exit 0 = identical. |
 
 ## One command: `deploy.sh`

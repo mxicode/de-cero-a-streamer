@@ -8,7 +8,8 @@
     others:send(dt, state)                     tells the players nearby what your vehicle is doing (about 10 times a second)
 
   Roblox already sends where each vehicle is. From that, and the small message its driver sends (steering, engine,
-  how much the tires slide), this turns the wheels, moves the suspension, and makes the engine and tires sound.
+  how much the tires slide), this turns the wheels, moves the suspension, seats the rider of a motorcycle (Rider), and
+  makes the engine and tires sound.
   Vehicles far away or parked and untouched cost nothing.
 ]]
 
@@ -18,6 +19,7 @@ local Rig = require(script.Parent.Rig)
 local Specs = require(script.Parent.Specs)
 local Ground = require(script.Parent.Ground)
 local Effects = require(script.Parent.Effects)
+local Rider = require(script.Parent.Rider)
 
 local Others = {}
 Others.__index = Others
@@ -159,6 +161,7 @@ function Others:drop(m)
 	self.spins[m] = car.spin
 	car.changed:Disconnect()
 	if car.fx then car.fx:destroy() end
+	if car.rider then car.rider:free() end
 	self.cars[m] = nil
 end
 
@@ -196,6 +199,7 @@ function Others:car(car, dt)
 	local full = car.distance < FULL
 	local lift = car.sheet.lift or 0
 	local wheels = {}
+	local front, back = false, false -- is there ground under them?
 	for i, w in ipairs(rig.wheels) do
 		local ends = w.front and car.sheet.front or car.sheet.rear
 		local rise, hit = car.rise[i], nil
@@ -204,6 +208,7 @@ function Others:car(car, dt)
 			hit = Ground.ray(center + up * 1.6, up * -(1.6 + w.radius + lift + ends.droop + 0.3))
 			local want = hit and (w.radius - ((center - hit.Position):Dot(up))) or -(lift + ends.droop)
 			rise = toward(rise, math.clamp(want, -lift - ends.droop, -lift + ends.bump), 1 - math.exp(-30 * dt))
+			if hit then if w.front then front = true else back = true end end
 		else
 			rise = -lift
 		end
@@ -221,10 +226,25 @@ function Others:car(car, dt)
 			}
 		end
 	end
+	-- somebody on a motorcycle: how it leans and pitches says how they sit
+	if full and car.driven then
+		if car.rider == nil then car.rider = Rider.new(car.model, rig) or false end
+		if car.rider then
+			local nose = math.asin(math.clamp(look.Y, -1, 1))
+			local flying = not front and not back
+			local over = flying and up.Y < 0.3
+			local wheelie = (back and not front) and math.clamp((nose - 0.15) / 0.4, 0, 1) or 0
+			car.rider:pose(dt, {
+				steer = car.steer, gas = car.throttle, brake = state ~= nil and state.brake and 1 or 0, speed = forward,
+				lean = math.asin(math.clamp(-right.Y, -1, 1)), air = flying and not over,
+				up = over and 0.45 or 0, back = over and 0.9 or wheelie, nod = over and 0.4 or -nose * 0.75 * wheelie,
+			})
+		end
+	end
 	if car.fx then
 		if car.driven then
 			car.fx:update(dt, {
-				speed = speed, rpm = car.rpm, throttle = car.throttle, on = true, shifted = state and state.shifted or 0,
+				speed = speed, rpm = car.rpm, throttle = car.throttle, on = true, rolling = true, shifted = state and state.shifted or 0,
 				brake = state ~= nil and state.brake, reverse = state ~= nil and state.reverse, nitro = state and state.nitro or 0, wheels = wheels,
 			})
 		else

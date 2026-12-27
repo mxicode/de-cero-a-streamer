@@ -91,7 +91,8 @@ local function applyLift(model, folder)
 end
 
 -- the box that hits walls and other cars. Dealer cars have one; it is lowered to bumper height so low walls stop
--- the bumper and not something behind it. Rentals and the moto had none.
+-- the bumper and not something behind it. Rentals and the simple moto had none. A box with the attribute Exacta stays
+-- the way it was made (the motorcycle's).
 local WHEEL = { Llanta = true, Rin = true, Rayo = true, Tire = true, Rim = true }   -- the tires reach further than the body
 local function body(model, chassis, plan)
 	local box = model:FindFirstChild("CuerpoColision")
@@ -106,8 +107,10 @@ local function body(model, chassis, plan)
 		for _, d in ipairs(model:GetDescendants()) do
 			if d:IsA("WeldConstraint") and (d.Part0 == box or d.Part1 == box) then d:Destroy() end
 		end
-		box.Size = Vector3.new(box.Size.X, top - want, box.Size.Z)
-		box.CFrame = chassis.CFrame * CFrame.new(at.X, (top + want) / 2, at.Z)
+		if not box:GetAttribute("Exacta") then
+			box.Size = Vector3.new(box.Size.X, top - want, box.Size.Z)
+			box.CFrame = chassis.CFrame * CFrame.new(at.X, (top + want) / 2, at.Z)
+		end
 	else
 		local minZ, maxZ, top = 0, 0, 1
 		for _, d in ipairs(model:GetDescendants()) do

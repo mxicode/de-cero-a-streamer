@@ -189,12 +189,13 @@ V.RazerXP = merge(UTV, { name = "Razer XP", burnGrip = 1, burnPower = 1.9, slide
 V.Razer = merge(UTV, { name = "Razer", length = 10.8, burnGrip = 1, burnPower = 2.2, slide = SLIDE, climb = CLIMB })
 V.Canam = merge(UTV, {
 	name = "Canam", length = 11.7, width = 7, burnGrip = 1, burnPower = 1.9,
+	engine = merge(UTV.engine, { sound = "TWINTURBO" }),
 	slide = merge(SLIDE, { angle = 36, angleTurn = 64 }), climb = merge(CLIMB, { spool = true }),
 })
 V.Arenero = merge(UTV, {
 	name = "Arenero", drive = "RWD", frontTorque = 0, length = 11.3, width = 7.2, frontWeight = 0.4, comHeight = 1.6,
 	gearbox = "AUTO", gears = 4, firstGear = 0.36, shiftTime = 0.14, launch = 1.25, power = 2,
-	engine = { idle = 900, redline = 6200, launch = 2800, torque = V8, sound = "V8", cylinders = 8 },
+	engine = { idle = 900, redline = 6200, launch = 2800, torque = V8, sound = "V8OPEN", cylinders = 8 },
 	offroad = 1.45, burnGrip = 1, burnPower = 2.4,
 	-- light nose, V8 in the tail, made for sand
 	slide = merge(SLIDE, { angle = 40, angleTurn = 62, front = 0, axle = 1.5, lock = 44, firm = 14, most = 20, shift = 0.08, trail = 0.15 }),
@@ -202,6 +203,7 @@ V.Arenero = merge(UTV, {
 })
 V.Cuatrimoto = merge(UTV, {
 	name = "Cuatrimoto", length = 7.6, width = 5, height = 5, comHeight = 1.25, rollCenter = 0.55,
+	engine = merge(UTV.engine, { sound = "SINGLE", cylinders = 1 }),
 	front = { freq = 2.1, bump = 0.8, droop = 0.55 }, rear = { freq = 2.2, bump = 0.8, droop = 0.55 },
 	steering = { lock = 36, rate = 4.6 },
 	-- short: it turns on the spot
@@ -232,9 +234,17 @@ V.Moto = {
 	-- other to the same speed (times what a tire carries)
 	slide = merge(SLIDE, { powerFrom = 0, powerFull = 3, front = 0, axle = 0, rev = 0.3, follow = 6, firm = 24, most = 34, lift = 0.7, kick = 0, kickUp = 0.3, lock = 45 }),
 	climb = merge(CLIMB, { both = 0.4, shaft = 1.5 }),
+	-- TRICKS (see Physics). On the back wheel: `angle` over the ground at walking speed and at `fast`, `most` = how far from level
+	-- it goes on a ramp, how quickly the front comes up and goes down (`raise`, `lower`), and how much of its lean it keeps.
+	-- In the air: `fromRamp` = how fast it has to go up when it leaves a ramp (studs/s), `from` = the same for a bump or natural
+	-- ground, `pop` = the most the rider adds by pushing off, `spin` = the fastest it turns over (radians/s), `lazy` = the
+	-- slowest, `snap` = how quickly it starts and stops, `head`, `headBack` = how far above and behind the middle the
+	-- rider's head is
+	trick = { angle = 44, angleFast = 34, fast = 60, most = 50, raise = 6.5, lower = 4.6, stiff = 150, damp = 23, lean = 0.5, from = 7, fromRamp = 4.5, pop = 11, spin = 8.4, lazy = 3.8, snap = 50, head = 5.4, headBack = 0.9 },
 }
 
--- where the hood camera sits, from the chassis center: just above the hood, in front of the windshield
+-- where the hood camera sits, from the chassis center: just above the hood, in front of the windshield (on the motorcycle
+-- over the handlebars, looking down a little more: hoodDown, radians)
 V.Toro.hood = vector.create(0, 2.6, -3.3)
 V.Pony.hood = vector.create(0, 2.7, -2.5)
 V.Resortera.hood = vector.create(0, 2.7, -2.3)
@@ -242,7 +252,7 @@ V.Raptor.hood, V.MamalonaUsada.hood = vector.create(0, 4.1, -4.7), vector.create
 V.RazerXP.hood = vector.create(0, 3.6, -2.8)
 for _, k in ipairs({ "Razer", "Canam", "Arenero" }) do V[k].hood = vector.create(0, 3.1, -2.3) end
 V.Cuatrimoto.hood = vector.create(0, 3.5, -1.7)
-V.Moto.hood = vector.create(0, 3.4, -1.7)
+V.Moto.hood, V.Moto.hoodDown = vector.create(0, 3.6, 0.25), 0.17
 
 for _, v in pairs(V) do
 	if not v.gravity then

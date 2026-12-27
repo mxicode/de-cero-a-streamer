@@ -3,7 +3,8 @@
 
     local dash = Dash.new(screenGui)
     dash:place(rect)
-    dash:update({ speed, mph, gear, rpm, throttle, abs, tcs, esc, nitro (0..1 or nil), nitroOn, manual, hot })
+    dash:update({ speed, mph, gear, rpm, throttle, abs, tcs, esc, nitro (0..1 or nil), nitroOn, manual, hot,
+                  cvt = a belt instead of gears, last = in the last gear (nothing to shift to: the lights don't flash) })
     if dash.checkup then dash:report(text) end
 
   Shift lights on top (they fill with the engine and flash when it is time to shift), gear, speed, and small lights
@@ -161,7 +162,7 @@ function Dash:update(s)
 	-- shift lights: from half the redline up
 	local x = math.clamp((s.rpm - 0.3) / 0.68, 0, 1)
 	local lit = math.floor(x * LIGHTS + 0.5)
-	local flash = s.rpm > 0.955 and not s.cvt and math.floor(os.clock() * 14) % 2 == 0
+	local flash = s.rpm > 0.955 and not (s.cvt or s.last) and math.floor(os.clock() * 14) % 2 == 0
 	set("lit", lit + (flash and 100 or 0) + (s.nitroOn and 1000 or 0), function()
 		for i, l in ipairs(self.lights) do
 			local on = i <= lit

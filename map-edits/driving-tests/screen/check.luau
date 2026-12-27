@@ -61,21 +61,26 @@ local function places()
 		for _, direccion in { "boton", "inclinar" } do
 			for _, tamano in { "chico", "normal", "grande" } do
 				for _, lado in { "izquierda", "derecha" } do
+					for _, ride in { "Raptor", "Moto" } do
 					if d.mouse and (direccion ~= "boton" or tamano ~= "normal" or lado ~= "izquierda") then continue end
 					if not mine() then continue end
-					where = d.name .. " " .. direccion .. " " .. tamano .. " " .. lado
+					where = d.name .. " " .. direccion .. " " .. tamano .. " " .. lado .. " " .. ride
 					local wide = d.W > d.H
 					local s = Stage.new(ROOT, d)
 					s.player:SetAttribute("Controles", string.format("direccion=%s;tamano=%s;lado=%s", direccion, tamano, lado))
 					s:hud("StreamHUDv2", "HUD menu", "mission hud")
-					s:drive({ mods = ALL })
+					s:drive({ ride = ride, mods = ALL })
 					Gui.run(1.2, 0.1)
 					local c = s.controls
 					local hud = s.playerGui.StreamHUD
 					local panel = hud:GetChildren()[2]
 					local things = { Dash = rectOf(s.dash.frame), Menu = rectOf(s.playerGui.HudMenu.MenuTienda), Live = rectOf(panel) }
 					if not d.mouse then
-						for name, b in c.buttons do ok(b.button.Visible, name .. " is not showing") things[name] = rectOf(b.button) end
+						for name, b in c.buttons do
+							local needed = name ~= "Trick" or ride == "Moto"
+							ok(b.button.Visible == needed, name .. (needed and " is not showing" or " shows on a car"))
+							if needed then things[name] = rectOf(b.button) end
+						end
 						for name, b in c.small do things[name] = rectOf(b.button) end
 						for _, m in c.mods do ok(m.button.Visible, m.attribute .. " is not showing") things[m.attribute] = rectOf(m.button) end
 						things.Exit, things.Steer = rectOf(c.exitButton), rectOf(c.steerPad)
@@ -116,7 +121,8 @@ local function places()
 						for name, r in things do local x, y = overlap(t, r) ok(x <= 0 or y <= 0, "messages are on top of " .. name) end
 						local x, y = overlap(t, chat) ok(x <= 0 or y <= 0, "messages are on top of the chat")
 						for name, r in things do
-							if name ~= "Steer" then ok(math.min(r.w, r.h) >= ((name == "Gas" or name == "Brake") and 48 or 34), string.format("%s is only %.0f x %.0f", name, r.w, r.h)) end
+							local least = (name == "Gas" or name == "Brake") and 48 or (name == "Nitro" and ride == "Moto") and 24 or 34
+							if name ~= "Steer" then ok(math.min(r.w, r.h) >= least, string.format("%s is only %.0f x %.0f", name, r.w, r.h)) end
 						end
 						-- the steering is small, its place for the thumb is not, and it stays off the edge where iPhones listen for swipes
 						local thumb, steer = c.rects.Thumb, things.Steer
@@ -169,6 +175,7 @@ local function places()
 						end
 					end
 					scriptErrors()
+					end
 				end
 			end
 		end
@@ -177,7 +184,7 @@ end
 
 ---------------------------------------------------------------------
 -- sizes: the plan alone (Ui.plan), on thousands of screens: phones, folding phones and tablets, held either way, with every
--- option, with and without NITRO and extras
+-- option, with and without NITRO, extras and the motorcycle's button
 ---------------------------------------------------------------------
 local function sizes()
 	where = "sizes"
@@ -195,13 +202,19 @@ local function sizes()
 				local chat, sky, _, big = Ui.chat(view), Ui.sky(W, view), Ui.stream(view)
 				local under = 8 + Ui.STREAM_H * big + 5
 				if sky.w < 125 or sky.x - sky.w / 2 < 0 or sky.x + sky.w / 2 > W then note("no sky for the banners", string.format("%.0f x %.0f", w, h)) end
-				for _, tamano in { "chico", "normal", "grande" } do for _, lado in { "izquierda", "derecha" } do for _, all in { true, false } do for _, direccion in { "boton", "inclinar" } do
-					local at = string.format("%.0f x %.0f, %d at the sides, %s %s %s, %s", w, h, side, direccion, tamano, lado, all and "with everything" or "no extras")
+				for _, tamano in { "chico", "normal", "grande" } do for _, lado in { "izquierda", "derecha" } do for kind = 1, 4 do for _, direccion in { "boton", "inclinar" } do
+					local all, trick = kind % 2 == 1, kind > 2
+					local at = string.format("%.0f x %.0f, %d at the sides, %s %s %s, %s", w, h, side, direccion, tamano, lado, (trick and "motorcycle, " or "") .. (all and "with everything" or "no extras"))
 					done += 1
-					local good, r = pcall(Ui.plan, W, H, true, { tamano = tamano, lado = lado, direccion = direccion }, chat, { nitro = all, mods = all })
+					local good, r = pcall(Ui.plan, W, H, true, { tamano = tamano, lado = lado, direccion = direccion }, chat, { nitro = all, mods = all, trick = trick })
 					if not good then note("error: " .. tostring(r), at) continue end
 					local things = { Steer = r.Steer, Gas = r.Gas, Brake = r.Brake, Hand = r.Hand, Camera = r.Camera, Reset = r.Reset, Options = r.Options, Exit = r.Exit, Dash = r.Dash }
 					if all then things.Nitro, things.Mod1, things.Mod2, things.Mod3 = r.Nitro, r.Mod1, r.Mod2, r.Mod3 end
+					if trick then
+						things.Trick = r.Trick
+						if r.Trick.h < 26 or r.Trick.w < 44 then note("the button for tricks is tiny", at) end
+						if all and r.Nitro.h < 18 then note("NITRO of the motorcycle is tiny", at .. string.format(": %d x %d", r.Nitro.w, r.Nitro.h)) end
+					end
 					things.Chat = { x = 10, y = under, w = chat - 10, h = r.left - 5 - under }
 					things.Messages = { x = r.talk.X - r.talk.Y / 2, y = r.talk.Z - 40, w = r.talk.Y, h = 40 }
 					if r.Gas.w < (tamano == "chico" and 44 or 48) then note("the pedals are tiny", at) end
@@ -371,18 +384,51 @@ local function fingers()
 		ok(not s.screen.Enabled and not win.Visible, "the driving screen stays after getting off")
 		s:getOn("Moto") ok(s.screen.Enabled and c.slider.knob.Parent ~= nil, "the motorcycle has no steering")
 		ok(not c.buttons.Nitro.button.Visible, "NITRO shows on a motorcycle without it")
-		-- pedals on the left: without NITRO the chat goes down to DERRAPE; with it, not on top of it
+		-- CABALLITO: right above the gas, keeps the power on, and only on the motorcycle
+		local trick = c.buttons.Trick
+		i = input() ok(trick.button.Visible and not i.trick, "CABALLITO is not showing, or is pressed by itself")
+		t = s:finger(mid("Gas", 0.5, 0.4)) i = input() ok(i.gas == 1 and not i.trick, "the gas of the motorcycle")
+		s:move(t, mid("Trick")) i = input() ok(i.gas == 1 and i.trick == true, "sliding up from the gas to CABALLITO")
+		ok(near(trick.level, 1), "CABALLITO does not look pressed")
+		s:move(t, mid("Gas", 0.5, 0.3)) i = input() ok(i.gas == 1 and not i.trick, "and back down to the gas")
+		s:move(t, mid("Trick")) i = input() s:move(t, mid("Hand")) i = input() ok(i.gas == 1 and i.hand == 1 and not i.trick, "from CABALLITO to DERRAPE")
+		s:lift(t) i = input() ok(i.gas == 0 and not i.trick, "letting go of CABALLITO")
+		t = s:finger(mid("Trick")) i = input() ok(i.gas == 1 and i.trick == true, "a finger straight on CABALLITO") s:lift(t)
+		a, b = s:finger(mid("Trick")), s:finger(mid("Brake")) i = input() ok(i.brake == 1 and i.gas == 0, "the brake wins over CABALLITO") s:lift(a) s:lift(b)
+		ok(trick.look.label.Text == "CABALLITO", "the button says " .. trick.look.label.Text)
+		s.car.sim.airTime = 0.4 input() ok(trick.look.label.Text == "MORTAL", "in the air the button says " .. trick.look.label.Text)
+		s.car.sim.airTime = 0 input()
+		-- the seconds of a wheelie on the screen, and a flip
+		s.car.sim.trick.mode, s.car.sim.wheels[1].contact, s.car.sim.forward = "caballito", false, 30
+		Gui.run(2.2) local label = s.playerGui.VehicleHUD.Toast
+		local shown = tonumber(string.match(label.Text, "^CABALLITO%s+([%d%.]+) s$"))
+		ok(label.Visible and shown and near(shown, 2.1, 0.25), "after 2.2 seconds on the back wheel it says: " .. label.Text)
+		s.car.sim.trick.mode, s.car.sim.wheels[1].contact, s.car.sim.forward = nil, true, 0
+		Gui.run(2.5) ok(not label.Visible, "the seconds stay on the screen")
+		s.car.sim.trick.flips = 1 Gui.run(0.4) ok(label.Visible and label.Text == "¡MORTAL!", "after a flip it says: " .. label.Text)
+		s.car.sim.trick.flips = 3 Gui.run(0.4) ok(label.Text == "¡DOBLE MORTAL!", "after two it says: " .. label.Text)
+		Gui.run(2.5)
+		-- pedals on the left: the chat goes down to CABALLITO; NITRO lies above DERRAPE then, not under the chat
 		if d.W > d.H then
 			s.player:SetAttribute("Controles", "lado=derecha") Gui.run(0.1)
 			local hud = s.playerGui.StreamHUD
 			local free = rectOf(chatOf(hud))
-			ok(near(free.y + free.h, r("Hand").y - 5, 2), "without NITRO there is room left over the pedals")
+			ok(near(free.y + free.h, r("Trick").y - 5, 2), "there is room left over CABALLITO")
 			s.model:SetAttribute("NitroPower", 1.4) Gui.run(0.1)
 			local less = rectOf(chatOf(hud))
+			ok(c.buttons.Nitro.button.Visible and less.y + less.h <= math.min(r("Nitro").y, r("Trick").y), "the chat is on top of NITRO")
+			-- a car: without NITRO the chat goes down to DERRAPE; with it, not on top of it
+			s:getOff() s:getOn("Raptor") Gui.run(0.1)
+			free = rectOf(chatOf(hud))
+			ok(not trick.button.Visible, "CABALLITO shows on a car")
+			ok(near(free.y + free.h, r("Hand").y - 5, 2), "without NITRO there is room left over the pedals")
+			s.model:SetAttribute("NitroPower", 1.4) Gui.run(0.1)
+			less = rectOf(chatOf(hud))
 			ok(c.buttons.Nitro.button.Visible and less.y + less.h <= r("Nitro").y, "the chat is on top of NITRO")
 			s.player:SetAttribute("Controles", "") Gui.run(0.1)
 		end
 		s:getOff() s:getOn("Raptor")
+		i = input() ok(not trick.button.Visible, "CABALLITO shows on a car")
 
 		-- a finger that is down while getting off does not stay
 		t = s:finger(mid("Gas")) i = input() s:getOff() s:getOn("Raptor") i = input() ok(i.gas == 0, "the gas stays pressed after getting off and on")
@@ -419,6 +465,19 @@ local function fingers()
 	s.UIS.GamepadEnabled = true
 	s.pad = { { KeyCode = Key.ButtonR2, Position = Vector3.new(0, 0, 0.5) }, { KeyCode = Key.Thumbstick1, Position = Vector3.new(-1, 0, 0) }, { KeyCode = Key.ButtonA, Position = Vector3.zero, UserInputState = Enum.UserInputState.Begin } }
 	i = input() ok(near(i.gas, 0.5) and i.steer < -0.99 and i.hand == 1, "gamepad")
+	-- tricks: X, and LB on a gamepad. On a car LB shifts down and X does nothing
+	s.pad = {} s.UIS.GamepadEnabled = false
+	s.keys = { [Key.X] = true } i = input() ok(not i.trick and i.gas == 0, "X does something in a car")
+	s:getOff() s:getOn("Moto")
+	i = input() ok(i.trick == true and i.gas == 1, "X on the motorcycle")
+	s.keys = { [Key.X] = true, [Key.S] = true } i = input() ok(i.gas == 0 and i.brake == 1, "the brake wins over X")
+	s.keys = {} i = input() ok(not i.trick and i.gas == 0, "letting go of X")
+	s.UIS.GamepadEnabled = true
+	local LB = { KeyCode = Key.ButtonL1, Position = Vector3.zero, UserInputType = Enum.UserInputType.Gamepad1, UserInputState = Enum.UserInputState.Begin }
+	s.UIS.InputBegan:Fire(LB, true) s.pad = { LB } Gui.run(0.05)
+	ok(s.car.input.trick == true and not s.car.input.shiftDown and not s.car.input.manual, "LB on the motorcycle")
+	s.pad = {} s:getOff() s:getOn("Raptor") s.car.sim.forward = 30 Gui.run(0.05) s.UIS.InputBegan:Fire(LB, true) Gui.run(0.02)
+	ok(s.car.input.manual and not s.car.input.trick, "LB does not shift in a car")
 	scriptErrors()
 end
 

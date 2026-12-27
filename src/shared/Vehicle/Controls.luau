@@ -5,18 +5,21 @@
     c:show(true / false)
     c:layout(width, height, chat, has)     chat = how far to the right the stream chat goes; has = see Ui.plan
     c:choose(choice)                 the player's options: direccion, sensibilidad, tamano, lado (see Options). Lay out after
-    local input = c:read(dt, { speed, mods = { Corneta = bool, ... }, nitro = "text" or nil, charge = 0..1 })
+    local input = c:read(dt, { speed, mods = { Corneta = bool, ... }, nitro = "text" or nil, charge = 0..1,
+                               trick = what the button for tricks says, or nil when this vehicle does none })
     local look = c:takeLook()        how much the player dragged the camera: { yaw, pitch, zoom, back }
 
   PHONE  steering: a button that slides from side to side: the further from the middle, the harder it turns; a tap on an
          arrow turns all the way. What is drawn is small, so the chat has room; the place that answers to the thumb is much
          bigger (`Thumb` in Ui.plan) and goes on to the edges of the screen. (Or tilting the phone: options.)
-         pedals: ACELERAR, FRENO, DERRAPE (handbrake; slide onto it from the gas to keep the power on and drift), NITRO.
+         pedals: ACELERAR, FRENO, DERRAPE (handbrake; slide onto it from the gas to keep the power on and drift), NITRO,
+         and on the motorcycle CABALLITO right above the gas (it keeps the power on too).
          A thumb can slide from one to the next. Sliding down on the gas or the brake eases it off. Their touch areas go
          on to the edges of the screen. Drag anywhere else to look around.
   PC     W A S D or arrows · Space handbrake · Shift or N nitro · F get off · V camera · B look back · R / Q shift ·
-         T back on the road · H L M garage extras · right mouse button look around
-  GAMEPAD triggers, left stick · A handbrake · X nitro · Y get off · RB / LB shift · right stick look · R3 camera
+         T back on the road · X tricks on the motorcycle · H L M garage extras · right mouse button look around
+  GAMEPAD triggers, left stick · A handbrake · X nitro · Y get off · RB / LB shift (on the motorcycle LB = tricks) ·
+         right stick look · R3 camera
 
   How it all looks is in Cockpit, where it goes in Ui.plan.
 ]]
@@ -131,6 +134,7 @@ local PEDALS = {
 	Brake = { text = "FRENO", accent = Ui.RED, grip = { 5, 4 } },
 	Hand = { text = "DERRAPE", accent = Ui.AMBER, icon = "handbrake" },
 	Nitro = { text = "NITRO", accent = Ui.BLUE, icon = "nitro" },
+	Trick = { text = "CABALLITO", accent = Ui.YELLOW, icon = "wheelie", size = 0.56 },
 }
 function Controls:build()
 	local pad, act = self.pad, self.actions
@@ -152,7 +156,7 @@ function Controls:build()
 	self.steerPad = area("Steer")
 	self.buttons = {}
 	for name in pairs(PEDALS) do self.buttons[name] = { button = area(name), held = false, level = 0 } end
-	self.buttons.Nitro.button.Visible = false
+	self.buttons.Nitro.button.Visible, self.buttons.Trick.button.Visible = false, false
 
 	self.small = {
 		Camera = { button = area("Camera", function() act.camera() end), icon = "camera" },
@@ -318,7 +322,7 @@ function Controls:pedalAt(at, strict)
 			-- the outer ones go on to the edge of the glass
 			local left, right, down = m, m, m
 			if name == "Gas" or name == "Brake" then down = 60 end
-			if name == "Gas" or name == "Nitro" then if q.x + q.w / 2 > self.W / 2 then right = 90 else left = 90 end end
+			if math.abs(q.x + q.w - self.rects.Gas.x - self.rects.Gas.w) < 2 then if q.x + q.w / 2 > self.W / 2 then right = 90 else left = 90 end end
 			if self:within(q, at, left, m, right, down) and not (strict and not self:within(q, at)) then
 				local dx = math.max(q.x + o.X - at.X, 0, at.X - q.x - o.X - q.w)
 				local dy = math.max(q.y + o.Y - at.Y, 0, at.Y - q.y - o.Y - q.h)
@@ -357,7 +361,7 @@ end
 ---------------------------------------------------------------------
 function Controls:read(dt, info)
 	local gas, brake, hand, nitro, steer, analog = 0, 0, 0, false, 0, false
-	local lookBack = false
+	local lookBack, trick = false, false
 
 	-- keyboard
 	if not UserInputService:GetFocusedTextBox() then
@@ -366,6 +370,7 @@ function Controls:read(dt, info)
 		if down(Key.S, Key.Down) then brake = 1 end
 		if down(Key.Space) then hand = 1 end
 		if down(Key.LeftShift, Key.N) then nitro = true end
+		if down(Key.X) then trick = true end
 		if down(Key.D, Key.Right) then steer += 1 end
 		if down(Key.A, Key.Left) then steer -= 1 end
 		lookBack = down(Key.B)
@@ -386,7 +391,8 @@ function Controls:read(dt, info)
 				if math.abs(x) > 0.15 then self.look.yaw -= x * 2.6 * dt end
 				if math.abs(y) > 0.15 then self.look.pitch += y * 1.6 * dt end
 			elseif i.UserInputState == Enum.UserInputState.Begin then
-				if k == Key.ButtonA then hand = 1 elseif k == Key.ButtonX then nitro = true elseif k == Key.ButtonB then lookBack = true end
+				if k == Key.ButtonA then hand = 1 elseif k == Key.ButtonX then nitro = true elseif k == Key.ButtonB then lookBack = true
+				elseif k == Key.ButtonL1 then trick = true end
 			end
 		end
 	end
@@ -413,7 +419,7 @@ function Controls:read(dt, info)
 						if t.name ~= name then t.name, t.y = name, math.max(y, q.y + q.h / 2) end
 						held[name] = math.max(held[name] or 0, (name == "Gas" or name == "Brake") and Controls.ease(y, t.y, q.y + q.h) or 1)
 						-- sliding from the gas to drift (or nitro) keeps the power on
-						if name == "Gas" then t.gas = true elseif name == "Brake" then t.gas = false end
+						if name == "Gas" or name == "Trick" then t.gas = true elseif name == "Brake" then t.gas = false end
 						if (name == "Hand" and t.gas) or name == "Nitro" then gas = 1 end
 					else t.name = nil end
 				else
@@ -424,6 +430,7 @@ function Controls:read(dt, info)
 		gas, brake = math.max(gas, held.Gas or 0), math.max(brake, held.Brake or 0)
 		if held.Hand then hand = 1 end
 		if held.Nitro then nitro = true end
+		if held.Trick then trick = true end
 		for name in pairs(self.buttons) do self:press(name, held[name] ~= nil, held[name] or 0) end
 		if thumb then
 			local v = Controls.padToSteer(thumb, FULL * (SENSE[self.choice.sensibilidad] or 1))
@@ -458,8 +465,16 @@ function Controls:read(dt, info)
 			n.look:text(info.nitro)
 			n.look:set(n.held, info.charge or 1) -- the bottle fills up again
 		end
+		local t = self.buttons.Trick
+		if t.button.Visible ~= (info.trick ~= nil) then t.button.Visible = info.trick ~= nil end
+		if info.trick then t.look:text(info.trick) end
 		self:showMods(info.mods or {})
 	end
+
+	-- tricks need power; that motorcycle has no gears to shift by hand
+	trick = trick and info.trick ~= nil
+	if trick and brake < 0.05 then gas = 1 end
+	if info.trick then self.shiftUp, self.shiftDown = false, false end
 
 	-- shifting by hand takes over from the automatic for a few seconds
 	local up, down = self.shiftUp == true, self.shiftDown == true
@@ -468,7 +483,7 @@ function Controls:read(dt, info)
 	self.manualLeft = math.max(0, self.manualLeft - dt)
 	if math.abs(info.speed or 0) < 3 then self.manualLeft = 0 end
 	self.look.back = lookBack
-	return { steer = self.steer, gas = gas, brake = brake, hand = hand, nitro = nitro, manual = self.manualLeft > 0, shiftUp = up, shiftDown = down, assist = 1 }
+	return { steer = self.steer, gas = gas, brake = brake, hand = hand, nitro = nitro, trick = trick, manual = self.manualLeft > 0, shiftUp = up, shiftDown = down, assist = 1 }
 end
 
 function Controls:showMods(mods)

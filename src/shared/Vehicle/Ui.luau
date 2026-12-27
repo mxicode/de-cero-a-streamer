@@ -130,7 +130,8 @@ end
 -- a thumb moves it; `left` = how far down the left side is free (the chat ends there), `talk` = Vector3(middle, width, bottom
 -- edge) of the free place for messages above the gauges.
 -- `touch` = phone or tablet controls are showing. `choice` = the player's options (see Options). `chat` = see Ui.chat.
--- `has` = { nitro = , mods = }: does this vehicle have the button NITRO, and the ones from Chuy? The others leave their room.
+-- `has` = { nitro = , mods = , trick = }: does this vehicle have the button NITRO, the ones from Chuy, and the one for tricks
+-- (the motorcycle)? The others leave their room.
 ---------------------------------------------------------------------
 Ui.SIZES = { chico = 0.86, normal = 1, grande = 1.14 }
 function Ui.plan(W, H, touch, choice, chat, has)
@@ -175,6 +176,11 @@ function Ui.plan(W, H, touch, choice, chat, has)
 	local s = math.max(36, math.floor(u * 0.5))
 	local smallY = r.Nitro.y - g - s
 	local e = s + 2
+	-- tricks: right above the gas, one push of the thumb away from it. The nitro then lies above the drift
+	r.Trick = { x = r.Nitro.x, y = r.Nitro.y, w = gw, h = top }
+	if has.trick then
+		r.Nitro = { x = r.Hand.x, y = r.Trick.y, w = bw, h = r.Hand.y - math.max(5, math.floor(g / 2)) - r.Trick.y }
+	end
 	if landscape then
 		for i = 1, 3 do r["Mod" .. i] = { x = r.Brake.x - g - e, y = bottom - e - (i - 1) * (e + 13) - 8, w = e, h = e } end
 	end
@@ -195,6 +201,7 @@ function Ui.plan(W, H, touch, choice, chat, has)
 	-- what stands on the left (and how high) and on the right
 	local shown = { "Gas", "Brake", "Hand", "Camera", "Reset", "Options" }
 	if has.nitro then table.insert(shown, "Nitro") end
+	if has.trick then table.insert(shown, "Trick") end
 	if has.mods then for i = 1, 3 do table.insert(shown, "Mod" .. i) end end
 	local same = r.Thumb.x < W / 2 -- the steering is on the side of the chat
 	local left, right, top = 0, W, H

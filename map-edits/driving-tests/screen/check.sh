@@ -6,7 +6,7 @@ cd "$(dirname "$0")/../../.." || exit 1
 export LUNE=${LUNE:-lune} OUT=$(mktemp -d); trap 'rm -rf "$OUT"' EXIT
 for what in ${*:-letters clips sizes fingers places}; do
   case $what in
-    places) for i in 1 2 3 4 5 6 7 8; do echo "$what $i/8"; done;;
+    places) for i in 1 2 3 4 5 6 7 8 9 10 11 12; do echo "$what $i/12"; done;;
     fingers) for i in 1 2 3 4 5; do echo "$what $i/5"; done;;
     *) echo "$what 1/1";;
   esac

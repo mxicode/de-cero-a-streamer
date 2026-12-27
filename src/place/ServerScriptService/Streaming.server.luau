@@ -3,7 +3,7 @@
   Made by DeCeroAStreamer_StreamingSetup (it puts this Script in ServerScriptService for you).
 
   EVERYONE IS ALWAYS LIVE.
-   - VIEWERS (Viewers) go up when you do cool stuff (jumps, top speed, missions) and drop when you
+   - VIEWERS (Viewers) go up when you do cool stuff (jumps, flips, wheelies, top speed, missions) and drop when you
      crash, stand around, or fail. Your follower count sets how many viewers you start with.
    - SEGUIDORES (followers) = your streamer level. Earned everywhere, saved, never spent.
    - DONACIONES (money) mostly come from missions: missions add a live bonus on top of their pay.
@@ -42,6 +42,10 @@ local CONFIG = {
 	MinJumpAir = 0.4,            -- seconds with all wheels off the ground to count as a jump anywhere
 	MinRampAir = 0.2,            -- the same, at a ramp that pays
 	JumpFull = 0.5,              -- a jump this long pays the ramp's price; half as long pays half, twice as long double (up to 4x)
+	FlipBonus = 1.5,             -- every full turn in the air counts like this much more jump (1 = one of JumpFull)
+	FlipTurn = 220,              -- degrees that count as a full turn (it leaves with the nose up and lands before it is level)
+	MinWheelie = 1.5,            -- seconds on the back wheel of a motorcycle to count
+	WheelieFull = 4,             -- one this long is a full moment; twice as long double (up to 3x)
 	DonutSpin = 1.1,             -- how fast it has to spin (radians per second) to count as a donut
 	CrashDrop = 0.85,            -- viewers kept after a crash
 	IdleSeconds = 25,            -- standing still this long and viewers start leaving
@@ -96,12 +100,14 @@ local function newState(saved)
 		premios = saved.premios or {},
 		dia = saved.dia or today(),
 		donadoHoy = saved.donadoHoy or 0,
+		caballito = saved.caballito or 0, -- longest wheelie so far (seconds)
 		nuevo = saved.seguidores == nil, -- first time in the game
 		viewers = 3,
 		hype = 0,            -- 0..100, goes down by itself
 		enMision = false,
 		zonas = {},          -- [zone] = { n = repeats, t = last time }
-		air = nil,           -- { t0, zone } while airborne
+		air = nil,           -- { t0, zone, last, turn, roll } while airborne
+		wheelie = nil,       -- { t0, last } while on the back wheel
 		idle = 0,
 		lastSpeed = 0,
 		lastPos = nil,
@@ -227,21 +233,70 @@ local rayParams = RaycastParams.new()
 rayParams.FilterType = Enum.RaycastFilterType.Exclude
 rayParams.RespectCanCollide = true
 
--- is any wheel on (or very near) the ground?
+-- is any wheel on (or very near) the ground? Also: any of the front ones, any of the back ones
 local function wheelsDown(vehicle, seat)
 	local chassis, rig = vehicle:FindFirstChild("Chassis"), vehicle:FindFirstChild("Suspension")
 	if not (chassis and rig) then
-		return workspace:Raycast(seat.Position, Vector3.new(0, -7, 0), rayParams) ~= nil
+		local down = workspace:Raycast(seat.Position, Vector3.new(0, -7, 0), rayParams) ~= nil
+		return down, down, down
 	end
 	local cf = chassis.CFrame
 	local lift = math.max(0, (vehicle:GetAttribute("RideHeight") or 0) - (vehicle:GetAttribute("BaseRideHeight") or math.huge))
+	local front, back = false, false
 	for _, joint in ipairs(rig:GetChildren()) do
 		if joint:GetAttribute("Kind") == "wheel" then
+			local at = joint.C0.Position
 			local reach = (joint:GetAttribute("Radius") or 1.5) + lift + (joint:GetAttribute("Hang") or 1) + 0.2
-			if workspace:Raycast(cf:PointToWorldSpace(joint.C0.Position), -cf.UpVector * reach, rayParams) then return true end
+			if workspace:Raycast(cf:PointToWorldSpace(at), -cf.UpVector * reach, rayParams) then
+				if at.Z < 0 then front = true else back = true end
+			end
 		end
 	end
-	return false
+	return front or back, front, back
+end
+
+-- how much it turned between two looks: over its nose or its tail, and around its own length (radians)
+local function turned(before, now)
+	local look = before:VectorToObjectSpace(now.LookVector)
+	local up = before:VectorToObjectSpace(now.UpVector)
+	return math.atan2(look.Y, -look.Z), math.atan2(-up.X, up.Y)
+end
+
+-- a motorcycle on its back wheel: the front one off the ground, the nose up, rolling along
+local function watchWheelie(player, s, vehicle, seat, front, back, now)
+	if not vehicle:GetAttribute("IsMoped") then s.wheelie = nil return end
+	local nose = seat.CFrame.LookVector.Y
+	local rolling = seat.AssemblyLinearVelocity.Magnitude > 6
+	local w = s.wheelie
+	if back and not front and nose > 0.25 and nose < 0.97 and rolling then
+		if not w then
+			w = { t0 = now }
+			s.wheelie = w
+		end
+		w.last = now
+		local long = now - w.t0
+		-- the chat sees it while it lasts, and it keeps the stream hot
+		if long > 2 and now - (w.cheer or 0) > 3.5 then
+			w.cheer = now
+			s.hype = math.min(100, s.hype + 3)
+			send(player, "aguanta", {})
+		end
+	elseif w and now - w.last > 0.35 then
+		-- (a bump that lifts the back wheel too, or a front one that brushes the ground, does not end it)
+		s.wheelie = nil
+		local long = w.last - w.t0
+		if long < CONFIG.MinWheelie then return end
+		long = math.floor(long * 10) / 10
+		local record = long > s.caballito
+		if record then
+			s.caballito = long
+			s.dirty = true
+			if long >= 3 then s.zonas.caballito = nil end -- longer than ever is not repeating
+		end
+		local strength = math.clamp(long / CONFIG.WheelieFull, 0.4, 3)
+		local f = hype(player, 8 * strength, 0.02 * strength, zoneFactor(s, "caballito"))
+		send(player, "caballito", { tiempo = long, seguidores = f, record = record and long >= 3 })
+	end
 end
 
 -- real jumps last between 0.2 and 1.8 seconds: this runs 20 times per second, the rest of the watching 4 times
@@ -250,23 +305,38 @@ local function watchJumps(player, s)
 	local hum = char and char:FindFirstChildOfClass("Humanoid")
 	local seat = hum and hum.Health > 0 and hum.SeatPart
 	local vehicle = seat and seat:IsA("VehicleSeat") and seat:FindFirstAncestorOfClass("Model")
-	if not vehicle then s.air = nil return end
+	if not vehicle then s.air, s.wheelie = nil, nil return end
 	rayParams.FilterDescendantsInstances = { vehicle, char }
 	local now = os.clock()
-	-- upside down does not count as flying
-	local up = seat.CFrame.UpVector.Y
-	if not wheelsDown(vehicle, seat) and up > 0.3 then
-		if not s.air then s.air = { t0 = now, zone = zoneAt(seat.Position) } end
-	elseif s.air then
-		local air = now - s.air.t0
-		local zone = s.air.zone or zoneAt(seat.Position)
+	local cf = seat.CFrame
+	local up = cf.UpVector.Y
+	local down, front, back = wheelsDown(vehicle, seat)
+	watchWheelie(player, s, vehicle, seat, front, back, now)
+	local a = s.air
+	if not down and not a then
+		-- lying on its roof or its side does not count as flying
+		if up > 0.3 then s.air = { t0 = now, zone = zoneAt(seat.Position), last = cf, turn = 0, roll = 0 } end
+		return
+	elseif not a then return end
+	local turn, roll = turned(a.last, cf)
+	a.last, a.turn, a.roll = cf, a.turn + turn, a.roll + roll
+	if not down and up <= 0.3 then
+		-- turning over in the air, or already on its roof?
+		local low = workspace:Raycast(seat.Position, Vector3.new(0, -4, 0), rayParams) ~= nil
+		a.low = low and (a.low or now) or nil
+		if a.low and now - a.low > 0.4 then s.air = nil end
+	elseif down then
 		s.air = nil
+		local air = now - a.t0
+		local zone = a.zone or zoneAt(seat.Position)
 		local ramp = zone and zone:GetAttribute("Tipo") == "rampa"
 		if air >= (ramp and CONFIG.MinRampAir or CONFIG.MinJumpAir) and up > 0.3 then
-			local strength = math.clamp(air / CONFIG.JumpFull, 0.4, 4)
-			local rep = zoneFactor(s, zone or "saltoLibre")
+			-- full turns in the air (only when it comes down on its wheels)
+			local flips = math.floor((math.max(math.abs(a.turn), math.abs(a.roll)) + math.rad(360 - CONFIG.FlipTurn)) / (2 * math.pi))
+			local strength = math.clamp(air / CONFIG.JumpFull, 0.4, 4) + CONFIG.FlipBonus * flips
+			local rep = zoneFactor(s, zone or (flips > 0 and "mortal" or "saltoLibre"))
 			local f = hype(player, 8 * strength, 0.02 * strength, rep)
-			send(player, "salto", { aire = math.floor(air * 10) / 10, seguidores = f })
+			send(player, flips > 0 and "mortal" or "salto", { aire = math.floor(air * 10) / 10, seguidores = f, vueltas = flips })
 			if ramp and not s.enMision then
 				donate(player, (zone:GetAttribute("Pago") or 30) * strength * rep, "salto")
 			end
@@ -352,7 +422,7 @@ local function key(userId) return "u_" .. userId end
 local function save(player)
 	local s = S[player]
 	if not s or not s.loaded or not store then return end
-	local data = { seguidores = s.seguidores, referidos = s.referidos, premios = s.premios, dia = s.dia, donadoHoy = s.donadoHoy }
+	local data = { seguidores = s.seguidores, referidos = s.referidos, premios = s.premios, dia = s.dia, donadoHoy = s.donadoHoy, caballito = s.caballito }
 	pcall(function() store:SetAsync(key(player.UserId), data) end)
 	s.dirty = false
 end

@@ -111,6 +111,8 @@ function Physics.new(spec, wheels, shell)
 	self.pilot = { mix = 0, feet = 0, want = 0, aim = 0, aimRate = 0, side = 0, loss = 0, loose = 0, speedAsked = 0, angle = 0, rim = 0, over = 0, yank = 0, held = false, donut = false, pulled = false, more = 0, spin = 1, dig = 0, foot = 0, brake = 0, melt = 0, late = 0, keep = 0 }
 	-- steep ground (only vehicles with a `climb` part in their sheet)
 	self.climb = { n = WORLD_UP, turn = ZERO, steep = 0, dig = 0, still = 0, wall = 0, bite = 0, rough = 0, hold = 0, extra = 0, away = 0, down = 0, normal = WORLD_UP, face = false, alert = 0, near = false, grope = 0 }
+	-- tricks (only vehicles with a `trick` part in their sheet)
+	self.trick = { mode = nil, mix = 0, angle = 0, rate = 0, n = WORLD_UP, wild = false, time = 0, flying = false, left = 0, turns = 1, wait = 0, land = 0, landN = WORLD_UP, look = 0, axis = vec(1, 0, 0), flips = 0 }
 	self.throttle, self.brake, self.hand, self.burn = 0, 0, 0, false
 	self.abs, self.tcs, self.esc = false, false, false
 	self.cut = 1               -- engine cut from traction / stability control
@@ -283,6 +285,8 @@ function Physics:reset()
 	local k = self.climb
 	k.n, k.turn, k.steep, k.dig, k.still, k.wall, k.bite, k.rough, k.hold, k.extra, k.away, k.down, k.face = self.up, ZERO, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, false
 	k.alert, k.near, k.grope = 25, false, 0
+	local t = self.trick
+	t.mode, t.mix, t.angle, t.rate, t.n, t.time, t.flying = nil, 0, 0, 0, WORLD_UP, 0, true
 	self.fresh = true
 end
 
@@ -477,6 +481,160 @@ local function chooseGear(self, dt, forward, input)
 			if to < self.gear then shift(to, spec.shiftTime * 0.9) end
 		end
 	end
+end
+
+---------------------------------------------------------------------
+-- TRICKS, for a motorcycle with a `trick` part in its sheet. One button (input.trick):
+--   on the ground    "caballito": the rider pulls the front wheel up and balances on the back one while the button is held.
+--                    Steering still leans it, less than usual. The brake or letting go sets the front down gently.
+--   off a ramp       "mortal": holding it while leaving the ground, the rider pushes off a bit harder and turns over
+--                    backwards. How fast depends on how long the jump is, so that it lands on its wheels. A jump that is
+--                    too short for that stays a normal jump. In a long jump the button can also be pressed in the air, and
+--                    if there is time for two (or three) it does them while the button is held.
+-- What is around comes from outside (Drive): self.landing(from, velocity, gravity) says how long that flight lasts and which
+-- way the ground there faces, self.clear(from, to) whether there is nothing between two points.
+---------------------------------------------------------------------
+local function flightTime(self, vel)
+	local t, n = self.landing(self.pos, vel, self.spec.gravity)
+	return t, n or WORLD_UP
+end
+-- how far it still has to turn (nose over tail) until it lies along the ground where it lands
+local function turnLeft(self, axis, ground)
+	local ahead = cross(WORLD_UP, axis)
+	local now = atan2(-dot(self.back, WORLD_UP), -dot(self.back, ahead))
+	return clamp(atan2(-dot(ground, ahead), max(ground.y, 0.2)), -0.6, 0.6) + 0.05 - now
+end
+-- how fast it has to turn (radians/s) to be done with `rest` in `time` seconds
+local function turnSpeed(tr, rest, time)
+	time -= 0.07
+	local root = time * time - 2 * rest / tr.snap
+	local need = (root > 0 and time > 0) and tr.snap * (time - sqrt(root)) or huge
+	return min(max(need, tr.lazy), 8.9)
+end
+-- upside down the rider's head is far below the wheels: is there room for it on the way?
+local HEAD_DOWN = { math.rad(125), math.rad(155), math.rad(185), math.rad(215) }
+local function headroom(self, axis, vel, time, turn, turns, wait)
+	if not self.clear then return true end
+	local tr = self.spec.trick
+	local ahead = cross(WORLD_UP, axis)
+	local now = atan2(-dot(self.back, WORLD_UP), -dot(self.back, ahead))
+	local speed = turnSpeed(tr, turn, time)
+	local drag = self.drag * magnitude(vel) / 2                      -- the wind holds it back
+	for _, a in ipairs(HEAD_DOWN) do
+		local t = wait + speed / (3 * tr.snap) + (a - now) / speed
+		local head = (WORLD_UP * cos(a) - ahead * sin(a)) * tr.head - (ahead * cos(a) + WORLD_UP * sin(a)) * tr.headBack
+		for lap = 0, turns - 1 do
+			for late = -0.11, 0.03, 0.07 do                 -- (it never goes exactly as planned)
+				local when = t + lap * 2 * pi / speed + late
+				local at = self.pos + vel * (when - drag * when * when) - WORLD_UP * (self.spec.gravity * when * when / 2)
+				if not self.clear(at, at + head) then return false end
+			end
+		end
+	end
+	return true
+end
+local function planTrick(self, dt, asked, gas, brk, hand, forward, grounded, steep)
+	local tr, s = self.spec.trick, self.trick
+	local rear, front = self.rears[1], self.fronts[1]
+	asked = asked and brk < 0.05 and hand < 0.3
+	if rear.contact then s.n = normalize(s.n + (rear.normal - s.n) * min(1, dt * 12)) end
+	if rear.bHit then s.wild = rear.wild end
+
+	if s.mode == "mortal" then
+		s.look -= dt
+		if grounded > 0 then
+			-- touched down: close enough to level counts
+			s.mode = nil
+			if s.left < 0.8 then s.flips += s.turns end
+		elseif s.left < 0.02 then
+			s.mode = nil
+			s.flips += s.turns
+		elseif s.turns > 1 and not asked and s.left > 2 * pi + 0.6 then
+			s.turns -= 1                                      -- let go in time: one less
+			s.left -= 2 * pi
+		elseif s.look <= 0 then
+			s.look = 0.1
+			local n
+			s.land, n = flightTime(self, self.vel)
+			local endAt = turnLeft(self, s.axis, n) - turnLeft(self, s.axis, s.landN)
+			s.left, s.landN = s.left + endAt, n
+		end
+	end
+
+	-- leaving the ground, or already flying: is there time to turn over?
+	if grounded == 0 and asked and s.mode ~= "mortal" and self.landing and (not s.flying or s.look <= 0) then
+		local side = self.right - WORLD_UP * self.right.y
+		local axis = magnitude(side) > 0.5 and normalize(side) or nil
+		-- the wheels just left a ramp, or a bump that throws it up as much
+		local ramp = axis and not s.wild and -dot(s.n, cross(WORLD_UP, axis)) > 0.08
+		local jump = self.airTime < 0.1 and steep < 0.3 and self.vel.y >= (ramp and tr.fromRamp or tr.from)      -- (not while climbing a wall)
+		if jump or self.airTime > 0.1 then
+			for extra = 0, jump and tr.pop or 0, tr.pop / 5 do
+				if not axis then break end
+				local v = self.vel + WORLD_UP * extra
+				local time, n = flightTime(self, v)
+				local turn = turnLeft(self, axis, n) + 2 * pi
+				local room = (time - 0.1 - tr.spin / tr.snap) * tr.spin       -- how far it can turn until then
+				local turns = min(1 + math.floor((room - turn) / (2 * pi)), 3)
+				local wait = jump and 0.06 or 0                              -- the tail has to clear the ramp first
+				if room > turn and headroom(self, axis, v, time, turn + (turns - 1) * 2 * pi, turns, wait) then
+					s.turns, s.wait = turns, wait
+					s.mode, s.mix, s.axis, s.land, s.landN, s.left, s.look = "mortal", 0, axis, time, n, turn + (turns - 1) * 2 * pi, 0.1
+					self.vel = v
+					break
+				end
+			end
+		end
+		if s.mode ~= "mortal" then s.look = 0.1 end
+	elseif s.mode ~= "mortal" then
+		s.look = max(0, s.look - dt)
+	end
+	s.flying = grounded == 0
+	if s.mode == "mortal" then return s end
+
+	-- on the back wheel
+	local going = gas > 0.2 or forward > 12
+	if s.mode == nil and asked and going and grounded > 0 and rear.contact and steep < 0.2 and self.gear > 0 and forward > 1 then
+		s.mode, s.time = "caballito", 0
+		s.angle, s.rate = math.asin(clamp(-dot(self.back, s.n), -1, 1)), dot(self.ang, self.right)
+	end
+	if s.mode == "caballito" then
+		s.time += dt
+		local hold = asked and going and steep < 0.3
+		local goal = 0
+		if hold then
+			goal = tr.angle + (tr.angleFast - tr.angle) * clamp(forward / tr.fast, 0, 1)
+			local rise = math.deg(math.asin(clamp(-dot(self.back, WORLD_UP), -1, 1)) - math.asin(clamp(-dot(self.back, s.n), -1, 1)))
+			goal = math.rad(clamp(tr.most - rise, 8, goal))
+		end
+		local k = hold and tr.raise or tr.lower
+		local steps = max(1, ceil(dt * 120))
+		for _ = 1, steps do
+			s.rate += (k * k * (goal - s.angle) - 2 * k * s.rate) * dt / steps
+			s.angle += s.rate * dt / steps
+		end
+		s.mix = min(1, s.mix + dt * 10)
+		if self.airTime > 0.3 or (not hold and s.angle < 0.06 and front.contact) then s.mode = nil end
+	else
+		s.mix = max(0, s.mix - dt * 8)
+	end
+	return s.mix > 0 and s or nil
+end
+
+-- turning over in the air: nothing else turns it. Fast enough to be done when it lands, calm again at the end
+local function flipOver(self, s, h, right, up, back, ang)
+	local tr = self.spec.trick
+	local rest = max(s.left, 0)
+	local want = min(turnSpeed(tr, rest, s.land), sqrt(2 * tr.snap * rest) * 0.92)
+	local now = dot(ang, s.axis)
+	if s.wait > 0 then
+		s.wait -= h
+		want = clamp(now, 0, 1.5)
+	end
+	s.left -= now * h
+	s.land -= h
+	local acc = s.axis * clamp((want - now) * 30, -1.6 * tr.snap, 1.6 * tr.snap) + cross(right, s.axis) * 150 - (ang - s.axis * now) * 24
+	return right * (dot(acc, right) * self.Ix) + up * (dot(acc, up) * self.Iy) + back * (dot(acc, back) * self.Iz)
 end
 
 ---------------------------------------------------------------------
@@ -696,6 +854,10 @@ local FAN = { math.rad(10), math.rad(-12), math.rad(32), math.rad(54), math.rad(
 local STEP = { math.rad(22), math.rad(22), math.rad(22), math.rad(20), math.rad(23) }       -- to the next one above
 function Physics:lookAhead(ray)
 	local c, k, W = self.spec.climb, self.climb, self.wheels
+	if self.trick.mode == "mortal" then                -- turning over in the air there is nothing to climb
+		for _, w in ipairs(W) do w.lift, w.liftBy = 0, nil end
+		return
+	end
 	local up, back = self.pu, self.pb
 	local ahead = self.gear == -1 and back or -back
 	local v = max(dot(self.vel, ahead), 0)
@@ -915,6 +1077,7 @@ local function planClimb(self, dt, gas, hand, speed)
 			-- two tires in line: along them it is as steep as they stand, sideways as the ground lies
 			local along = normalize(f - b)
 			n = normalize(lies - along * dot(lies, along))
+			if self.trick.mix > 0 and not self.fronts[1].bHit then n = normalize(lies) end        -- on the back wheel
 		else
 			n = normalize(cross(r - l, f - b))
 		end
@@ -978,6 +1141,10 @@ function Physics:step(dt, input)
 	local forward = -dot(vel, back)
 	local sideways = dot(vel, right)
 	local speed = magnitude(vel)
+	local t = self.trick
+	-- nose up on the back wheel, or turning over: along the road, not along its own length
+	if t.mode == "mortal" then forward = dot(vel, cross(WORLD_UP, t.axis))
+	elseif t.mix > 0 then forward = -dot(vel, normalize(back - t.n * dot(back, t.n))) end
 	self.forward, self.sideways, self.speed = forward, sideways, speed
 	-- slide angle of the rear axle: 0 when it just rolls, large when the tail is out
 	local rearSide = sideways + dot(cross(ang, back * (self.zr - com.z)), right)
@@ -1055,7 +1222,11 @@ function Physics:step(dt, input)
 		-- leaning over, the same turn of the bars points the tire further round on the ground
 		self.upright = clamp(dot(up, self.level), 0.5, 1)
 	end
-	local pilot = spec.slide and planSlide(self, dt, clamp(input.steer or 0, -1, 1), gas, hand, forward, speed, grounded) or nil
+	local stunt = spec.trick and planTrick(self, dt, input.trick == true, gas, brk, hand, forward, grounded, steep) or nil
+	vel = self.vel                                  -- (pushing off for a flip changes it)
+	local flip = stunt ~= nil and stunt.mode == "mortal"
+	local steady = stunt and stunt.mix or 0         -- on the back wheel nobody slides
+	local pilot = spec.slide and planSlide(self, dt, steady > 0 and 0 or clamp(input.steer or 0, -1, 1), gas, steady > 0 and 0 or hand, forward, speed, grounded) or nil
 	if pilot then help *= 1 - pilot.mix end
 	local locked = climb and max(bite, climb.rough * (pilot and 1 - pilot.mix or 1)) or 0       -- all four wheels turn together
 
@@ -1082,6 +1253,7 @@ function Physics:step(dt, input)
 		-- on the gas the rear tire needs grip to push: at low speed the rider stands it up a little, so it pulls out of the turn
 		local room = atan(tan(most) * (1 - b.rise * throttle * (1 - smooth(16, 40, forward))))
 		local want = steerIn * min(room, tight) * (grounded > 0 and 1 or 0.3)
+		if steady > 0 then want *= 1 - (1 - spec.trick.lean) * steady end
 		if pilot and pilot.mix > 0 then
 			-- in a slide the rider throws it over to the side the tail is meant to come out for, as far as the tires push it
 			local push = max(abs(pilot.side), self.gripAccel * 0.45) * clamp(pilot.aim / math.rad(b.throw), -1, 1)
@@ -1264,6 +1436,12 @@ function Physics:step(dt, input)
 			p.a.arb, p.b.arb = tw, -tw
 		end
 		for _, w in ipairs(W) do
+			if flip and not w.contact then
+				-- turning over: the springs hang loose. (What pushes them is measured along the vehicle, which turns too fast here)
+				w.s += (w.travel * 0.9 - w.s) * min(1, h * 9)
+				w.wv, w.sv, w.Fs = w.mv, 0, 0
+				continue
+			end
 			local sv = w.mv - w.wv                    -- + = extending
 			local c = sv < 0 and w.cb or w.cr
 			local av = abs(sv)
@@ -1619,6 +1797,13 @@ function Physics:step(dt, input)
 			self.beside = -dot(torque, self.level) - pull * (com.z - self.zf)       -- turning it right, without the front tire
 			-- the rider decides the lean; the tires only turn and push the bike
 			torque += back * (self:balance(up, right, ang, back) * self.Iz - dot(torque, back))
+			if flip then torque = flipOver(self, stunt, h, right, up, back, ang)
+			elseif steady > 0 then
+				-- on the back wheel: the rider also decides how high the front is
+				local over = math.asin(clamp(-dot(back, stunt.n), -1, 1))
+				local acc = (stunt.angle - over) * spec.trick.stiff + (stunt.rate - dot(ang, right)) * spec.trick.damp
+				torque += right * ((acc * self.Ix - dot(torque, right)) * steady)
+			end
 		end
 
 		-- 5. move the body
@@ -1652,6 +1837,8 @@ function Physics:balance(up, right, ang, back)
 	local b, level = self.spec.bike, self.level
 	local lean = atan2(-dot(right, level), dot(up, level))    -- + = leaning right
 	local rate = -dot(ang, back)
+	-- nose up, turning on the road is partly turning around its own length: that is not leaning
+	if self.trick.mix > 0 then rate += dot(ang, level) * dot(level, back) * self.trick.mix end
 	return rate * b.damp - (self.lean - lean) * b.stiff
 end
 
