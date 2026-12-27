@@ -23,11 +23,12 @@ The API key is added by the proxy (Network Secret on `apis.roblox.com`). Never h
 | `sync_project.py` | Add exported scripts to `default.project.json`, one explicit node per script. |
 | `rojo_check.luau` | With `rojo sourcemap`: prove a Rojo sync would not create, duplicate, move or delete anything. |
 | `roundtrip.luau` | Lune: load and save with no change (tool test). |
-| `filecheck.py <original> <edited>` | File-level safety check. Exit 1 = do not upload. |
+| `filecheck.py <original> <edited> [--terrain]` | File-level safety check. Exit 1 = do not upload. Any terrain change stops it, unless `--terrain` says one is planned. |
+| `terrain.luau` | Lune module: read, edit and write the place's terrain voxel by voxel (how to use it is in its header; example: `../011_return_lane_hill.luau`). |
 | `inspect_file.py <file>` | Quick look: instance count, `workspace.Map`, `Map.Border`, LevelOfDetail. |
 | `upload.sh <placeId> <file> <Saved\|Published>` | Upload. Real place needs `ALLOW_REAL_PLACE=1`; Published needs `CONFIRM_PUBLISH=<placeId>`. |
 | `luau_run.sh <placeId> <version\|latest> <script>` | Run a Luau script with Luau Execution (nothing is saved) and print its logs. |
-| `compare.luau` / `compare.sh` | In-game comparison of the live place vs an uploaded version. Exit 0 = identical. |
+| `compare.luau` / `compare.sh` | In-game comparison of the live place vs an uploaded version, every terrain voxel included (`TERRAIN` lines: one per block of 128 studs). Exit 0 = identical. |
 
 ## One command: `deploy.sh`
 Runs the whole flow for all `src/` scripts (per `default.project.json`): fresh download, apply, filecheck,
@@ -61,6 +62,13 @@ $P/compare.sh 136078190015044 <liveRevision> 136078190015044 <N> $W/compare     
 ```
 For a dry run, upload to the test place `78689508614588` instead and compare live `<rev>` against test `<N>`.
 Note: in step 4 on the real place, "latest saved" becomes N, so later Luau Execution runs default to N.
+
+## Terrain edits
+`Terrain.read(game)` stops unless writing the terrain back unchanged gives exactly the same bytes, so a file in a format it
+doesn't know is never touched. After the edit: `filecheck.py ... --terrain`, upload as Saved, and in the in-game comparison
+only the planned `TERRAIN` blocks and `CountCells` may differ. `t:lines()` makes the same `TERRAIN` lines from the file, so
+file and game can be compared too. The sand on the drag strip is still cleared by a script at the start of the game
+(`ArranconesCarrera`), not in the place file.
 
 ## Known Lune (rbx_binary 3.0.1) behaviour (checked 2026-12-04)
 - Drops properties stored with binary types newer than 0x22. Here: `Terrain.VoxelGridAssetContentMap` (0x23), allowed only while it is the known empty value (filecheck enforces this).

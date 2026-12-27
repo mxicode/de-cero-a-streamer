@@ -63,24 +63,40 @@ end
 table.sort(srcs)
 print("Scripts", #srcs)
 for _, s in srcs do print(s) end
--- Terrain
+-- Terrain: every voxel, one line per block of 128 studs that is not empty. `terrain.luau` makes the same lines from a
+-- place file. Per voxel: material, how full it is, and the water in it.
 local t = workspace.Terrain
 print("Terrain CountCells", t:CountCells())
-local function region(cx, cy, cz)
-	local r = Region3.new(Vector3.new(cx - 128, cy - 64, cz - 128), Vector3.new(cx + 128, cy + 64, cz + 128)):ExpandToGrid(4)
-	local mats, occs = t:ReadVoxels(r, 4)
-	local size = mats.Size
-	local acc, solid, occsum, mc = 0, 0, 0, {}
-	for x = 1, size.X do for y = 1, size.Y do for z = 1, size.Z do
-		local m, o = mats[x][y][z], occs[x][y][z]
-		if m ~= Enum.Material.Air then solid += 1 mc[m.Name] = (mc[m.Name] or 0) + 1 end
-		occsum += o
-		acc = h(acc, m.Name .. string.format("%.3f", o))
+local ids = {}
+for id, name in { "Water", "Grass", "Slate", "Concrete", "Brick", "Sand", "WoodPlanks", "Rock", "Glacier", "Snow", "Sandstone", "Mud", "Basalt",
+	"Ground", "CrackedLava", "Asphalt", "Cobblestone", "Ice", "LeafyGrass", "Salt", "Limestone", "Pavement" } do ids[(Enum.Material :: any)[name]] = id end
+local AIR, floor = Enum.Material.Air, math.floor
+local CHANNELS = { "SolidMaterial", "SolidOccupancy", "LiquidOccupancy" }
+local side = Vector3.new(128, 128, 128)
+for bx = -11, 10 do for by = -3, 2 do for bz = -10, 9 do
+	local corner = Vector3.new(bx, by, bz) * 128
+	local d = t:ReadVoxelChannels(Region3.new(corner, corner + side), 4, CHANNELS)
+	local mats, fills, waters = d.SolidMaterial, d.SolidOccupancy, d.LiquidOccupancy
+	local acc, count, any = 0, {}, false
+	for y = 1, 32 do for z = 1, 32 do for x = 1, 32 do
+		local m, water = mats[x][y][z], waters[x][y][z]
+		local v = 0
+		if m ~= AIR then
+			any = true
+			count[m.Name] = (count[m.Name] or 0) + 1
+			v = (ids[m] or 99) * 65536 + (floor(fills[x][y][z] * 255 + 0.5) - 1) * 256 + floor(water * 255 + 0.5)
+		elseif water > 0 then
+			any = true
+			count.Water = (count.Water or 0) + 1
+			v = 65536 + (floor(water * 255 + 0.5) - 1) * 256
+		end
+		acc = (acc * 31 + v) % 2147483647
 	end end end
-	local ml = {} for k, v in mc do table.insert(ml, k .. "=" .. v) end table.sort(ml)
-	print(string.format("VOX (%d,%d,%d) solid %d occ %.2f hash %d mats %s", cx, cy, cz, solid, occsum, acc, table.concat(ml, ",")))
-end
-for _, c in {{0,0,0},{512,0,512},{-512,0,-512},{1024,0,-1024},{-1024,0,1024},{2048,0,0},{0,-64,2048},{-256,0,256},{256,0,-256},{-768,0,0},{0,0,-768}} do
-	region(c[1], c[2], c[3])
-end
+	if any then
+		local names = {}
+		for name, n in count do table.insert(names, name .. "=" .. n) end
+		table.sort(names)
+		print(string.format("TERRAIN %d,%d,%d %d %s", corner.X, corner.Y, corner.Z, acc, table.concat(names, ",")))
+	end
+end end end
 print("END")

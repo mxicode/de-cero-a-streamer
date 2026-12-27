@@ -1,5 +1,7 @@
 """File-level safety check: original (fresh download) vs edited place file.
-Usage: python3 -I filecheck.py <original.rbxl> <edited.rbxl>
+Usage: python3 -I filecheck.py <original.rbxl> <edited.rbxl> [--terrain]
+  --terrain: a terrain edit is planned (made with terrain.luau). Then the voxels must differ; every block is checked in
+  game afterwards (TERRAIN lines of compare.luau). Without it, any terrain change stops the run.
 Exits 1 if anything unsafe is found. Known, checked Lune (rbx_binary 3.0.1) behaviour is allowed:
   - Sound.RollOffMin/MaxDistance rewritten under legacy names (values verified in game).
   - Terrain.VoxelGridAssetContentMap (binary type 0x23) dropped: allowed ONLY while it is the
@@ -29,7 +31,7 @@ def load(path):
             props[(classes[cid], raw[8:8+sl].decode())] = (raw[8+sl], raw[9+sl:])
     return ninst, props
 
-def main(orig_path, edit_path):
+def main(orig_path, edit_path, terrain_planned=False):
     ok = True
     def fail(msg):
         nonlocal ok; ok = False; print('FAIL', msg)
@@ -50,11 +52,13 @@ def main(orig_path, edit_path):
         if k in a:
             same = a[k] == b.get(k)
             print(f'{k[1]} identical: {same}')
-            if not same: fail(f'{k} changed (only allowed for planned terrain edits)')
+            if terrain_planned and k[1] != 'MaterialColors':
+                if same and k[1] == 'SmoothGrid': fail('a terrain edit was planned, but the voxels are the same')
+            elif not same: fail(f'{k} changed (only allowed for planned terrain edits)')
     added = sorted(set(b) - set(a))
     print('properties only in edited file:', added or 'none')
     print('RESULT:', 'OK' if ok else 'NOT SAFE - do not upload')
     return 0 if ok else 1
 
 if __name__ == '__main__':
-    sys.exit(main(sys.argv[1], sys.argv[2]))
+    sys.exit(main(sys.argv[1], sys.argv[2], '--terrain' in sys.argv[3:]))
