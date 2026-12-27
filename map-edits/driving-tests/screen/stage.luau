@@ -46,7 +46,7 @@ function Stage.new(root, device, opt)
 	camera.ViewportSize = Vector2.new(device.W, device.H)
 	self.camera = camera
 	local workspace = Gui.make("Model", "Workspace")
-	workspace.CurrentCamera = camera
+	workspace.CurrentCamera, workspace.Spherecast = camera, function() return nil end
 	local RS = Gui.make("Folder", "ReplicatedStorage")
 	local function remote(name)
 		local r = Gui.make("RemoteEvent", name)
@@ -87,7 +87,7 @@ function Stage.new(root, device, opt)
 	}
 	local services = {
 		Players = setmetatable({ LocalPlayer = player, PlayerAdded = Signal(), PlayerRemoving = Signal() }, { __index = { GetPlayers = function() return { player } end } }),
-		ReplicatedStorage = RS, UserInputService = UIS, CaptureService = Capture, CollectionService = Collection,
+		Workspace = workspace, ReplicatedStorage = RS, UserInputService = UIS, CaptureService = Capture, CollectionService = Collection,
 		TweenService = { Create = function(_, o, info, goals) return { Play = function() for k, v in goals do o[k] = v end end, Cancel = function() end, Pause = function() end } end },
 		RunService = { PreSimulation = Gui.frame, Heartbeat = Gui.frame, RenderStepped = Gui.frame, BindToRenderStep = function(_, _, _, f) Gui.frame:Connect(f) end },
 		GuiService = { TouchControlsEnabled = true, GetGuiInset = function() return Vector2.new(0, device.top), Vector2.zero end },
@@ -131,6 +131,7 @@ function Stage.new(root, device, opt)
 	end
 	vehicleEvent.FireServer, streamRemote.FireServer = fire, fire
 	self.shared, self.require = shared, env.require
+	function self.real(m) return run(files[m], m)() end -- a module itself, where the game gets a stand-in
 	-- starts a LocalScript; `tail` = extra code at its end, what it returns comes back
 	function self.script(path, tail)
 		local got

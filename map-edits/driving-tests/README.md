@@ -43,6 +43,7 @@ stand-in) and works out where everything lands, so it can be checked and seen wi
 | `clips` | a clip that is ready, in the EN VIVO panel: recording, closing with the X, closing by itself, sharing, saving, saying no, no answer, a clip that is gone, the list 🎬, AUTO. And the chat: always full, no message cut in half |
 | `fingers` | the button that slides to steer (it has to turn exactly as in version 179), tilting, pedals, NITRO held and tapped, sliding from one to another, looking around, small buttons, windows on top of the pedals, the window CONTROLES and what it sends to the server, vibration, keyboard and gamepad |
 | `places` | every device with every combination of options: nothing on top of anything else, nothing off the screen, everything big enough for a thumb, and the chat as big as it can be |
+| `flames` | while the nitro burns, the game's real camera shows the fire of every vehicle above the gauges, on every device and at any speed |
 | `sizes` | the plan alone on thousands of screen sizes, held either way, with every option: no overlaps, nothing squeezed |
 
 Pictures of it (`draw.js` needs Node with Playwright, and Montserrat in place of Roblox's Gotham):
@@ -214,11 +215,13 @@ faster while the vehicle slides or flies (`Nitro.Fun`).
   ends too. Each end gets an attachment `Flama` (`Ancho` = how thick), and `Effects` draws the flame there on every
   player's device: two beams (phones on low graphics leave most particles out) plus a few sparks, and a light. A new car
   needs a line in `EXHAUSTS`; without one it gets a short pipe at the back.
+- **The camera** lets the car leap away while it burns and looks down just far enough: on a phone the gauges cover the back of the
+  car, and the flames with it. `Effects` says where they end (`tail`), `Dash` where the gauges begin (`top`), `Camera` does the rest.
 - **Sound**: `NITRO` in `Engines`, the same for all vehicles.
 - The chat sees it (`NitroSpeed` in `Streaming`, `LINES.nitro` in `StreamHUDv2`).
 
 After a change run `nitro.luau` for every vehicle with each bottle, stock and `full`; `bottle.luau`; `slides.luau <key> all all nitro`;
-and in `cloud/` `nitro.luau`, `nitro_map.luau` and `view.luau`. Without the button every vehicle has to drive exactly as before.
+`screen/check.sh`; and in `cloud/` `nitro.luau`, `nitro_map.luau` and `view.luau`. Without the button every vehicle has to drive exactly as before.
 
 ## Sounds
 

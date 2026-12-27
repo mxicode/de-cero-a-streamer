@@ -1,5 +1,5 @@
 -- Pictures of the driving screen on many devices:   lune run looks.luau <repo> <out.json> [KEY=VALUE ...]
---   DEVICES=iphone16pro,ipad   STATE=drive,rest,nitro,bike,wheelie,bikenitro,tilt,left,big,small,pill,options,clip,clips,menu,mission,walk,store,first   BACK=<picture behind>
+--   DEVICES=iphone16pro,ipad   STATE=drive,rest,nitro,burn,bike,wheelie,bikenitro,tilt,left,big,small,pill,options,clip,clips,menu,mission,walk,store,first   BACK=<picture behind>
 -- then:   node draw.js <out.json> <folder> [scale] [font folder]
 local process = require("@lune/process")
 local Stage = require("./stage")
@@ -19,9 +19,10 @@ for name in string.gmatch(OPT.DEVICES or "iphone16pro", "[^,]+") do
 		s:hud("StreamHUDv2", "HUD menu", "CarPicker", "mission hud")
 		local bike = state == "bike" or state == "wheelie" or state == "bikenitro"
 		local mods = (state == "nitro" or state == "bikenitro") and { NitroPower = 1.4, NitroTime = 3, Corneta = true, Estrobos = true, Bocinas = true } or {}
+		if state == "burn" then mods = { NitroPower = 1.35, NitroTime = 3.5 } end -- the thumb on NITRO
 		local foot = state == "walk" or state == "store" or state == "first"
 		s:drive({ ride = not foot and (bike and "Moto" or "Raptor"), mods = mods,
-			state = state ~= "rest" and { speed = 68, forward = 68, gear = 3, engine = 5200, throttle = 1, tcs = true } or nil })
+			state = state == "burn" and { speed = 137, forward = 137, gear = 6, engine = 6000, throttle = 1, nitro = 1, extra = 1.35 } or state ~= "rest" and { speed = 68, forward = 68, gear = 3, engine = 5200, throttle = 1, tcs = true } or nil })
 		Gui.run(30)
 		if state == "clip" or state == "clips" or state == "leftclip" then
 			s.streamRemote.OnClientEvent:Fire({ tipo = "grabar", motivo = "arrancones" })
@@ -33,13 +34,18 @@ for name in string.gmatch(OPT.DEVICES or "iphone16pro", "[^,]+") do
 		if state == "pill" then s:tapOn(s.playerGui.StreamHUD:FindFirstChild("Mini", true)) end
 		local r = s.controls.rects
 		if r.Steer and state ~= "rest" and state ~= "options" and state ~= "clips" and state ~= "menu" then
-			local press = state == "wheelie" and r.Trick or r.Gas
+			local press = state == "wheelie" and r.Trick or state == "burn" and r.Nitro or r.Gas
 			s:finger(press.x + press.w / 2, press.y + press.h * 0.4)
 			if state == "wheelie" then
 				s.car.sim.trick.mode, s.car.sim.wheels[1].contact = "caballito", false
 				Gui.run(3.2)
 				s.streamRemote.OnClientEvent:Fire({ tipo = "aguanta" })
 				Gui.run(1.5)
+			end
+			if state == "burn" then
+				Gui.run(0.7)
+				s.streamRemote.OnClientEvent:Fire({ tipo = "nitro", seguidores = 2 })
+				Gui.run(0.6)
 			end
 			if state == "tilt" then local a = math.rad(14) s.gravity = Vector3.new(-math.cos(a) * 9.3, -3, math.sin(a) * 9.3)
 			else s:finger(r.Thumb.x + r.Thumb.w * 0.68, r.Steer.y + r.Steer.h / 2) end

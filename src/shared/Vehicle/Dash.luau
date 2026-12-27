@@ -2,7 +2,7 @@
   DE CERO A STREAMER - Dash: gauges while driving (client)
 
     local dash = Dash.new(screenGui)
-    dash:place(rect)
+    dash:place(rect)                                      dash:top()    pixels from the top of the screen
     dash:update({ speed, mph, gear, rpm, throttle, abs, tcs, esc, nitro (0..1 or nil), nitroOn, manual, hot,
                   cvt = a belt instead of gears, last = in the last gear (nothing to shift to: the lights don't flash) })
     if dash.checkup then dash:report(text) end
@@ -12,6 +12,8 @@
   Three quick taps on the gauges show or hide a line of numbers for finding problems (`checkup`): a screenshot of it
   says how well the real car follows the simulation on that phone.
 ]]
+
+local GuiService = game:GetService("GuiService")
 
 local Ui = require(script.Parent.Ui)
 
@@ -129,6 +131,10 @@ function Dash:place(rect)
 	self.line.AnchorPoint = Vector2.new(0.5, 1)
 	self.line.Position = UDim2.fromOffset(math.max(rect.x + rect.w / 2, 166), rect.y - 8)
 	self.line.Size = UDim2.fromOffset(320, 64)
+end
+
+function Dash:top()
+	return self.frame.AbsolutePosition.Y + GuiService:GetGuiInset().Y
 end
 
 function Dash:report(text)

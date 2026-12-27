@@ -653,6 +653,7 @@ function Effects:pipes()
 	if #ends == 0 then return end
 	local share, alone = 1 / math.sqrt(#ends), #ends == 1 and 1.25 or 1 -- more pipes, fewer particles each; a single one gets it all
 	self.fire, self.lights, self.heat = {}, {}, 0
+	self.tail = Vector3.new(0, math.huge, 0) -- where the flames end, seen from the chassis: lowest and furthest back (for the camera)
 	local left, right = {}, {}
 	for i, at in ipairs(ends) do
 		local w = (at:GetAttribute("Ancho") or 0.5) * alone
@@ -681,6 +682,8 @@ function Effects:pipes()
 		-- (where its light shines from: the middle of the flame)
 		local p = self.chassis.CFrame:PointToObjectSpace((at.WorldCFrame * CFrame.new(0, 0, 0.5 * f.long)).Position)
 		table.insert(p.X < -1 and left or right, p)
+		local tip = self.chassis.CFrame:PointToObjectSpace((at.WorldCFrame * CFrame.new(0, 0, 0.9 * f.long)).Position)
+		self.tail = Vector3.new(0, math.min(self.tail.Y, tip.Y), math.max(self.tail.Z, tip.Z))
 	end
 	-- one light for all of them, or one at each side, so the road and the back of the car glow too
 	for _, side in ipairs({ left, right }) do

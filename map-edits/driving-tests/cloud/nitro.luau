@@ -62,8 +62,17 @@ for _, kind in string.split(OPT.CARS or "Toro", ",") do
 	local cruise = sim.forward
 	crowd.fresh()
 	local peak, on, light, longest, gas, fire, played = 0, 0, 0, 0, 0, 0, false
+	local eye, low, shown = World.camera, client.dash:top(), -math.huge
 	World.key("N", true)
-	run(a("NitroTime") + 0.3, function()
+	run(a("NitroTime") + 0.3, function(t)
+		-- the camera: a second later the gauges must not cover the flames
+		if t > 1 and sim.nitro > 0.5 then
+			for _, x in fx.fire do
+				local p = eye.CFrame:PointToObjectSpace(x.at.WorldPosition:Lerp(x.tip.WorldPosition, 0.8))
+				local half = MOCK.view.Y / 2
+				shown = math.max(shown, half + p.Y / p.Z * half / math.tan(math.rad(eye.FieldOfView) / 2))
+			end
+		end
 		peak = math.max(peak, sim.forward)
 		local n, l = burning()
 		on, light = math.max(on, n), math.max(light, l)
@@ -78,6 +87,8 @@ for _, kind in string.split(OPT.CARS or "Toro", ",") do
 	local still = burning()
 	print(string.format("   %.0f -> %.0f km/h; %d of %d pipes on fire (up to %.1f studs), %d lights; gas %.2f, flame %.2f%s; chat: %s", cruise, peak, on, #pipes, longest, light, gas, fire, played and ", playing" or "", crowd.events()))
 	check(peak > cruise * 1.2, "it does not go faster") check(on == #pipes and light >= 1, "not every pipe burns") check(still == 0, "it keeps burning after the bottle is empty")
+	print(string.format("   on the screen (%.0f x %.0f) the flames end at %.0f, the gauges begin at %.0f", MOCK.view.X, MOCK.view.Y, shown, low))
+	check(shown > 0 and shown < low + 4, "the gauges cover the flames")
 	check(gas > 0.05 and fire > 0.05, "no sound") check(fx.jet.flame.Volume < 0.02 and not fx.jet.flame.Playing, "the sound stays")
 	check(string.find(crowd.events(), "nitro") ~= nil, "the chat does not see it")
 	run(4) check(math.abs(sim.forward - cruise) < 5, "it does not come back to its own speed: " .. f(sim.forward, 0))

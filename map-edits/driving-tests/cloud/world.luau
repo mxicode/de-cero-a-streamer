@@ -76,6 +76,7 @@ function MOCK.CAS:BindActionAtPriority(name, f, touch, priority, ...) assert(typ
 function MOCK.CAS:UnbindAction() self.bound = 0 end
 MOCK.Gui = { TouchControlsEnabled = true }
 function MOCK.Gui:GetGuiInset() return Vector2.new(0, 36), Vector2.zero end
+MOCK.view = Vector2.new(800, 636) -- the whole screen
 MOCK.sent = {}
 MOCK.event = { OnClientEvent = Signal(), OnServerEvent = Signal() }
 function MOCK.event:FireServer(...) table.insert(MOCK.sent, { ... }) self.OnServerEvent:Fire(me, ...) end
@@ -131,6 +132,8 @@ for path, text in SRC do
 		m.Name = name
 		if name == "Setup" then -- the relay between players, with a remote the test can fire
 			m.Source = prepare(text, { ['Instance.new("UnreliableRemoteEvent")'] = "MOCK.relay", ['remote.Name = "VehicleState"\n'] = "\n", ['remote.Parent = ReplicatedStorage\n'] = "\n" })
+		elseif name == "Camera" then -- (here the camera's own picture is 1 x 1; the interface is laid out on 800 x 600)
+			m.Source = prepare(text, { ["= cam.ViewportSize"] = "= MOCK.view" })
 		else m.Source = prepare(text) end
 		m.Parent = vehicleFolder
 	end

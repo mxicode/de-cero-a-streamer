@@ -5,7 +5,9 @@
     cam:start(model, chassis)      takes the screen camera
     cam:update(dt, state, look)    every frame before drawing. state = { vel, up, forward, latAcc, longAcc, airTime,
                                    nitro (0..1), offroad (0..1), hood (Vector3), hoodDown (how far that view looks down,
-                                   radians), bike, steep (0..1) and ground (the normal) while climbing };
+                                   radians), bike, steep (0..1) and ground (the normal) while climbing,
+                                   tail (where its flames end, seen from the chassis), low (pixels from the top of the
+                                   screen to the gauges) };
                                    look = Controls:takeLook()
     cam:hit(size)                  shake: crashes and hard landings (size 0..1)
     cam:next()                     near -> far -> hood (a motorcycle: over the handlebars); returns the name of the view
@@ -14,7 +16,8 @@
 
   Near / far: follows behind with a little delay, so you see the car turn; in a drift it looks where the car is
   going, not where the nose points; it widens and drops back as you go faster and pulls in under braking; it never
-  goes through walls or the ground. On a mountain it looks up or down the slope with the car. Dragging a finger (or the
+  goes through walls or the ground. On a mountain it looks up or down the slope with the car. With nitro the car leaps
+  away from it, and it looks down just as far as it takes to see the flames above the gauges. Dragging a finger (or the
   right mouse button) looks around, and it comes back by itself when you drive on.
 ]]
 
@@ -57,7 +60,7 @@ function Camera:start(model, chassis)
 	self.turn = 0
 	self.y = cf.Position.Y
 	self.slope, self.pull, self.wide, self.roll, self.air = 0, 0, 0, 0, 0
-	self.steep, self.hill = 0, 0
+	self.steep, self.hill, self.boost, self.down = 0, 0, 0, 0
 	self.freeYaw, self.freePitch, self.idle = 0, 0, 10
 	self.shake, self.clock = 0, math.random() * 100
 	self.room = nil
@@ -173,8 +176,11 @@ function Camera:update(dt, s, look)
 	local fast = math.clamp(speed / 125, 0, 1.15)
 	local size = cam.ViewportSize
 	local tallScreen = size.Y > size.X
-	self.wide = ease(self.wide, 15 * fast ^ 1.3 + 7 * (s.nitro or 0), 3.5, dt)
-	self.pull = ease(self.pull, math.clamp((s.longAcc or 0) * 0.032, -2, 3.2) + 1.6 * (s.nitro or 0) + (s.forward < -3 and 3 or 0), 3.2, dt)
+	local nitro = s.nitro or 0
+	local wide, pull = 15 * fast ^ 1.3 + 7 * nitro, math.clamp((s.longAcc or 0) * 0.032, -2, 3.2) + 1.6 * nitro + (s.forward < -3 and 3 or 0)
+	self.wide = ease(self.wide, wide, nitro > 0.5 and 5.5 or 3.5, dt)
+	self.pull = ease(self.pull, pull, nitro > 0.5 and 5.5 or 3.2, dt)
+	self.boost = ease(self.boost, nitro, nitro > self.boost and 5 or 2.4, dt)
 	self.roll = ease(self.roll, math.clamp(-(s.latAcc or 0) * 0.00022, -0.022, 0.022), 4, dt)
 
 	-- shaking: crashes, landings, very high speed, rough ground
@@ -198,7 +204,9 @@ function Camera:update(dt, s, look)
 		self.focus = pos
 	else
 		local far = self.view == 2 and 1.45 or 1
-		local distance = (self.half * 1.72 + 6.6) * far * self.zoom * (tallScreen and 1.14 or 1) + self.pull
+		local span = (self.half * 1.72 + 6.6) * self.zoom * (tallScreen and 1.14 or 1)
+		local leap = self.view == 2 and 0 or 0.12 -- with nitro
+		local distance = span * (far + leap * self.boost) + self.pull
 		local along = self.hill * (self.hill > 0 and 0.7 or 1)
 		local tilt = self.slope * 0.55 * (1 - self.steep) + along * self.steep
 		local pitch = math.rad(13.5 + (self.view == 2 and 3 or 0) + (tallScreen and 2 or 0)) + self.freePitch - tilt
@@ -209,9 +217,20 @@ function Camera:update(dt, s, look)
 		local back = -turn.LookVector
 		local free = self:clear(focus, back, distance)
 		-- jumps in at once when something is in the way, comes out slowly
-		if not self.room or free < self.room then self.room = free else self.room = ease(self.room, free, 3.5, dt) end
+		if not self.room or free < self.room then self.room = free else self.room = ease(self.room, free, 3.5 + 4 * nitro, dt) end
 		-- look a little above the car, so the road ahead fills the screen
 		goal = CFrame.new(focus + back * math.min(self.room, distance)) * turn.Rotation * CFrame.Angles(math.rad(6), 0, 0) + jolt
+		-- nitro: on a phone the gauges cover the back of the car. Look down as far as it takes to see the flames above them,
+		-- worked out for where the camera is going to be, so it goes there in one move
+		local need = 0
+		if nitro > 0.5 and s.tail and s.low and size.Y > 50 then
+			local there = free < distance and free or span * (far + leap) + pull
+			local p = (goal.Rotation + focus + back * there):PointToObjectSpace(cf:PointToWorldSpace(s.tail))
+			local fov = math.rad((tallScreen and 76 or 67) + wide)
+			if p.Z < -1 then need = math.atan2(-p.Y, -p.Z) - math.atan((s.low / size.Y * 2 - 1.02) * math.tan(fov / 2)) end
+		end
+		self.down = ease(self.down, math.clamp(need, 0, 0.21), nitro > 0.5 and 6 or 2.4, dt)
+		goal *= CFrame.Angles(-self.down, 0, 0)
 		goal *= CFrame.Angles(0, 0, self.roll)
 		self.focus = focus
 	end

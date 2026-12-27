@@ -4,7 +4,7 @@
 local process, fs, roblox = require("@lune/process"), require("@lune/fs"), require("@lune/roblox")
 local Stage = require("./stage")
 local Gui = Stage.Gui
-local Vector2, Vector3, Enum = roblox.Vector2, roblox.Vector3, roblox.Enum
+local Vector2, Vector3, CFrame, Enum = roblox.Vector2, roblox.Vector3, roblox.CFrame, roblox.Enum
 local ROOT, ONLY = process.args[1], process.args[2]
 local PART, OF = string.match(process.args[3] or "1/1", "(%d+)/(%d+)")
 local turn = 0
@@ -637,7 +637,76 @@ local function clips()
 	end
 end
 
-local PARTS = { letters = letters, places = places, sizes = sizes, fingers = fingers, clips = clips }
-for _, name in { "letters", "places", "sizes", "fingers", "clips" } do if not ONLY or ONLY == name then PARTS[name]() end end
+---------------------------------------------------------------------
+-- flames: with the nitro on, the camera shows the fire at the exhaust above the gauges and not behind them
+---------------------------------------------------------------------
+local function flames()
+	-- (attribute HalfLength of each model, and the exhausts from the garage's script)
+	local HALF = { Toro = 5.03, Pony = 5.07, Resortera = 4.97, Raptor = 6.69, RazerXP = 4.25, Razer = 3.5, Canam = 3.9, Arenero = 3.7, Cuatrimoto = 2.1 }
+	local garage = fs.readFile(ROOT .. "/src/place/ServerScriptService/SpeedingVibesGarage.server.luau")
+	local list = assert(string.match(garage, "\nlocal EXHAUSTS = {(.-)\n}\n"), "no EXHAUSTS in the garage")
+	local function vec(text) local x, y, z = string.match(text, "([%-%d%.]+), ([%-%d%.]+), ([%-%d%.]+)") return Vector3.new(tonumber(x), tonumber(y), tonumber(z)) end
+	local ends = {}
+	for car, body in string.gmatch(list, "\n\t(%w+) = (%b{})") do
+		ends[car] = {}
+		for e in string.gmatch(string.sub(body, 2, -2), "%b{}") do
+			local aim = string.match(e, "aim = Vector3%.new%((.-)%)")
+			table.insert(ends[car], { at = vec(string.match(e, "at = Vector3%.new%((.-)%)")), wide = tonumber(string.match(e, "wide = ([%d%.]+)")), aim = aim and vec(aim).Unit or Vector3.new(0, 0, 1) })
+		end
+	end
+	local tops = {}
+	for car, speed in string.gmatch(garage, 'key = "(%w+)"[^\n]- speed = (%d+)') do tops[car] = tonumber(speed) end
+	for car in HALF do ok(ends[car] ~= nil and #ends[car] > 0, "no exhaust for " .. car) end
+	for _, device in Stage.DEVICES do
+		local s = Stage.new(ROOT, device)
+		s:hud("StreamHUDv2", "HUD menu", "CarPicker", "mission hud")
+		s:drive({ ride = "Raptor", mods = { NitroPower = 1.35, NitroTime = 3 } })
+		Gui.run(0.5)
+		local dash = rectOf(s.dash.frame)
+		local low = dash.y + device.top
+		dash = { x = dash.x + device.left - 3, y = low - 3, w = dash.w + 6, h = dash.h + 6 }
+		ok(near(s.dash:top(), low, 1.5), device.name .. ": the gauges are not where the camera thinks")
+		local Camera = s.real(s.shared.Vehicle.Camera)
+		for car, half in HALF do
+			local e, tail = ends[car], Vector3.new(0, 1e9, 0)
+			local alone = #e == 1 and 1.25 or 1
+			local function long(x) return (2.2 + 3 * x.wide * alone) * alone end -- (as in Effects)
+			for _, x in e do
+				local tip = x.at + x.aim * long(x) * 0.9
+				tail = Vector3.new(0, math.min(tail.Y, tip.Y), math.max(tail.Z, tip.Z))
+			end
+			for view = 1, 2 do
+				for _, speed in { 45, 80, tops[car] * 1.35 } do
+					local model = { GetAttribute = function(_, n) return n == "HalfLength" and half or nil end }
+					local chassis = { CFrame = CFrame.new(0, 3, 0), Parent = model }
+					local cam = Camera.new()
+					cam:start(model, chassis)
+					if view == 2 then cam:next() end
+					local function run(seconds, nitro)
+						for _ = 1, seconds * 60 do
+							cam:update(1 / 60, { vel = Vector3.new(0, 0, -speed), up = Vector3.new(0, 1, 0), forward = speed, latAcc = 0, longAcc = speed <= 80 and 35 * nitro or 0, airTime = 0, nitro = nitro, offroad = 0, steep = 0, ground = Vector3.new(0, 1, 0), tail = tail, low = low },
+								{ yaw = 0, pitch = 0, zoom = 0 })
+						end
+					end
+					run(2, 0) run(0.8, 1)
+					local eye, scale = s.camera.CFrame, device.H / 2 / math.tan(math.rad(s.camera.FieldOfView) / 2)
+					local all, seen = 0, 0
+					for _, x in e do
+						for i = 0, 17 do
+							local p = eye:PointToObjectSpace(chassis.CFrame.Position + x.at + x.aim * long(x) * i / 20)
+							local px, py = device.W / 2 - p.X / p.Z * scale, device.H / 2 + p.Y / p.Z * scale
+							all += 1
+							if p.Z < -0.5 and px > 0 and px < device.W and py > 0 and py < device.H and not (px > dash.x and px < dash.x + dash.w and py > dash.y and py < dash.y + dash.h) then seen += 1 end
+						end
+					end
+					ok(seen / all >= 0.9, string.format("%s, %s, view %d at %.0f: only %.0f%% of the flames shows", device.name, car, view, speed, seen / all * 100))
+				end
+			end
+		end
+	end
+end
+
+local PARTS = { letters = letters, places = places, sizes = sizes, fingers = fingers, clips = clips, flames = flames }
+for _, name in { "letters", "places", "sizes", "fingers", "clips", "flames" } do if not ONLY or ONLY == name then PARTS[name]() end end
 print(string.format("%d checks, %d problems", done, bad))
 if bad > 0 then process.exit(1) end

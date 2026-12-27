@@ -649,7 +649,7 @@ RunService:BindToRenderStep("ManejoCamara", Enum.RenderPriority.Camera.Value + 1
 	cam:update(dt, {
 		vel = car.chassis.AssemblyLinearVelocity, forward = sim.forward or 0, latAcc = sim.latAcc, longAcc = sim.longAcc,
 		airTime = sim.airTime, nitro = sim.nitro, offroad = loose, hood = spec.hood, hoodDown = spec.hoodDown, bike = spec.bike ~= nil,
-		steep = sim.climb.steep, ground = sim.climb.n,
+		steep = sim.climb.steep, ground = sim.climb.n, tail = fx and fx.tail, low = dash:top(),
 	}, controls:takeLook())
 	dash:update({
 		-- 1 stud/second is about 1 km/h with Roblox's standard character scale
