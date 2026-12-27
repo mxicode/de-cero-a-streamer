@@ -102,6 +102,8 @@ function Physics.new(spec, wheels)
 	self.lean, self.bikeTurn = 0, 0   -- motorcycles: how far the rider leans (+ = right) and the turn rate that gives
 	self.reverseHold, self.stopping = 0, false
 	self.nitro, self.drift, self.airTime, self.fresh = 0, 0, 0, true
+	-- the driver in a slide (only vehicles with a `slide` part in their sheet)
+	self.pilot = { mix = 0, feet = 0, want = 0, aim = 0, aimRate = 0, side = 0, loss = 0, loose = 0, speedAsked = 0, angle = 0, rim = 0, over = 0, yank = 0, held = false, donut = false, pulled = false, more = 0, spin = 1, dig = 0, foot = 0, brake = 0, melt = 0, late = 0, keep = 0 }
 	self.throttle, self.brake, self.hand, self.burn = 0, 0, 0, false
 	self.abs, self.tcs, self.esc = false, false, false
 	self.cut = 1               -- engine cut from traction / stability control
@@ -267,6 +269,8 @@ function Physics:reset()
 	self.engine = min(self.engine, self.redline)
 	self.gear, self.shiftLeft, self.sinceShift, self.twist = 1, 0, 1, 0
 	self.steer, self.lean, self.drift, self.airTime, self.cut = 0, 0, 0, 0, 1
+	local p = self.pilot
+	p.mix, p.feet, p.want, p.aim, p.aimRate, p.side, p.loss, p.angle, p.rim, p.over, p.yank, p.held, p.more, p.dig, p.foot, p.brake, p.melt, p.late, p.keep = 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, false, 0, 0, 0, 0, 0, 0, 0
 	self.fresh = true
 end
 
@@ -376,6 +380,34 @@ local function chooseGear(self, dt, forward, input)
 	end
 	if self.gear < 1 then return end
 	local R = self.driveRadius
+	local p = self.pilot
+	if p.feet > 0.4 and p.rim > 0 and not input.manual then
+		-- sliding on the power: the engine sits high in its revs at the wheel speed the slide needs
+		local rim = p.rim / R / (1 + self.nitro * ((self.nitroPower or 1) - 1))
+		if spec.gearbox == "CVT" then
+			self.cvt += (clamp(self.redline * 0.9 / rim, self.cvtHigh * 0.7, self.cvtLow) - self.cvt) * min(1, dt * 9)
+			return
+		end
+		local g, last = self.gear, #self.gearRatio
+		if p.yank > 0 then
+			-- clutch in: straight into the gear the slide will need
+			local speed = max(forward, 0) * 1.7 / R
+			g = 1
+			while g < last and speed * self.gearRatio[g] > self.redline * 0.92 do g += 1 end
+			if g ~= self.gear then self.gear, self.sinceShift, self.shifted = g, 0, (self.shifted or 0) + 1 end
+			return
+		end
+		if self.sinceShift < 0.35 then return end
+		if p.donut then
+			local to = 1
+			while to < last and (self.spec.slide.donut * 2 + 10) / R * self.gearRatio[to] > self.redline * 0.95 do to += 1 end
+			if to ~= g then self.shiftTo, self.shiftLeft, self.shiftUp = to, spec.shiftTime, to > g end
+			return
+		end
+		if g < last and rim * self.gearRatio[g] > self.redline * 0.96 then self.shiftTo, self.shiftLeft, self.shiftUp = g + 1, spec.shiftTime, true
+		elseif g > 1 and rim * self.gearRatio[g - 1] < self.redline * 0.8 then self.shiftTo, self.shiftLeft, self.shiftUp = g - 1, spec.shiftTime, false end
+		return
+	end
 	if spec.gearbox == "CVT" then
 		-- belt drive: hold the engine where the driver's foot asks and let the ratio follow the speed
 		local want = self.redline * (0.42 + 0.53 * self.throttle)
@@ -428,6 +460,191 @@ local function chooseGear(self, dt, forward, input)
 			if to < self.gear then shift(to, spec.shiftTime * 0.9) end
 		end
 	end
+end
+
+---------------------------------------------------------------------
+-- SLIDING, for vehicles with a `slide` part in their sheet. The stick asks for a slide angle, and the driver holds it
+-- the way a real one does, at every small step of the simulation:
+--   hands: the front tires are pointed so they pull sideways exactly as hard as it takes to keep the tail at that
+--          angle. What you see is counter-steering.
+--   feet:  the gas keeps the rear tires spinning just enough. More spin pushes more and lets the tail out, less spin
+--          holds the tail and tightens the line.
+-- Only the tires turn the car. A small extra push exists for one case: far past the wanted angle, on its way to a spin.
+-- Angles are measured at the rear axle, + = the tail is out to the left (sliding through a right turn).
+---------------------------------------------------------------------
+local function planSlide(self, dt, steerIn, gas, hand, forward, speed, grounded)
+	local sl, p = self.spec.slide, self.pilot
+	local stick = abs(steerIn)
+	-- road or loose ground under the rear tires
+	local soft, n = 0, 0
+	for _, w in ipairs(self.wheels) do if not w.front and w.contact then soft += w.surface.loose n += 1 end end
+	if n > 0 then p.loose = approach(p.loose, soft / n, dt * 5) end
+	local loose = p.loose
+	local function on(road, ground) return road + (ground - road) * loose end
+
+	local want, asked = 0, false
+	p.pulled = false
+	if hand > 0.3 then
+		asked = true
+		if gas > 0.3 then want = on(sl.angle, sl.angleLoose) else want = sl.angleTurn p.pulled = true end
+		want = math.rad(want) * steerIn
+	elseif gas > 0.3 and stick > 0.3 and loose > 0 then
+		-- on the gas alone the tail steps out on loose ground; on the road the tires simply grip
+		local a = sl.power * loose * smooth(0.3, 0.8, stick) * self.throttle
+		asked = a > 3
+		want = math.rad(a) * sign(steerIn)
+	end
+	p.want = want
+	-- let go of DERRAPE with the stick still in the turn (see slideHands)
+	p.keep = hand > 0.3 and 0 or smooth(0.1, 0.5, steerIn * sign(p.aim))
+
+	local able = grounded >= 2 and self.gear > 0 and forward > 0
+	local out = abs(p.angle)
+	local slow = smooth(sl.from, sl.from + 8, speed)
+	-- also catches a slide nobody asked for
+	local lost = out > math.rad(on(sl.catch, sl.catch * 1.5)) and speed > 20
+	local busy = p.mix > 0 and (out > math.rad(8) or abs(p.aim) > math.rad(5))
+	local goal = (able and (asked or lost or busy)) and slow or 0
+	if p.mix <= 0 then p.aim, p.aimRate = p.angle, 0 end
+	p.mix = approach(p.mix, goal, dt * (goal > p.mix and 9 or 4))
+
+	-- DERRAPE with the gas on: a short pull of the handbrake (clutch in) breaks the rear tires loose, then the power holds them
+	local pressed = hand > 0.3 and gas > 0.3
+	p.feet = approach(p.feet, (goal > 0 and pressed) and slow or 0, dt * 10)
+	if pressed and not p.held and able then p.yank = sl.yank end
+	p.held = pressed
+	-- all the gas and the tail still hasn't come out at all (nearly at top speed): one more pull
+	p.late = (pressed and p.yank <= 0 and p.foot > 0.95 and abs(p.aim) > math.rad(10) and p.angle * sign(p.aim) < abs(p.aim) * 0.4) and p.late + dt or 0
+	if p.late > 0.35 then p.yank, p.late = sl.yank * 1.5, 0 end
+	if p.yank > 0 then
+		p.yank -= dt
+		if not pressed or not able or stick > 0.2 and p.angle * sign(steerIn) > abs(want) * 0.45 then p.yank = 0 end
+	end
+
+	-- the speed the driver is after
+	if pressed then
+		-- DERRAPE: the harder the turn, the slower. Started from walking pace with the stick all the way: a tight donut
+		local most = self.spec.maxSpeed * (self.limp and 0.6 or 1) * (1 + self.nitro * (self.nitroPower - 1))
+		local pace = most * on(sl.pace, sl.paceLoose)
+		if speed < sl.donut * 0.9 then p.donut = stick > 0.6 elseif stick < 0.5 or speed > pace then p.donut = false end
+		local target = p.donut and sl.donut or pace + (most - pace) * (1 - smooth(0.1, 1, stick)) ^ 1.5
+		p.speedAsked = clamp((target - speed) * (p.donut and 1.2 or 0.55), -sl.ease, sl.push)
+		if p.donut and gas > 0.05 then p.feet = 1 end
+		-- in a donut the front brakes hold the car on the spot while the rear wheels spin
+		p.brake = p.donut and sl.lineLock * clamp((speed - sl.donut * 0.6) / 8, 0, 1) or 0
+	else
+		p.brake = 0
+		-- on the gas alone the wheels may spin until the tail is out as far as wanted (see traction control)
+		p.donut = false
+		p.spin = self.spec.tcsSlip + sl.spin * loose * clamp(-p.over / 0.12, 0, 1) - 0.5 * clamp(p.over / 0.15, 0, 1)
+	end
+	-- tires spinning on one spot melt or dig themselves in: they push less
+	p.melt = approach(p.melt, p.donut and 1 or 0, dt * 3)
+	return p
+end
+
+-- hands: returns nothing, sets the angle of the steered wheels
+local function slideHands(self, p, h, gripTarget, right, up, back, vel, ang, force)
+	local sl, W, com = self.spec.slide, self.wheels, self.com
+	local a, b = com.z - self.zf, self.zr - com.z
+	local vx, vy, r = -dot(vel, back), dot(vel, right), -dot(ang, up)
+	local speed = sqrt(vx * vx + vy * vy)
+	local D = atan2(r * b - vy, max(vx, 0.5))
+	p.angle, p.vx, p.slip = D, vx, abs(r * b - vy)
+	p.body = atan2(-vy, max(vx, 0.5))              -- the same for the middle of the car
+	-- how fast the direction of travel turns: the sideways push along the path, against the speed
+	local side = speed > 3 and (dot(force, right) * vx + dot(force, back) * vy) / speed or 0
+	p.side += (side - p.side) * min(1, h * sl.calm)
+	local course = p.side / max(speed, 6)
+	-- the wanted angle builds up smoothly
+	local q = p.pulled and sl.quickTurn or sl.quick
+	local acc = clamp(q * q * (p.want - p.aim) - 2 * q * p.aimRate, -sl.swing, sl.swing)
+	p.aimRate += acc * h
+	local s = p.aim ~= 0 and sign(p.aim) or sign(D)
+	if p.keep > 0 then
+		-- the nose keeps turning the way the stick points and the path catches up with it, instead of the nose swinging back
+		local turning = min(self.gripAccel / max(speed, 1), speed / (2.2 * self.wheelbase))
+		local least = max(course * s - sl.keep * turning, sl.ebb) + (1 - p.keep) * 8
+		if p.aimRate * s < -least then p.aimRate = -least * s end
+	end
+	p.aim += p.aimRate * h
+	p.over = (D - p.aim) * s
+	-- on the gas in loose ground the rear tires dig in and hold less sideways, until the tail is out as far as wanted
+	p.dig = sl.dig * self.throttle * p.mix * clamp(-p.over / 0.12, 0, 1)
+	-- turning rate that leads there, and the turning push that takes
+	local wish = course + p.aimRate + sl.follow * (p.aim - D)
+	local turn = clamp(sl.firm * (wish - r) + sl.lead * acc, -sl.most, sl.most)
+	local rear, front, peak, n = 0, 0, 0, 0
+	for _, w in ipairs(W) do
+		if w.front then
+			if w.N > 0 then front += w.grip or 0 end
+			peak += w.peakNow or w.alphaPeak n += 1
+		else rear += w.Fy end
+	end
+	local need = (self.Iy * turn + b * rear) / a
+	local u = clamp(need / max(front, 1), -0.98, 0.98)
+	-- the front tires alone can't bring the tail out: the feet help with more spin
+	p.more = approach(p.more, sl.kickUp * smooth(0.75, 0.95, u * s) * clamp((-p.over - 0.02) / 0.12, 0, 1), h * 5)
+	local slip = atan(tan(peak / n) * u / (1 + sqrt(1 - u * u)))
+	local travel = atan2(vy + r * a, max(vx, 0.5))
+	local lock = math.rad(sl.lock)
+	local m = p.mix
+	local target = clamp(gripTarget + (travel + slip - gripTarget) * m, -lock, lock)
+	self.steer = approach(self.steer, target, h * (self.spec.steering.rate + (sl.hands - self.spec.steering.rate) * m))
+	local L, t = self.wheelbase, tan(self.steer)
+	for _, w in ipairs(W) do
+		if w.steered then
+			-- gripping: each wheel follows its own circle; sliding: each follows the way it really travels
+			local own = atan2(vy + r * a, max(vx - r * w.x, 0.5)) - travel
+			local even = atan(L * t / (L - w.x * t))
+			w.angle = even + (self.steer + clamp(own, -0.2, 0.2) - even) * m
+		end
+	end
+end
+
+-- feet: how far the gas is open (0..1) so the rear tires spin as fast as the slide needs
+local function slideFeet(self, p, h, back, right, vel, force, ratio)
+	local sl = self.spec.slide
+	local hold, Fx, Fy, J, rim, share = 0, 0, 0, 0, 0, 0
+	for _, w in ipairs(self.driven) do
+		if not w.front then
+			hold += w.sigma > 1.2 and sqrt(w.Fx * w.Fx + w.Fy * w.Fy) or (w.grip or 0) * w.surface.slide
+			Fx += w.Fx Fy += w.Fy
+			rim += w.omega * w.radius share += 1
+		end
+		J += w.J
+	end
+	rim /= max(share, 1)
+	local speed = magnitude(vel)
+	if speed > 3 then
+		-- what the front tires, the air and the ground take away along the path
+		local dir = vel / speed
+		local rear = dot(back * -Fx + right * Fy, dir)
+		p.loss += (clamp(rear - dot(force, dir), -5, 30) - p.loss) * min(1, h * 4)
+	end
+	local vx = max(p.vx or 0, 0)
+	-- friction points straight against the slide, so the wheel speed sets how much of it pushes the car
+	local push = math.asin(clamp((p.speedAsked + p.loss) / max(hold, 1), -0.95, 0.95))
+	local lean = clamp((p.body or 0) * (p.angle < 0 and -1 or 1) + push - sl.lift * p.over + p.more, 0, 1.3)
+	local slip = max(p.slip or 0, 0.1 * vx + 1.5)
+	local want = vx + slip * tan(lean) + (vx * sl.kick + 9) * clamp(-p.over / 0.35, 0, 1)
+	if p.donut then
+		-- on the spot: the wheels keep spinning from the first moment, or the tires bite and the car shoots off
+		local spin = max(sl.donut * 2 + 10, vx + 14)
+		want = min(want, spin)
+		want += (spin - want) * clamp((abs(p.want) - p.angle * sign(p.want)) / 0.1, 0, 1)
+	else
+		want = min(want, vx * 2 + 26)
+	end
+	p.rim = want
+	if ratio == 0 then return 0 end
+	local R = self.driveRadius
+	local Je = J + self.engineJ * ratio * ratio
+	local te = (Fx * R + Je * 22 * (want - rim) / R) / (ratio * self.eff)
+	local x = self.engine / self.redline
+	local full = curve(self.spec.engine.torque, x) * self.peakTorque * (1 + self.nitro * (self.nitroAccel - 1)) * self.spec.burnPower * (self.limp and 0.5 or 1)
+	local dragT = self.engineDrag * (0.35 + 0.65 * x)
+	return clamp((te + dragT) / max(full + dragT, 1e-6), 0, 1)
 end
 
 ---------------------------------------------------------------------
@@ -515,6 +732,8 @@ function Physics:step(dt, input)
 	self.drift = approach(self.drift, 0, dt * ((sliding and gas > 0.3) and 0.6 or 1.4))
 	local help = assist * (1 - 0.9 * self.drift)
 	self.burn = handbrake > 0.3 and gas > 0.3 and self.gear > 0 and (not spec.bike or speed < 14)
+	local pilot = spec.slide and planSlide(self, dt, clamp(input.steer or 0, -1, 1), gas, hand, forward, speed, grounded) or nil
+	if pilot then help *= 1 - pilot.mix end
 
 	-- STEERING. At walking speed the wheel angle follows the stick. At speed the front tires are pointed so the
 	-- stick asks for grip: full stick = the tire's best slip angle, never far past it. Because the angle is
@@ -545,7 +764,9 @@ function Physics:step(dt, input)
 		if forward < 0 then target = steerIn * self.maxSteer * 0.6 end
 		target = clamp(target, -self.maxSteer, self.maxSteer)
 	end
-	self.steer = approach(self.steer, target, dt * st.rate)
+	local gripTarget = target
+	local sliding3 = pilot ~= nil and pilot.mix > 0        -- the driver's hands take over, step by step (slideHands)
+	if not sliding3 then self.steer = approach(self.steer, target, dt * st.rate) end
 
 	-- left / right wheels turn different amounts so neither scrubs
 	local L = self.wheelbase
@@ -589,7 +810,7 @@ function Physics:step(dt, input)
 
 	-- DRIFT HELP: with the rear wheels loose, steer towards a slide angle instead of spinning around
 	local driftHelp, driftDamp = 0, 0
-	if self.drift > 0.4 and grounded >= 2 and speed > 16 and #W > 2 and assist > 0 then
+	if self.drift > 0.4 and grounded >= 2 and speed > 16 and #W > 2 and assist > 0 and not pilot then
 		local dr = spec.drift
 		local wantBeta = -steerIn * math.rad(dr.angle)
 		local ramp = smooth(16, 32, speed) * self.drift * assist
@@ -638,11 +859,23 @@ function Physics:step(dt, input)
 	local burn = self.burn
 	local shifting = self.shiftLeft > 0
 	local maxImpact = 0
+	local lastForce = self.lastForce or ZERO
+	local handCut = 1
 
 	for step = 1, n do
 		local f = (step - 0.5) / n
 		local force = WORLD_UP * -g
 		local torque = ZERO
+		if pilot then
+			if sliding3 then
+				slideHands(self, pilot, h, gripTarget, right, up, back, vel, ang, lastForce)
+				-- handbrake turn: let go of it a little when the tail is out far enough
+				if pilot.pulled then handCut = 1 - pilot.mix * clamp((pilot.over + 0.05) / 0.2, 0, 1) end
+			else
+				local b = self.zr - com.z
+				pilot.angle = speed > 4 and atan2(-dot(ang, up) * b - dot(vel, right), max(-dot(vel, back), 0.5)) or 0
+			end
+		end
 
 		-- 1. suspension and tire load
 		for _, w in ipairs(W) do
@@ -726,17 +959,30 @@ function Physics:step(dt, input)
 		end
 
 		-- 2. engine, clutch, gearbox, differentials
-		local ratio = shifting and 0 or self:ratio()
+		local yank = pilot ~= nil and pilot.yank > 0
+		local ratio = (shifting or yank) and 0 or self:ratio()
 		if shifting and spec.gearbox ~= "CVT" and self.shiftTo >= 1 then ratio = 0 end
 		local cut = self.cut * escCut
 		local power = throttle * governor * cut
+		if pilot and pilot.feet > 0 then
+			-- (the driver keeps to the top speed here: cutting the gas would pull the tail back in)
+			local foot = slideFeet(self, pilot, h, back, right, vel, lastForce, ratio) * clamp((limit * 1.08 - forward) / (0.03 * limit), 0, 1)
+			pilot.foot = foot
+			power += (min(foot, throttle) - power) * pilot.feet
+		end
 		if shifting then power = self.shiftUp and 0 or 0.35 end
+		if yank then power = self.engine < self.redline * 0.9 and 1 or 0 end      -- revs up, ready for when the clutch bites
 		local te = engineTorque(self, power)
 		local wheelSpeed = 0
 		local burnShare = 0
 		for _, w in ipairs(driven) do
 			local sh = w.share
-			if burn and self.frontShare > 0 and self.frontShare < 1 then sh = w.front and 0 or (0.5 / (nd == 4 and 1 or 1)) end
+			if burn and self.frontShare > 0 and self.frontShare < 1 then sh = w.front and 0 or (0.5 / (nd == 4 and 1 or 1))
+			elseif pilot and pilot.mix > 0 and self.frontShare > 0 then
+				-- all-wheel drive sends its power to the back in a slide
+				local fs = self.frontShare * (1 - (1 - spec.slide.front) * pilot.mix)
+				sh = w.front and fs / 2 or (1 - fs) / 2
+			end
 			w.sh = sh
 			w.gearing = w.radius / self.driveRadius   -- evens out front and rear wheels of different size
 			burnShare += sh
@@ -777,6 +1023,7 @@ function Physics:step(dt, input)
 		local axleT = clutchT * ratio * self.eff
 		-- limited-slip: some torque moves from the faster wheel to the slower one
 		local lsd = spec.lsd or 0.3
+		if sliding3 and spec.slide.axle then lsd += (spec.slide.axle - lsd) * pilot.feet end     -- both rear wheels turn together
 		for _, w in ipairs(driven) do
 			local diff = wheelSpeed - w.omega * w.gearing
 			w.Td = axleT * w.sh * w.gearing / max(burnShare, 1e-6)
@@ -797,9 +1044,10 @@ function Physics:step(dt, input)
 			local J = w.J
 			-- brakes
 			local tb = brake * w.brakeMax * w.brakeCut + w.escBrake
+			if pilot and w.front then tb = max(tb, pilot.brake * w.brakeMax * surf.mu) end
 			if hold > 0 then tb = max(tb, w.brakeMax * hold) end
-			local th = handbrake * w.handMax
-			if burn and w.share > 0 then th = 0 end
+			local th = handbrake * w.handMax * handCut
+			if burn and w.share > 0 and not yank then th = 0 end
 			if N > 0 then
 				local n3 = w.normal
 				local s = w.s
@@ -824,8 +1072,20 @@ function Physics:step(dt, input)
 				end
 				local loadX = N / w.N0
 				mu *= clamp(1 - spec.tire.loadSens * (loadX - 1), 0.6, 1.15)
-				if burn and not w.front then mu *= spec.burnGrip end
+				if burn and not w.front then
+					mu *= spec.burnGrip
+					if pilot then mu *= 1 - (1 - spec.slide.melt) * pilot.melt end
+				end
 				local grip = mu * N / max(dot(n3, up), 0.5)
+				local sideHold = 1
+				if pilot then
+					-- knobby tires dig in to push, but slip sideways on loose ground
+					if surf.loose > 0 then
+						sideHold = 1 - (1 - spec.slide.side) * surf.loose
+						if sliding3 and not w.front then sideHold *= 1 - pilot.dig * surf.loose end
+					end
+					w.grip, w.peakNow = grip * sideHold, ap
+				end
 				-- how far the rubber is stretched (builds up as the wheel rolls)
 				local decay = 1 + h * aVx / Lx
 				local zx = (w.zx + sx * h) / decay
@@ -865,6 +1125,7 @@ function Physics:step(dt, input)
 						end
 					end
 					Fx, Fy = grip * shape * ux, grip * shape * uy
+					if sideHold ~= 1 then Fy *= sideHold end
 				end
 				-- wheel speed: solved so that a stiff tire can't make it oscillate
 				local k = slope * grip / (Lx * kp) * (h / decay + slow)
@@ -919,9 +1180,10 @@ function Physics:step(dt, input)
 		end
 
 		-- traction control: ease the gas while the driven wheels spin
-		if tcsOn and not burn and worstSpin > spec.tcsSlip then
-			tcsActive = true
-			self.cut = max(0.12, self.cut - h * 16 * min(3, worstSpin - spec.tcsSlip + 0.2))
+		local spinLimit = (pilot and pilot.mix > 0.3) and pilot.spin or spec.tcsSlip
+		if (tcsOn or spinLimit ~= spec.tcsSlip) and not burn and worstSpin > spinLimit then
+			tcsActive = spinLimit == spec.tcsSlip
+			self.cut = max(0.12, self.cut - h * 16 * min(3, worstSpin - spinLimit + 0.2))
 		else
 			self.cut = min(1, self.cut + h * 5)
 		end
@@ -958,6 +1220,15 @@ function Physics:step(dt, input)
 				end
 			end
 		end
+		if pilot and pilot.mix > 0 then
+			-- the hidden hand: only far past the wanted angle
+			local far = pilot.over - math.rad(spec.slide.guard)
+			if far > 0 then
+				local s = pilot.aim ~= 0 and sign(pilot.aim) or sign(pilot.angle)
+				torque += up * (s * min(far * 30, spec.slide.guardMost) * pilot.mix * self.Iy)
+				self.guarded = (self.guarded or 0) + h
+			end
+		end
 		if driftHelp ~= 0 or driftDamp > 0 then
 			-- holds the slide angle the stick asks for (gentle: the tires still do the work)
 			local r = -dot(ang, up)
@@ -970,6 +1241,7 @@ function Physics:step(dt, input)
 		end
 
 		-- 5. move the body
+		lastForce = force
 		vel += force * h
 		local alpha = right * (dot(torque, right) * ix) + up * (dot(torque, up) * iy) + back * (dot(torque, back) * iz)
 		ang += alpha * h
@@ -981,7 +1253,7 @@ function Physics:step(dt, input)
 		back = cross(right, up)
 	end
 
-	self.latAcc, self.longAcc = latAcc, longAcc
+	self.latAcc, self.longAcc, self.lastForce = latAcc, longAcc, lastForce
 	self.abs, self.tcs = absActive, tcsActive
 	self.impact = maxImpact
 	local limitTurn = 9

@@ -102,7 +102,14 @@ V.Resortera = {
 	rear = { freq = 2.2, bumpDamp = 0.34, reboundDamp = 0.58, bump = 0.6, droop = 0.4, antiRoll = 0 },
 	tire = { mu = 1.7, front = 0.97, rear = 1.1, alphaF = 8.5, alphaR = 8, kappa = 0.11 },
 	brakes = { power = 2.2, front = 0.72 },
-	offroad = 0.85,
+	offroad = 0.85, burnGrip = 1, rollGuard = 60, rollGuardAngle = 0.1,
+	-- the driver who holds a slide (see SLIDING in Physics); what each number does: map-edits/driving-tests/README.md
+	slide = {
+		angle = 45, angleLoose = 45, angleTurn = 70, power = 20, spin = 2.5, side = 0.95,
+		pace = 0.46, paceLoose = 0.42, donut = 14, lineLock = 0.15, melt = 0.85, push = 9, ease = 8, front = 0, dig = 0.15,
+		from = 8, yank = 0.24, kickUp = 0.8, calm = 6, catch = 15, quick = 9, quickTurn = 9, lead = 0.6, swing = 22, follow = 4, firm = 10, most = 14, lift = 1.1, kick = 0.35,
+		hands = 7, lock = 38, guard = 14, guardMost = 4, keep = 0.6, ebb = 0.7,
+	},
 }
 
 -- Mamalona: heavy pickup with a V8, tall and soft
@@ -149,8 +156,14 @@ local UTV = {
 	offroad = 1.4, rollGuard = 50, rollGuardAngle = 0.18,
 	air = { level = 24, damp = 8 },
 }
-V.RazerXP = merge(UTV, { name = "Razer XP" })
-V.Razer = merge(UTV, { name = "Razer", length = 10.8 })
+local RAZER_SLIDE = {
+	angle = 34, angleLoose = 44, angleTurn = 70, power = 20, spin = 4, side = 0.8,
+	pace = 0.55, paceLoose = 0.58, donut = 13, lineLock = 0.15, melt = 0.85, push = 9, ease = 8, front = 0.5, axle = 4, dig = 0.4,
+	from = 8, yank = 0.24, kickUp = 0.8, calm = 6, catch = 15, quick = 9, quickTurn = 9, lead = 0.6, swing = 22, follow = 4, firm = 10, most = 14, lift = 1.1, kick = 0.35,
+	hands = 7, lock = 38, guard = 14, guardMost = 4, keep = 0.6, ebb = 0.7,
+}
+V.RazerXP = merge(UTV, { name = "Razer XP", burnGrip = 1, burnPower = 1.9, slide = RAZER_SLIDE })
+V.Razer = merge(UTV, { name = "Razer", length = 10.8, burnGrip = 1, burnPower = 2.2, slide = RAZER_SLIDE })
 V.Canam = merge(UTV, { name = "Canam", length = 11.7, width = 7 })
 V.Arenero = merge(UTV, {
 	name = "Arenero", drive = "RWD", frontTorque = 0, length = 11.3, width = 7.2, frontWeight = 0.4, comHeight = 1.6,

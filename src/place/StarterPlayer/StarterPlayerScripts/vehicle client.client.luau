@@ -1,5 +1,5 @@
 --[[
-  DE CERO A STREAMER - Vehicle client v11 - real driving
+  DE CERO A STREAMER - Vehicle client v12 - real driving
 
   WHERE IT GOES: StarterPlayer > StarterPlayerScripts > "vehicle client" (LocalScript).
   The driving itself is in ReplicatedStorage > Shared > Vehicle:
@@ -20,6 +20,7 @@
         T back on the road, H L M garage extras, right mouse button looks around
   - Gamepad: triggers and left stick, A handbrake, X nitro, Y get off, RB / LB shift, right stick look, R3 camera
 
+  v12: the slingshot and the Razers slide the way the stick asks (see SLIDING in Physics).
   v11: the hover box is gone. Every vehicle is a real simulation now (weight, springs, tires, engine, gears), the
        wheels, hubs, arms and shocks of the models finally move, with engine and tire sound, smoke, skid marks,
        brake lights, a chase camera, handbrake and drifting. Fixes: CORNETA / LUCES / MÚSICA buttons had no size on
@@ -411,7 +412,7 @@ local function checkup(dt)
 	local sim, wheels = car.sim, {}
 	for i, w in ipairs(sim.wheels) do wheels[i] = w.contact and tostring(math.floor(w.s / w.travel * 100 + 0.5)) or "-" end
 	local heard, sounds = fx:loaded()
-	dash:report(string.format("v11 %s · %d fps · física %.1f ms · error %.2f %.2f máx %.1f · llantas %s · %s · %s · sonidos %d/%d",
+	dash:report(string.format("v12 %s · %d fps · física %.1f ms · error %.2f %.2f máx %.1f · llantas %s · %s · %s · sonidos %d/%d",
 		car.spec.name, math.floor(check.fps + 0.5), check.step * 1000, check.off, check.twist, check.worst, table.concat(wheels, " "),
 		sim.wheels[#sim.wheels].surfaceName, car.chassis.ReceiveAge == 0 and "propio" or "ajeno", heard, sounds))
 	check.worst = 0

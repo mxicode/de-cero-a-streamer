@@ -37,13 +37,14 @@ Poll the returned task path with GET until `state` is COMPLETE or FAILED and rea
 ## Driving (since 2026-12-26)
 - All vehicles run on a real simulation in `src/shared/Vehicle/` (12 modules; list and tests in `map-edits/driving-tests/README.md`). To change how one vehicle drives, edit its sheet in `Specs.luau`; prices, top speed and upgrades still come from the vehicle's attributes.
 - Roblox physics does not run in Luau Execution, so the tests move vehicles with a stand-in. How it feels has to be checked by Eze in the game. Three quick taps on the gauges show a line of numbers; ask for a screenshot of it when something feels off.
+- Drifting of the slingshot (`Resortera`) and both Razers: the `slide` table in their sheet. Vehicles without one never run that code. Test with `slides.luau` (see the README there).
 - The client script, `vehicleServer`, `TrucaControl` and the modules belong together: change and commit them in one commit.
 - Live since version 173 (2026-12-26). The last version with the old driving is 172; an older version can be fetched with `asset-delivery-api/v1/assetId/<place>/version/<n>` and uploaded again to go back.
 
 ## Place file pipeline: required checks (every time)
 Test place for dry runs: `78689508614588` (same universe). Full commands: `map-edits/pipeline/README.md`.
 1. **Download fresh first** (`download.sh`). Never edit an older copy; note the revision you started from.
-2. Edit with Lune, then run `filecheck.py` (original vs edited). Anything but `RESULT: OK` = stop.
+2. Edit with Lune, then run `filecheck.py` (original vs edited; `--terrain` only when a terrain edit is planned). Anything but `RESULT: OK` = stop. Terrain can be edited in the file with `terrain.luau`.
 3. **Upload as Saved first** (`upload.sh ... Saved`). Never upload straight to Published.
 4. **Verify with the in-game comparison** (`compare.sh` live revision vs the new Saved version). Every difference must be the planned change. Rotation differences under 0.000001 count as matching.
 5. **Promote to Published only if clean**: upload the same verified file with `Published`. Never publish on any unexpected difference: stop and report it to Eze instead.
@@ -51,7 +52,7 @@ Test place for dry runs: `78689508614588` (same universe). Full commands: `map-e
 7. Before publishing, check the live revision has not changed since step 1; if it has, start again from step 1.
 
 ## Open points
-- Limits on terrain and some properties in headless execution.
+- Limits on some properties in headless execution.
 
 ## Rules
 - Make small, reversible map edits. State exactly what changed (names, positions).

@@ -21,7 +21,7 @@ if TRACE then
 			cf:PointToObjectSpace(hit.Position).X, cf:PointToObjectSpace(hit.Position).Y, cf:PointToObjectSpace(hit.Position).Z))
 	end
 end
-local order = string.split(OPT.ROUTES or "McAllen,Mochis,Oval,Strip,Jump,BigRamp,Motocross", ",")
+local order = string.split(OPT.ROUTES or "McAllen,Mochis,Oval,Strip,Return,Jump,BigRamp,Motocross", ",")
 for _, kind in string.split(OPT.CARS or "Toro", ",") do
 	print("== " .. kind)
 	for _, name in order do
