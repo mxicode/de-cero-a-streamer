@@ -418,9 +418,9 @@ function Controls:read(dt, info)
 						local y = at.Y - o.Y
 						if t.name ~= name then t.name, t.y = name, math.max(y, q.y + q.h / 2) end
 						held[name] = math.max(held[name] or 0, (name == "Gas" or name == "Brake") and Controls.ease(y, t.y, q.y + q.h) or 1)
-						-- sliding from the gas to drift (or nitro) keeps the power on
-						if name == "Gas" or name == "Trick" then t.gas = true elseif name == "Brake" then t.gas = false end
-						if (name == "Hand" and t.gas) or name == "Nitro" then gas = 1 end
+						-- sliding from the gas to drift keeps the power on (NITRO and tricks: below)
+						if name == "Gas" or name == "Trick" or name == "Nitro" then t.gas = true elseif name == "Brake" then t.gas = false end
+						if name == "Hand" and t.gas then gas = 1 end
 					else t.name = nil end
 				else
 					table.insert(lookers, { t = t, at = at })
@@ -471,9 +471,10 @@ function Controls:read(dt, info)
 		self:showMods(info.mods or {})
 	end
 
-	-- tricks need power; that motorcycle has no gears to shift by hand
-	trick = trick and info.trick ~= nil
-	if trick and brake < 0.05 then gas = 1 end
+	-- tricks and nitro need power: pressing one of them is full gas, unless you are braking
+	trick, nitro = trick and info.trick ~= nil, nitro and info.nitro ~= nil
+	if (trick or nitro) and brake < 0.05 then gas = 1 end
+	-- the motorcycle that does tricks has no gears to shift by hand
 	if info.trick then self.shiftUp, self.shiftDown = false, false end
 
 	-- shifting by hand takes over from the automatic for a few seconds

@@ -155,7 +155,8 @@ Stage.standIn = {
 		local car = { model = model, spec = model.spec, crash = 0, twisted = 0, rig = { alive = function() return true end },
 			chassis = { AssemblyLinearVelocity = Vector3.zero, CFrame = roblox.CFrame.new(), Position = Vector3.zero, Size = Vector3.new(5, 1, 9), ReceiveAge = 0 },
 			sim = { wheels = wheels, speed = 0, forward = 0, engine = 900, redline = 6500, throttle = 0, brake = 0, gear = 1, shifted = 0, grounded = 4, airTime = 0, latAcc = 0, longAcc = 0, right = vector.create(1, 0, 0), up = vector.create(0, 1, 0), back = vector.create(0, 0, 1),
-				climb = { steep = 0, n = Vector3.new(0, 1, 0) }, trick = { mode = nil, mix = 0, flips = 0 } } }
+				climb = { steep = 0, n = Vector3.new(0, 1, 0) }, trick = { mode = nil, mix = 0, flips = 0 }, pilot = { mix = 0 }, nitro = 0, extra = 1,
+				revs = function(sim) return sim.engine / sim.redline end } }
 		for k, v in self.state or {} do car.sim[k] = v end
 		function car.frame(c, _, input) c.input = input return true end
 		function car.rescue(c, why) table.insert(self.did, "rescue " .. why) end

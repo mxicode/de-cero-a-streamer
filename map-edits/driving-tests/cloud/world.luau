@@ -59,6 +59,7 @@ me:SetAttribute("Origin", "Mochis")
 World.me, World.mock = me, MOCK
 MOCK.Players = { LocalPlayer = me, list = { me }, PlayerRemoving = Signal(), PlayerAdded = Signal() }
 function MOCK.Players:GetPlayers() return self.list end
+function MOCK.Players:GetPlayerByUserId(id) for _, p in self.list do if p.UserId == id then return p end end return nil end
 function MOCK.Players:GetPlayerFromCharacter(c) for _, p in self.list do if p.Character == c then return p end end return nil end
 MOCK.keys = {}
 function MOCK.now() return World.clock end
@@ -436,7 +437,11 @@ end
 function World.sit(model, player)
 	player = player or me
 	local hum = player.Character:FindFirstChildOfClass("Humanoid")
-	if hum.SeatPart then World.stand(player) end
+	if hum.SeatPart == model.Seat then return true end -- (the server puts you on a new one by itself, a moment later)
+	if hum.SeatPart then
+		World.stand(player)
+		hum = player.Character:FindFirstChildOfClass("Humanoid")
+	end
 	model.Seat:Sit(hum)
 	return hum.SeatPart == model.Seat
 end

@@ -3,7 +3,7 @@
   Made by DeCeroAStreamer_StreamingSetup (it puts this Script in ServerScriptService for you).
 
   EVERYONE IS ALWAYS LIVE.
-   - VIEWERS (Viewers) go up when you do cool stuff (jumps, flips, wheelies, top speed, missions) and drop when you
+   - VIEWERS (Viewers) go up when you do cool stuff (jumps, flips, wheelies, top speed, nitro, missions) and drop when you
      crash, stand around, or fail. Your follower count sets how many viewers you start with.
    - SEGUIDORES (followers) = your streamer level. Earned everywhere, saved, never spent.
    - DONACIONES (money) mostly come from missions: missions add a live bonus on top of their pay.
@@ -46,6 +46,7 @@ local CONFIG = {
 	FlipTurn = 220,              -- degrees that count as a full turn (it leaves with the nose up and lands before it is level)
 	MinWheelie = 1.5,            -- seconds on the back wheel of a motorcycle to count
 	WheelieFull = 4,             -- one this long is a full moment; twice as long double (up to 3x)
+	NitroSpeed = 1.12,           -- this many times its own top speed: only the nitro does that, and the chat sees it
 	DonutSpin = 1.1,             -- how fast it has to spin (radians per second) to count as a donut
 	CrashDrop = 0.85,            -- viewers kept after a crash
 	IdleSeconds = 25,            -- standing still this long and viewers start leaving
@@ -383,6 +384,15 @@ local function watch(player, s, dt)
 			end
 		elseif speed < 15 then
 			s.topSpeedPaid = {}
+		end
+		-- nitro: faster than it can go by itself. Counts once, until it is back at its own speed
+		if speed > maxSpeed * CONFIG.NitroSpeed and vehicleModel and vehicleModel:GetAttribute("NitroPower") then
+			if not s.nitro then
+				s.nitro = true
+				send(player, "nitro", { seguidores = hype(player, 5, 0.012, zoneFactor(s, "nitro")) })
+			end
+		elseif speed < maxSpeed * 1.03 then
+			s.nitro = nil
 		end
 		-- burnout / donuts: spinning in place
 		local spin = math.abs(seat.AssemblyAngularVelocity.Y)

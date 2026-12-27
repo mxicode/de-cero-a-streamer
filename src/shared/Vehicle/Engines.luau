@@ -6,6 +6,7 @@
         now.volume[i], now.speed[i]    for every recording in voice.row
         now.open                       0..1 how open the throttle sounds (shut = duller)
         now.whistle, now.whistleSpeed  the turbo spinning (0 = silent)
+        now.gas, now.flame, now.gasSpeed   nitro: the gas under pressure and the flame it makes (0 = silent)
         now.shots                      sounds to play once, now: { shot, volume, speed }
     voice:fit({ turbo = 0..1, straight = bool })       parts from the garage: you can hear a turbo and a straight pipe
 
@@ -19,6 +20,9 @@
 
   Recordings: Roblox's licensed library (Pro Sound Effects), and for the V12, the flat six and the turbo four also free
   engine loops made for games by SpartanXGeneral.
+
+  NITRO sounds the same on every vehicle: a rocket engine that runs on nitrous oxide lights up, gas leaves a pressure
+  bottle and a torch roars while it burns, and the line blows off when it closes.
 ]]
 
 local Engines = {}
@@ -39,6 +43,12 @@ local POPS = {
 }
 local WHISTLE = { id = id(9120293777), from = 10.5, to = 14.5, volume = 1 }
 local BLOW = shot(9119623101, 0.04, 0.95, 0.3, 1) -- the turbo letting its air out
+local NITRO = {
+	gas = { id = id(9113073596), from = 1.78, to = 3.0343, volume = 0.4, speed = 0.8 },
+	flame = { id = id(9114443841), from = 2.08, to = 4.2555, volume = 1, speed = 1.1 },
+	open = shot(9118591417, 0.54, 1.3, 0.3),
+	close = shot(9114437231, 0, 0.45, 0.17, 1.2),
+}
 
 -- volume = the whole engine; idle = how loud it is standing still (part of volume); pops = how often it pops when you lift
 -- off at high revs; far = the recordings other players' vehicles do with; catch = seconds the starter turns before the engine runs; dull = how much the sound closes off the gas
@@ -108,7 +118,7 @@ local KINDS = {
 		pops = 0.75, pop = POPS.V12, popSpeed = 1.2, dull = 9, far = { 1, 2 },
 	},
 }
-Engines.Kinds, Engines.Whistle, Engines.Blow = KINDS, WHISTLE, BLOW
+Engines.Kinds, Engines.Whistle, Engines.Blow, Engines.Nitro = KINDS, WHISTLE, BLOW, NITRO
 
 local clamp, log, exp, sin, cos, abs = math.clamp, math.log, math.exp, math.sin, math.cos, math.abs
 local function ease(a, b, rate, dt) return a + (b - a) * (1 - exp(-rate * dt)) end
@@ -149,11 +159,11 @@ function Engines.voice(kind, sheet, far)
 		row = {}
 		for i, n in ipairs(k.far) do row[i] = k.row[n] end
 	end
-	local now = { volume = {}, speed = {}, open = 0, whistle = 0, whistleSpeed = 0.4, shots = {} }
+	local now = { volume = {}, speed = {}, open = 0, whistle = 0, whistleSpeed = 0.4, gas = 0, flame = 0, gasSpeed = 1, shots = {} }
 	for i in ipairs(row) do now.volume[i], now.speed[i] = 0, 1 end
 	return setmetatable({
 		kind = k, row = row, now = now, idle = sheet.engine.idle, redline = sheet.engine.redline, share = {},
-		load = 0, cut = 0, warm = 0, spool = 0, clock = 0, sincePop = 9, high = 0, turbo = k.turbo or 0,
+		load = 0, cut = 0, warm = 0, spool = 0, clock = 0, sincePop = 9, high = 0, turbo = k.turbo or 0, jet = 0, burning = 0,
 	}, Voice)
 end
 
@@ -173,6 +183,7 @@ function Voice:update(dt, s, phone)
 		self.running, self.warm, self.load, self.spool, self.last = false, 0, 0, 0, nil
 		for i in ipairs(self.row) do now.volume[i] = 0 end
 		now.whistle, now.changed = 0, false
+		self.jet, self.burning, now.gas, now.flame = 0, 0, 0, 0
 		return now
 	end
 	if not self.running then
@@ -229,6 +240,16 @@ function Voice:update(dt, s, phone)
 			self.spool *= 0.45
 		end
 	else now.whistle = 0 end
+
+	-- nitro: lights up, hisses and roars a little higher the longer it burns, and blows off when it closes
+	local nitro = (s.nitro or 0) > 0.5
+	if nitro and self.burning == 0 then table.insert(shots, { shot = NITRO.open, volume = 1, speed = 1, pop = true })
+	elseif not nitro and self.burning > 0.25 then table.insert(shots, { shot = NITRO.close, volume = 1, speed = 1, pop = true }) end
+	self.burning = nitro and self.burning + dt or 0
+	self.jet = ease(self.jet, nitro and 1 or 0, nitro and 14 or 9, dt)
+	if self.jet < 0.01 and not nitro then self.jet = 0 end
+	now.gas, now.flame = NITRO.gas.volume * self.jet, NITRO.flame.volume * self.jet
+	now.gasSpeed = 0.94 + 0.16 * clamp(self.burning / 2.5, 0, 1)
 
 	-- lifting off at high revs: unburnt gas pops in the pipe
 	self.sincePop += dt

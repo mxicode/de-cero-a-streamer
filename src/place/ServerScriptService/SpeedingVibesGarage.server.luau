@@ -1,5 +1,9 @@
 --[[
-  DE CERO A STREAMER - Speeding Vibes Garage (server) v4
+  DE CERO A STREAMER - Speeding Vibes Garage (server) v5
+  v5: every car comes with nitro from the factory (all but the motorcycle, which has its tricks). The one sold here is a
+      bigger bottle, Chuy's is the strongest. The flames come out of each car's own exhaust (EXHAUSTS); drawing them,
+      and everything else about the nitro, happens on the players' devices (Nitro, Physics and Effects in Vehicle).
+      The pipes sold here sit on that exhaust (they used to float behind the car).
   v4: new cars: Toro V12, Pony GT3, Resortera, Razer XP, and La Mamalona (was "Raptor") + Mamalona Usada.
       Expensive cars pay more for upgrades (Toro 1.6x, Pony 1.4x, Resortera 0.8x, Razer XP 0.6x).
   v3: CHUY'S MODS (only sold at the Los Mochis taller, marked "ilegal" for future missions):
@@ -18,7 +22,7 @@
   - Feria comes from the Mission System (v4.3+) through ServerStorage > Economia.
 
   ADDING A NEW CAR LATER: add it to VEHICLES below (key = its VehicleName / RentalKind attribute)
-  with its base speed / accel, a price multiplier and the upgrades it can take.
+  with its base speed / accel, a price multiplier, the seconds of its nitro and the upgrades it can take.
 ]]
 
 local Players = game:GetService("Players")
@@ -36,7 +40,7 @@ local ITEMS = {
 	-- performance
 	{ id = "Motor", tab = "perf", name = "Motor", desc = "Más velocidad máxima", levels = { 1500, 4000, 9000 }, speed = { 0.10, 0.20, 0.33 } },
 	{ id = "Turbo", tab = "perf", name = "Turbo", desc = "Arranque más rápido", levels = { 2000, 5000 }, accel = { 0.25, 0.55 } },
-	{ id = "Nitro", tab = "perf", name = "Nitro", desc = "Botón NITRO: 3 s de boost, recarga en 20 s", levels = { 6000 } },
+	{ id = "Nitro", tab = "perf", name = "Nitro grande", desc = "Botella más grande que la de fábrica: 5 segundos, empuja más y se llena más rápido", levels = { 6000 } },
 	{ id = "Llantas", tab = "perf", name = "Llantas todo terreno", desc = "Más agarre en arena y dunas, gira mejor", levels = { 1500 } },
 	{ id = "Suspension", tab = "perf", name = "Suspensión / lift kit", desc = "Más alta, pasa mejor los brincos", levels = { 2500 } },
 	-- style
@@ -57,7 +61,7 @@ local ITEMS = {
 			{ id = "Rojo", color = { 255, 40, 40 } }, { id = "Morado", color = { 160, 70, 255 } },
 		} },
 	{ id = "Aleron", tab = "style", name = "Alerón", desc = "Alerón negro atrás", levels = { 1000 } },
-	{ id = "Escape", tab = "style", name = "Escape deportivo", desc = "Escapes cromados (echan flama con el nitro)", levels = { 1000 } },
+	{ id = "Escape", tab = "style", name = "Escape deportivo", desc = "Puntas cromadas en tus escapes, y más flama con el nitro", levels = { 1000 } },
 	-- Chuy's mods: only at the Los Mochis taller ("only"), marked illegal
 	{ id = "NitroCasero", tab = "chuy", only = "Mochis", ilegal = true, name = "Nitro casero", desc = "Más fuerte que el de agencia, recarga más rápido... pero a veces se calienta el motor", levels = { 7000 } },
 	{ id = "EscapeDirecto", tab = "chuy", only = "Mochis", ilegal = true, name = "Escape directo", desc = "Petardea y echa flamazos cuando sueltas el acelerador", levels = { 2000 } },
@@ -77,18 +81,19 @@ local ALL = { "Motor", "Turbo", "Nitro", "Llantas", "Suspension", "Wrap", "Rines
 	"NitroCasero", "EscapeDirecto", "Polarizado", "Estrobos", "Corneta", "Bocinas" }
 local NOBED = {}
 for _, id in ipairs(ALL) do if id ~= "Bocinas" then table.insert(NOBED, id) end end
+-- nitro = seconds in the bottle it comes with (none on the motorcycle: it has its tricks, and can buy one)
 local VEHICLES = {
-	{ key = "Raptor", name = "Mamalona", speed = 78, accel = 30, mult = 1.0, lift = 1.0, items = ALL },
-	{ key = "MamalonaUsada", name = "Mamalona Usada", speed = 70, accel = 27, mult = 1.0, lift = 1.0, items = ALL },
-	{ key = "Toro", name = "Toro V12", speed = 118, accel = 42, mult = 1.6, lift = 0.4, items = NOBED },
-	{ key = "Pony", name = "Pony GT3", speed = 104, accel = 38, mult = 1.4, lift = 0.4, items = NOBED },
-	{ key = "Resortera", name = "Resortera", speed = 86, accel = 34, mult = 0.8, lift = 0.5, items = NOBED },
-	{ key = "RazerXP", name = "Razer XP", speed = 66, accel = 33, mult = 0.6, lift = 0.6, items = NOBED },
+	{ key = "Raptor", name = "Mamalona", speed = 78, accel = 30, mult = 1.0, lift = 1.0, nitro = 3, items = ALL },
+	{ key = "MamalonaUsada", name = "Mamalona Usada", speed = 70, accel = 27, mult = 1.0, lift = 1.0, nitro = 3, items = ALL },
+	{ key = "Toro", name = "Toro V12", speed = 118, accel = 42, mult = 1.6, lift = 0.4, nitro = 4, items = NOBED },
+	{ key = "Pony", name = "Pony GT3", speed = 104, accel = 38, mult = 1.4, lift = 0.4, nitro = 3.5, items = NOBED },
+	{ key = "Resortera", name = "Resortera", speed = 86, accel = 34, mult = 0.8, lift = 0.5, nitro = 3, items = NOBED },
+	{ key = "RazerXP", name = "Razer XP", speed = 66, accel = 33, mult = 0.6, lift = 0.6, nitro = 3, items = NOBED },
 	{ key = "Moto", name = "Moto", speed = 48, accel = 26, mult = 0.4, lift = 0, items = { "Motor", "Turbo", "Nitro", "Wrap", "Rines", "Neon", "Escape", "NitroCasero", "EscapeDirecto", "Estrobos", "Corneta" } },
-	{ key = "Razer", name = "Razer", speed = 62, accel = 30, mult = 0.6, lift = 0.6, items = NOBED },
-	{ key = "Canam", name = "Canam", speed = 68, accel = 32, mult = 0.6, lift = 0.6, items = NOBED },
-	{ key = "Cuatrimoto", name = "Cuatrimoto", speed = 56, accel = 30, mult = 0.6, lift = 0.5, items = NOBED },
-	{ key = "Arenero", name = "Arenero", speed = 64, accel = 28, mult = 0.6, lift = 0.6, items = NOBED },
+	{ key = "Razer", name = "Razer", speed = 62, accel = 30, mult = 0.6, lift = 0.6, nitro = 3, items = NOBED },
+	{ key = "Canam", name = "Canam", speed = 68, accel = 32, mult = 0.6, lift = 0.6, nitro = 3, items = NOBED },
+	{ key = "Cuatrimoto", name = "Cuatrimoto", speed = 56, accel = 30, mult = 0.6, lift = 0.5, nitro = 3, items = NOBED },
+	{ key = "Arenero", name = "Arenero", speed = 64, accel = 28, mult = 0.6, lift = 0.6, nitro = 3, items = NOBED },
 }
 local VEH = {}
 for _, v in ipairs(VEHICLES) do
@@ -98,8 +103,32 @@ for _, v in ipairs(VEHICLES) do
 end
 local SHOPS = { McAllen = { name = "Speeding Vibes · Garage", mult = 1.0 }, Mochis = { name = "Speeding Vibes · Taller", mult = 0.5 } }
 
-local NITRO = { power = 1.35, accel = 2.2, time = 3, recharge = 20 }
-local CASERO = { power = 1.55, accel = 2.8, time = 3.5, recharge = 15 } -- 1 in 4 uses overheats the engine (client v10)
+-- NITRO: power = how much higher the top speed goes, accel = how much harder the engine pulls, time = seconds in a full
+-- bottle, recharge = seconds until it is full again (4 times faster while drifting or flying: see Nitro in Vehicle)
+local FABRICA = { power = 1.35, accel = 2.2, recharge = 20 } -- its time: `nitro` in VEHICLES
+local NITRO = { power = 1.42, accel = 2.4, time = 5, recharge = 16 }
+local CASERO = { power = 1.55, accel = 2.8, time = 4.5, recharge = 12 } -- 1 in 4 full bottles overheats the engine (client)
+-- Where the exhaust of each vehicle ends, seen from its Chassis (x right, y up, z back): the flames come out there, and the
+-- pipes sold here go on it.
+--   wide = how thick it is;  aim = where it points, if not straight back;  pipe = its model shows none, so it gets a short one
+local EXHAUSTS = {
+	Toro = {
+		{ at = Vector3.new(-0.165, -0.39, 8.4), wide = 0.32 }, { at = Vector3.new(0.165, -0.39, 8.4), wide = 0.32 },
+		{ at = Vector3.new(-0.165, -0.81, 8.3), wide = 0.32 }, { at = Vector3.new(0.165, -0.81, 8.3), wide = 0.32 },
+	},
+	Pony = { { at = Vector3.new(-2.39, -0.97, 7.95), wide = 0.5 }, { at = Vector3.new(2.39, -0.97, 7.95), wide = 0.5 } },
+	Raptor = {
+		{ at = Vector3.new(-2.68, -0.52, 10.05), wide = 0.45, aim = Vector3.new(-0.3, 0, 1) },
+		{ at = Vector3.new(2.78, -0.52, 10.05), wide = 0.45, aim = Vector3.new(0.3, 0, 1) },
+	},
+	RazerXP = { { at = Vector3.new(-1.43, 0.06, 4.85), wide = 0.36, aim = Vector3.new(0, -0.6, 1) } },
+	Arenero = { { at = Vector3.new(0.8, 2.1, 4.85), wide = 0.4 } },
+	Resortera = { { at = Vector3.new(1.65, -0.85, 3.5), wide = 0.4, pipe = true } },
+	Razer = { { at = Vector3.new(0, 0.35, 4.75), wide = 0.4, pipe = true } },
+	Canam = { { at = Vector3.new(-0.7, 0.35, 5.25), wide = 0.36, pipe = true }, { at = Vector3.new(0.7, 0.35, 5.25), wide = 0.36, pipe = true } },
+	Cuatrimoto = { { at = Vector3.new(0.3, 0.5, 3.15), wide = 0.34, pipe = true } },
+}
+EXHAUSTS.MamalonaUsada = EXHAUSTS.Raptor
 local GRIP = 1.22
 local INSTALL_TIME = 3
 local LIFT_HEIGHT = 5
@@ -314,21 +343,13 @@ local function apply(model, v, vkey)
 	local lift = (inst.Suspension or 0) > 0 and spec.lift or 0
 	model:SetAttribute("RideHeight", model:GetAttribute("BaseRideHeight") + lift)
 	model:SetAttribute("Grip", (inst.Llantas or 0) > 0 and GRIP or 1)
-	model:SetAttribute("NitroCasero", nil)
-	if (inst.NitroCasero or 0) > 0 then
-		model:SetAttribute("NitroPower", CASERO.power)
-		model:SetAttribute("NitroAccel", CASERO.accel)
-		model:SetAttribute("NitroTime", CASERO.time)
-		model:SetAttribute("NitroRecharge", CASERO.recharge)
-		model:SetAttribute("NitroCasero", true)
-	elseif (inst.Nitro or 0) > 0 then
-		model:SetAttribute("NitroPower", NITRO.power)
-		model:SetAttribute("NitroAccel", NITRO.accel)
-		model:SetAttribute("NitroTime", NITRO.time)
-		model:SetAttribute("NitroRecharge", NITRO.recharge)
-	else
-		model:SetAttribute("NitroPower", nil)
-	end
+	-- the strongest nitro it has: Chuy's, the big bottle, or the one it came with
+	local nitro = (inst.NitroCasero or 0) > 0 and CASERO or (inst.Nitro or 0) > 0 and NITRO or spec.nitro and FABRICA or {}
+	model:SetAttribute("NitroCasero", nitro == CASERO or nil)
+	model:SetAttribute("NitroAccel", nitro.accel)
+	model:SetAttribute("NitroTime", nitro == FABRICA and spec.nitro or nitro.time)
+	model:SetAttribute("NitroRecharge", nitro.recharge)
+	model:SetAttribute("NitroPower", nitro.power)
 	-- looks
 	local keep = model:FindFirstChild("GarageGuardado")
 	if not keep then
@@ -384,29 +405,62 @@ local function apply(model, v, vkey)
 			weldPart(model, chassis, "PataAleron", Vector3.new(0.25, 1, 0.5), cf * CFrame.new(sx * w, sh.top + 0.35, sh.rear - 1.2), Color3.fromRGB(20, 20, 22), Enum.Material.SmoothPlastic)
 		end
 	end
-	local tips = {}
-	if (inst.Escape or 0) > 0 then
-		local sides = vkey == "Moto" and { 0.25 } or { -0.3, 0.3 }
-		if pipe then
-			-- a longer polished end on its own muffler
-			table.insert(tips, weldPart(model, chassis, "Escape", Vector3.new(0.5, 0.3, 0.3), cf * pipe * CFrame.new(0, 0, 0.1) * LYING, Color3.fromRGB(225, 225, 232), Enum.Material.Metal, Enum.PartType.Cylinder))
-			sides = {}
-		end
-		for _, sx in ipairs(sides) do
-			local tip = weldPart(model, chassis, "Escape", Vector3.new(1.4, 0.55, 0.55), cf * CFrame.new(sx * sh.w, sh.bottom + 0.9, sh.rear + 0.2) * CFrame.Angles(0, math.rad(90), 0), Color3.fromRGB(205, 205, 212), Enum.Material.Metal, Enum.PartType.Cylinder)
-			table.insert(tips, tip)
-		end
+	-- the exhaust: the car's own ends, longer and thicker with what the shop sells. A flame at each (Effects draws it)
+	local own = pipe and { { cf = pipe, wide = 0.3 } } or EXHAUSTS[vkey] or { { at = Vector3.new(0.25 * sh.w, sh.bottom + 0.9, sh.rear), wide = 0.5, pipe = true } }
+	local polished, open = (inst.Escape or 0) > 0, (inst.EscapeDirecto or 0) > 0
+	local room = math.huge -- they are as thick as fits next to each other
+	for i, e in ipairs(own) do
+		for k = i + 1, #own do room = math.min(room, (e.at - own[k].at).Magnitude) end
 	end
-	if (inst.EscapeDirecto or 0) > 0 then
-		local sides = vkey == "Moto" and { -0.25 } or { -0.42, 0.42 }
-		if pipe then
-			-- an open pipe over the whole muffler
-			table.insert(tips, weldPart(model, chassis, "EscapeDirecto", Vector3.new(1.7, 0.44, 0.44), cf * pipe * CFrame.new(0, 0, -0.45) * LYING, Color3.fromRGB(58, 50, 46), mat("CorrodedMetal", Enum.Material.Metal), Enum.PartType.Cylinder))
-			sides = {}
+	for _, e in ipairs(own) do
+		local at = cf * (e.cf or CFrame.lookAlong(e.at, -(e.aim or Vector3.zAxis))) -- its back is where the gas goes
+		local function tube(name, from, to, wide, color, material)
+			return weldPart(model, chassis, name, Vector3.new(to - from, wide, wide), at * CFrame.new(0, 0, (from + to) / 2) * LYING, color, material, Enum.PartType.Cylinder)
 		end
-		for _, sx in ipairs(sides) do
-			local tip = weldPart(model, chassis, "EscapeDirecto", Vector3.new(2.2, 0.8, 0.8), cf * CFrame.new(sx * sh.w, sh.bottom + 1.1, sh.rear + 0.5) * CFrame.Angles(0, math.rad(90), 0), Color3.fromRGB(40, 36, 34), mat("CorrodedMetal", Enum.Material.Metal), Enum.PartType.Cylinder)
-			table.insert(tips, tip)
+		local inside, out, wide, last = e.pipe and -1.05 or -0.55, 0, e.wide, nil
+		if open then
+			-- an open pipe (on the motorcycle: over the whole muffler)
+			out, wide = pipe and 0.4 or 0.9, pipe and 0.44 or math.min(wide + 0.25, room)
+			last = tube("EscapeDirecto", pipe and -1.3 or inside, out, wide, Color3.fromRGB(58, 50, 46), mat("CorrodedMetal", Enum.Material.Metal))
+		end
+		if polished then
+			-- a polished end, on that pipe or on its own
+			local from = open and out - 0.35 or pipe and -0.15 or inside
+			out, wide = open and out + 0.1 or 0.35, open and wide + 0.06 or pipe and 0.3 or math.min(wide + 0.14, room)
+			last = tube("Escape", from, out, wide, Color3.fromRGB(225, 225, 232), Enum.Material.Metal)
+		end
+		if not last and e.pipe then last = tube("PuntoNitro", inside, 0, wide, Color3.fromRGB(96, 94, 92), Enum.Material.Metal) end
+		if last then -- it looks hollow from behind
+			tube("BocaEscape", out - 0.03, out + 0.02, wide * 0.78, Color3.fromRGB(9, 9, 10), Enum.Material.SmoothPlastic)
+		else
+			last = weldPart(model, chassis, "PuntoNitro", Vector3.new(0.2, 0.2, 0.2), at, Color3.new(0, 0, 0), Enum.Material.SmoothPlastic)
+			last.Transparency = 1
+		end
+		local tip = Instance.new("Attachment")
+		tip.Name = "Flama"
+		tip:SetAttribute("Ancho", wide)
+		tip.Parent = last
+		tip.WorldCFrame = at * CFrame.new(0, 0, out)
+		if open then
+			local pop = Instance.new("ParticleEmitter")
+			pop.Name = "LlamaPetardo"
+			pop.Enabled = false
+			pop.Lifetime = NumberRange.new(0.15, 0.3)
+			pop.Speed = NumberRange.new(12, 18)
+			pop.SpreadAngle = Vector2.new(8, 8)
+			pop.EmissionDirection = Enum.NormalId.Back
+			pop.LightEmission = 1
+			pop.Size = NumberSequence.new({ NumberSequenceKeypoint.new(0, 1.8), NumberSequenceKeypoint.new(1, 0.3) })
+			pop.Color = ColorSequence.new(Color3.fromRGB(255, 220, 120), Color3.fromRGB(255, 80, 20))
+			pop.Texture = "rbxasset://textures/particles/fire_main.dds"
+			pop.Parent = tip
+			if PETARDO_SOUND ~= "" then
+				local ps = Instance.new("Sound")
+				ps.Name = "SonidoPetardo"
+				ps.SoundId = PETARDO_SOUND
+				ps.Volume = 1
+				ps.Parent = last
+			end
 		end
 	end
 	if (inst.Estrobos or 0) > 0 then
@@ -467,48 +521,6 @@ local function apply(model, v, vkey)
 	model:SetAttribute("Bocinas", (inst.Bocinas or 0) > 0 or nil)
 	model:SetAttribute("EstrobosOn", nil)
 	model:SetAttribute("MusicaOn", nil)
-	if #tips == 0 then
-		-- nitro still gets a flame point at the back, hidden
-		table.insert(tips, weldPart(model, chassis, "PuntoNitro", Vector3.new(0.2, 0.2, 0.2), pipe and cf * pipe or cf * CFrame.new(0, sh.bottom + 0.9, sh.rear + 0.2), Color3.new(0, 0, 0), Enum.Material.SmoothPlastic))
-		tips[1].Transparency = 1
-	end
-	for _, tip in ipairs(tips) do
-		local att = Instance.new("Attachment")
-		att.Name = "Flama"
-		att.Parent = tip
-		local fire = Instance.new("ParticleEmitter")
-		fire.Name = "LlamaNitro"
-		fire.Enabled = false
-		fire.Rate = 70
-		fire.Lifetime = NumberRange.new(0.15, 0.3)
-		fire.Speed = NumberRange.new(12, 18)
-		fire.SpreadAngle = Vector2.new(8, 8)
-		fire.EmissionDirection = Enum.NormalId.Back
-		fire.LightEmission = 1
-		fire.Size = NumberSequence.new({ NumberSequenceKeypoint.new(0, 1.2), NumberSequenceKeypoint.new(1, 0.2) })
-		fire.Color = ColorSequence.new(Color3.fromRGB(120, 180, 255), Color3.fromRGB(255, 140, 40))
-		fire.Texture = "rbxasset://textures/particles/fire_main.dds"
-		fire.Parent = att
-		if tip.Name == "EscapeDirecto" then
-			local pop = fire:Clone()
-			pop.Name = "LlamaPetardo"
-			pop.Color = ColorSequence.new(Color3.fromRGB(255, 220, 120), Color3.fromRGB(255, 80, 20))
-			pop.Size = NumberSequence.new({ NumberSequenceKeypoint.new(0, 1.8), NumberSequenceKeypoint.new(1, 0.3) })
-			pop.Parent = att
-			if PETARDO_SOUND ~= "" then
-				local ps = Instance.new("Sound")
-				ps.Name = "SonidoPetardo"
-				ps.SoundId = PETARDO_SOUND
-				ps.Volume = 1
-				ps.Parent = tip
-			end
-		end
-	end
-	-- emitters point backwards in the vehicle frame
-	for _, tip in ipairs(tips) do
-		local att = tip:FindFirstChild("Flama")
-		if att then att.WorldCFrame = (pipe and cf * pipe or cf).Rotation + tip.Position end
-	end
 end
 
 local function signature(v)
@@ -600,7 +612,7 @@ local function stateFor(player, shop)
 				for l = 1, #it.levels do prices[id][l] = price(spec.key, id, l, shop) end
 			end
 		end
-		table.insert(out.vehicles, { key = spec.key, name = spec.name, speed = spec.speed, accel = spec.accel, lift = spec.lift, items = spec.items,
+		table.insert(out.vehicles, { key = spec.key, name = spec.name, speed = spec.speed, accel = spec.accel, lift = spec.lift, nitro = spec.nitro ~= nil, items = spec.items,
 			prices = prices, lv = v.lv, ilv = v.ilv, own = v.own, sel = v.sel, isel = v.isel, pending = pending(v) })
 	end
 	return out
@@ -764,7 +776,7 @@ RunService.Heartbeat:Connect(function(dt)
 end)
 
 ---------------------------------------------------------------------
--- Nitro flames (vehicle client v8 tells us when nitro is on)
+-- Chuy's extras while driving: pops, a hot engine, strobes, music, horn (vehicle client asks for them)
 ---------------------------------------------------------------------
 local function drivenModel(player)
 	local char = player.Character
@@ -786,13 +798,10 @@ local MELODY = { { 0, 0.16 }, { 0, 0.16 }, { 0, 0.16 }, { 5, 0.32 }, { 9, 0.42 }
 local hornBusy = {}
 local smokeUntil = {}
 local lastPop = {}
-vEvent.OnServerEvent:Connect(function(player, action, on)
+vEvent.OnServerEvent:Connect(function(player, action)
 	local model = drivenModel(player)
 	if not model then return end
-	if action == "nitro" then
-		if not model:GetAttribute("NitroPower") then return end
-		eachEx(model, "LlamaNitro", function(d) d.Enabled = on == true end)
-	elseif action == "petardeo" then
+	if action == "petardeo" then
 		if not model:GetAttribute("EscapeDirecto") then return end
 		if lastPop[player] and os.clock() - lastPop[player] < 0.6 then return end
 		lastPop[player] = os.clock()

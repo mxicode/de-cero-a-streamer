@@ -61,9 +61,34 @@ for _, kind in string.split(OPT.CARS or "Toro", ",") do
 				v.rpm, engine(fx), fx and fx.squeal.level or -1, tostring(fx and fx.braking), v.distance))
 		end
 	end
+	-- nitro: the flames and their sound on the viewer's device
+	local v, burned = viewer.cars[model], ""
+	if v and v.fx then
+		local part = Instance.new("Part") part.Name = "PuntoNitro" part.Transparency = 1 part.CanCollide = false part.Massless = true part.Size = Vector3.one * 0.2 part.CFrame = chassis.CFrame * CFrame.new(0, 0, 5)
+		local extras = model:FindFirstChild("GarageExtras") or Instance.new("Folder") extras.Name = "GarageExtras" extras.Parent = model
+		local weld = Instance.new("WeldConstraint") weld.Part0, weld.Part1, weld.Parent = chassis, part, part part.Parent = extras
+		local tip = Instance.new("Attachment") tip.Name = "Flama" tip.Parent = part
+		model:SetAttribute("NitroPower", 1.35)
+		local function frames(n, nitro)
+			for _ = 1, n do
+				World.pad(0, 1, 0, nitro and { "ButtonX" } or nil)
+				World.camera.CFrame = CFrame.new((chassis.CFrame * CFrame.new(20, 6, 10)).Position)
+				World.step(1 / 60) viewer:update(1 / 60, nil)
+			end
+		end
+		frames(70, false) frames(45, true)
+		local fire = v.fx.fire
+		local on = fire and #fire == 1 and fire[1].body.Enabled
+		local loud = v.fx.jet and v.fx.jet.flame.Volume or 0
+		frames(45, false)
+		burned = string.format("nitro seen: flames %s, sound %.2f, afterwards flames %s, sound %.2f", tostring(on), loud, tostring(fire and fire[1].body.Enabled), v.fx.jet and v.fx.jet.flame.Volume or 0)
+		if not (on and loud > 0.05 and not fire[1].body.Enabled and v.fx.jet.flame.Volume < 0.02) then burned = "!!! " .. burned end
+		World.pad(0, 0, 0)
+	end
 	local seen = viewer.cars[model]
 	print(string.format("== %s: seen %s, %d samples, wheel height differs %.3f studs on average and %.2f at most, steering %.1f and %.1f degrees; %d messages from the driver, %d passed on (6 s)", kind, tostring(seen ~= nil), n, sumRise / n, worstRise, math.deg(sumSteer / n), math.deg(worstSteer), MOCK.state.count - count0, MOCK.relay.sent - rel0))
 	for _, l in sounds do print(l) end
+	print("   " .. burned)
 	-- everything the viewer made goes away with the car
 	World.stand(me)
 	for _ = 1, 30 do World.step(1 / 60) end

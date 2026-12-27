@@ -7,7 +7,7 @@
     fx:crash(size) fx:land(size)                    one-time sounds, size 0..1
     fx:shoot(shot, volume, speed)                   plays one part of a recording once (see Engines)
     fx:destroy()
-    Effects.fetch(kind)                             gets an engine's recordings onto this device ahead of time
+    Effects.fetch(kind)                             gets an engine's recordings onto this device ahead of time ("NITRO" = the nitro's)
 
   state = {
     pos, vel, speed (studs/s), rpm (0..1 of the redline), throttle (0..1), on (engine running), shifted (counter),
@@ -17,6 +17,7 @@
 
   ENGINE: every kind of engine has its own recordings, from idle to flat out, blended by engine speed (Engines). Their
   pitch follows the engine, so you hear every gear change; lifting off the gas makes it duller and quieter.
+  NITRO: a flame at every end of the exhaust, and the sound of gas and fire on top of the engine.
   TIRES: a squeal that follows how much the tires really slide on asphalt, a gravel slide and a rolling rumble on dirt.
   Sounds are Roblox's licensed library (Pro Sound Effects); see Engines for the engines.
 ]]
@@ -212,6 +213,7 @@ local function keys(list)
 	return NumberSequence.new(out)
 end
 local SMOKE = "rbxasset://textures/particles/smoke_main.dds"
+local FIRE = "rbxasset://textures/particles/fire_main.dds"
 
 local function cloud(parent)
 	local e = Instance.new("ParticleEmitter")
@@ -232,7 +234,7 @@ end
 local fetched = {}
 function Effects.fetch(kind)
 	local k = Engines.Kinds[kind]
-	if not k or fetched[kind] then return end
+	if not (k or kind == "NITRO") or fetched[kind] then return end
 	local list, seen = {}, {}
 	local function add(soundId)
 		if seen[soundId] then return end
@@ -241,10 +243,14 @@ function Effects.fetch(kind)
 		s.SoundId = soundId
 		table.insert(list, s)
 	end
-	for _, part in ipairs(k.row) do add(part.id) end
-	add(k.start.id)
-	for _, p in ipairs(k.pop) do add(p.id) end
-	add(SHIFT)
+	if k then
+		for _, part in ipairs(k.row) do add(part.id) end
+		add(k.start.id)
+		for _, p in ipairs(k.pop) do add(p.id) end
+		add(SHIFT)
+	else
+		for _, part in pairs(Engines.Nitro) do add(part.id) end
+	end
 	fetched[kind] = list
 	task.spawn(function()
 		pcall(function() game:GetService("ContentProvider"):PreloadAsync(list) end)
@@ -300,6 +306,17 @@ function Effects:parts()
 	if self.near and self.voice.turbo > 0 and not self.whistle then
 		self.whistle = loopSound(self.chassis, Engines.Whistle, 90)
 	end
+	if self.near and m:GetAttribute("NitroPower") ~= nil then
+		self:jets()
+		self:pipes()
+	end
+end
+
+-- the gas and the flame of the nitro (loud and bright enough as they are: no TONE)
+function Effects:jets()
+	if self.jet then return end
+	local range = self.near and 200 or 170
+	self.jet = { gas = loopSound(self.chassis, Engines.Nitro.gas, range), flame = loopSound(self.chassis, Engines.Nitro.flame, range) }
 end
 
 -- how many of its loops have arrived, and how many there are
@@ -532,6 +549,7 @@ function Effects:motor(dt, state)
 			self.started = false
 			for _, m in ipairs(self.motors) do m.sound:Stop() end
 			if self.whistle then self.whistle:Stop() end
+			for _, s in pairs(self.jet or {}) do s:Stop() end
 		end
 		return
 	end
@@ -556,6 +574,17 @@ function Effects:motor(dt, state)
 		if now.whistle > 0.002 and not self.whistle.Playing and self.whistle.IsLoaded then self.whistle:Play() end
 		self.whistle.Volume, self.whistle.PlaybackSpeed = now.whistle, now.whistleSpeed
 	end
+	if now.flame > 0 then self:jets() end
+	for name, s in pairs(self.jet or {}) do
+		local volume = now[name]
+		if volume > 0.004 then
+			if not s.Playing and s.IsLoaded then s:Play() end
+			s.Volume, s.PlaybackSpeed = volume, now.gasSpeed * Engines.Nitro[name].speed
+		elseif s.Playing then
+			s:Stop()
+			s.Volume = 0
+		end
+	end
 	for _, shot in ipairs(now.shots) do
 		if self.near or shot.pop then self:shoot(shot.shot, shot.volume * (self.near and 1 or 0.8), shot.speed) end
 	end
@@ -566,10 +595,153 @@ function Effects:motor(dt, state)
 	end
 end
 
+---------------------------------------------------------------------
+-- Nitro: a jet of fire out of the exhaust, blue where the gas burns and orange at the end. The garage marks the ends of the
+-- pipes on the model (attachments "Flama" in GarageExtras: their back side points where the gas goes, the attribute Ancho
+-- says how wide the pipe is). What is drawn there exists on this device only. The jet itself is a pair of beams: phones on
+-- low graphics leave out most particles, so those are only the loose bits of fire around it.
+---------------------------------------------------------------------
+local WHITE, PALE, BLUE = Color3.new(1, 1, 1), Color3.fromRGB(190, 220, 255), Color3.fromRGB(70, 135, 255)
+local YELLOW, ORANGE, RED = Color3.fromRGB(255, 214, 130), Color3.fromRGB(255, 150, 56), Color3.fromRGB(255, 84, 24)
+local function colors(list)
+	local out = {}
+	for i, k in ipairs(list) do out[i] = ColorSequenceKeypoint.new(k[1], k[2]) end
+	return ColorSequence.new(out)
+end
+local function flame(parent, name, rate, life, speed)
+	local e = Instance.new("ParticleEmitter")
+	e.Name = name
+	e.Texture = FIRE
+	e.EmissionDirection = Enum.NormalId.Back
+	e.LockedToPart = true -- it stays at the pipe, however fast the car goes
+	e.LightInfluence, e.LightEmission = 0, 0.8
+	e.Rotation, e.RotSpeed = NumberRange.new(0, 360), NumberRange.new(-200, 200)
+	e.Rate, e.Lifetime, e.Speed = rate, NumberRange.new(life[1], life[2]), NumberRange.new(speed[1], speed[2])
+	e.Enabled = false
+	e.Parent = parent
+	return e
+end
+local function jet(from, to, name, bright)
+	local b = Instance.new("Beam")
+	b.Name = name
+	b.Texture, b.TextureMode, b.TextureLength, b.TextureSpeed = FIRE, Enum.TextureMode.Stretch, 1, 0 -- one long lick of fire
+	b.Attachment0, b.Attachment1, b.FaceCamera, b.Segments = from, to, true, 10
+	b.LightInfluence, b.LightEmission, b.Brightness = 0, 0.9, bright
+	b.Enabled = false
+	b.Parent = from
+	return b
+end
+local function spot(at, name)
+	local a = Instance.new("Attachment")
+	a.Name = name
+	a.CFrame = at.CFrame
+	a.Parent = at.Parent
+	return a
+end
+
+function Effects:pipes()
+	if self.fire then
+		local whole = #self.fire > 0
+		for _, f in ipairs(self.fire) do whole = whole and f.at:IsDescendantOf(self.model) end
+		if whole then return end -- (the garage builds new ones when it changes something)
+	end
+	self:cold()
+	local ends, extras = {}, self.model:FindFirstChild("GarageExtras")
+	for _, d in ipairs(extras and extras:GetDescendants() or {}) do
+		if d.Name == "Flama" and d:IsA("Attachment") then table.insert(ends, d) end
+	end
+	if #ends == 0 then return end
+	local share, alone = 1 / math.sqrt(#ends), #ends == 1 and 1.25 or 1 -- more pipes, fewer particles each; a single one gets it all
+	self.fire, self.lights, self.heat = {}, {}, 0
+	local left, right = {}, {}
+	for i, at in ipairs(ends) do
+		local w = (at:GetAttribute("Ancho") or 0.5) * alone
+		local f = { at = at, wide = w, long = (2.2 + 3 * w) * alone, seed = i * 7.3 }
+		f.from, f.mid, f.tip = spot(at, "Dentro"), spot(at, "Medio"), spot(at, "Punta")
+		f.body = jet(f.from, f.tip, "Chorro", 1.6)
+		f.body.Color = colors({ { 0, PALE }, { 0.25, BLUE }, { 0.45, BLUE }, { 0.65, ORANGE }, { 1, RED } })
+		f.body.Transparency = keys({ { 0, 0.05 }, { 0.6, 0.15 }, { 1, 0.7 } })
+		f.core = jet(f.from, f.mid, "Nucleo", 2.5)
+		f.core.Color = colors({ { 0, WHITE }, { 0.6, PALE }, { 1, BLUE } })
+		f.core.Transparency = keys({ { 0, 0 }, { 1, 0.35 } })
+		f.core.ZOffset = 0.05
+		f.loose = flame(at, "Lumbre", 75 * share, { 0.08, 0.16 }, { 18, 28 })
+		f.loose.SpreadAngle = Vector2.new(4, 4)
+		f.loose.Brightness = 1.6
+		f.loose.Color = colors({ { 0, BLUE }, { 0.45, ORANGE }, { 1, RED } })
+		f.loose.Size = keys({ { 0, w * 0.8 }, { 0.5, w * 1.7, w * 0.4 }, { 1, w * 0.7 } })
+		f.loose.Transparency = keys({ { 0, 0.5 }, { 0.5, 0.35 }, { 1, 1 } })
+		f.burst = flame(at, "Flamazo", 20, { 0.12, 0.3 }, { 9, 24 })
+		f.burst.SpreadAngle = Vector2.new(14, 14)
+		f.burst.Brightness = 1.8
+		f.burst.Color = colors({ { 0, YELLOW }, { 0.4, ORANGE }, { 1, RED } })
+		f.burst.Size = keys({ { 0, w * 1.6 }, { 0.4, w * 3.8, w * 0.8 }, { 1, w * 1.4 } })
+		f.burst.Transparency = keys({ { 0, 0.15 }, { 0.5, 0.45 }, { 1, 1 } })
+		self.fire[i] = f
+		-- (where its light shines from: the middle of the flame)
+		local p = self.chassis.CFrame:PointToObjectSpace((at.WorldCFrame * CFrame.new(0, 0, 0.5 * f.long)).Position)
+		table.insert(p.X < -1 and left or right, p)
+	end
+	-- one light for all of them, or one at each side, so the road and the back of the car glow too
+	for _, side in ipairs({ left, right }) do
+		if #side > 0 then
+			local middle = Vector3.zero
+			for _, p in ipairs(side) do middle += p / #side end
+			local shine = Instance.new("Attachment")
+			shine.Name = "LuzNitro"
+			shine.Position = middle
+			shine.Parent = self.chassis
+			local light = Instance.new("PointLight")
+			light.Color, light.Range, light.Enabled = Color3.fromRGB(150, 185, 255), 12, false
+			light.Parent = shine
+			table.insert(self.lights, { at = shine, light = light })
+		end
+	end
+end
+
+function Effects:flames(dt, state)
+	local on = state.on == true and (state.nitro or 0) > 0.5
+	if on ~= (self.burning == true) then
+		self.burning, self.lit = on, 0
+		if on then self:pipes() end
+		for _, f in ipairs(self.fire or {}) do f.burst:Emit(on and 7 or 4) end
+	end
+	if not self.fire or not (on or self.heat > 0) then return end
+	-- it shoots out longer than it stays, trembles, and dies down when the bottle closes
+	self.lit += dt
+	self.heat = on and math.min(1, self.heat + 14 * dt) or math.max(0, self.heat - 9 * dt)
+	local heat, now = self.heat, os.clock()
+	local size = heat * (1 + (on and 0.55 * math.max(0, 1 - self.lit / 0.45) or 0))
+	for _, f in ipairs(self.fire) do
+		local shiver = math.noise(now * 19, f.seed)
+		local long = f.long * size * (1 + 0.3 * shiver)
+		local wide = f.wide * (0.45 + 0.55 * heat) * (1 + 0.25 * math.noise(now * 23, f.seed + 40))
+		local at = f.at.CFrame
+		f.from.CFrame, f.tip.CFrame, f.mid.CFrame = at * CFrame.new(0, 0, -0.3 * long), at * CFrame.new(0, 0, long), at * CFrame.new(0, 0, 0.5 * long)
+		f.body.Width0, f.body.Width1 = wide * 2.6, wide * 1.7
+		f.core.Width0, f.core.Width1 = wide * 1.6, wide * 1.1
+		local show = heat > 0.02
+		f.body.Enabled, f.core.Enabled, f.loose.Enabled = show, show, on
+	end
+	for _, l in ipairs(self.lights) do
+		l.light.Enabled = heat > 0.02
+		l.light.Brightness = heat * (2.4 + 1.6 * math.noise(now * 17, 3)) / math.sqrt(#self.lights)
+	end
+end
+
+function Effects:cold()
+	for _, f in ipairs(self.fire or {}) do
+		for _, x in ipairs({ f.body, f.core, f.loose, f.burst, f.from, f.mid, f.tip }) do x:Destroy() end
+	end
+	for _, l in ipairs(self.lights or {}) do l.at:Destroy() end
+	self.fire, self.lights, self.heat = nil, nil, 0
+end
+
 function Effects:update(dt, state)
 	if not self.chassis.Parent then return end
 	self.asleep = false
 	self:motor(dt, state)
+	self:flames(dt, state)
 	self:ground(dt, state)
 	self:setLamps(state.brake == true, state.reverse == true)
 end
@@ -578,6 +750,7 @@ function Effects:sleep()
 	if self.asleep then return end
 	self.asleep = true
 	self:motor(0.016, { on = false })
+	self:flames(1, { on = false })
 	for _, t in ipairs({ self.squeal, self.gravel }) do t:set(0, 1) end
 	if self.roll then self.roll:set(0, 1) self.wind:set(0, 1) end
 	self.sq, self.gr, self.ro = 0, 0, 0
@@ -592,6 +765,8 @@ function Effects:destroy()
 	self:sleep()
 	for _, m in ipairs(self.motors) do m.sound:Destroy() end
 	if self.whistle then self.whistle:Destroy() end
+	for _, s in pairs(self.jet or {}) do s:Destroy() end
+	self:cold()
 	self.squeal:destroy()
 	self.gravel:destroy()
 	if self.roll then self.roll:destroy() self.wind:destroy() end

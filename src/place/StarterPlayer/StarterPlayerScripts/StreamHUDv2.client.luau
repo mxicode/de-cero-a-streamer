@@ -325,6 +325,7 @@ local LINES = {
 	caballito = { "¡QUÉ CABALLITO! 🔥", "en una sola llanta 😮", "W wheelie", "{me} eres un loco", "así se maneja una moto", "relinchó y todo jajaja", "enséñame compa", "one wheel king 👑", "ni en las motos de reparto jaja", "clip it!!", "se le subió la moto 😂" },
 	aguanta = { "NO LA BAJES NO LA BAJES", "AGUANTAAAA", "one wheel!! 😮", "keep it up keep it up", "sigue sigue sigue 🔥", "míralo nomás 👀", "ya se va a caer jaja", "{me} no la sueltes", "cuántos segundos lleva??" },
 	mortal = { "¡¡DIO LA VUELTA!! 🤯", "BACKFLIP 🤯🤯", "NO MAMES 😱", "{me} ESTÁS LOCO", "eso fue de película 🎬", "W BACKFLIP", "¿¿VIERON ESO??", "CLIP CLIP CLIP", "se me cayó el taco 🌮", "WHAT WAS THAT 💀", "ese vato no le tiene miedo a nada", "OTRA VEZ OTRA VEZ 🔥" },
+	nitro = { "¡¡NITROOOO!! 🔥", "le picó al botón azul 😮", "ZOOOOOM 🚀", "¡VUELA COMPA VUELA!", "eso no es legal jaja", "ya ni se ve 💨", "{me} se te van a caer las placas", "W NITRO", "¿¿a cuánto va??", "saca lumbre por el escape 🔥", "clip it!!", "OTRA VEZ EL NITRO", "bro hit the nitro 💀", "puro modo película 🎬" },
 	choque = { "jajaja F", "se le olvidó el freno 💀", "RIP troca", "L", "eso dolió 😭", "¿quién te enseñó a manejar?", "{me} el seguro no cubre eso", "bro no tiene licencia", "pagas tú eso 💀", "F en el chat", "ayyy cabrón", "that was ROUGH" },
 	rapido = { "va volando 🚀", "pisale pisale", "speed!!", "que no te agarren jaja", "esa troca corre 🔥", "{me} no te mates plebe", "se va a cansar el motor", "ZOOOOM", "así se maneja compa", "dale gas!!" },
 	idle = { "¿y luego?", "haz algo jaja", "aburrido 😴", "¿sigues ahí?", "me voy a otro stream...", "{me} hay que hacer algo mijo", "lag?", "¿se durmió?", "wake up streamer", "😴😴😴", "vamos a la arena!!" },
@@ -729,6 +730,9 @@ remote.OnClientEvent:Connect(function(d)
 	elseif k == "mortal" then
 		say("mortal", math.random(4, 6))
 		if d.seguidores and d.seguidores > 0 then addChat("⭐", "+" .. d.seguidores .. " seguidores (" .. ((d.vueltas or 1) > 1 and d.vueltas .. " vueltas en el aire" or "mortal") .. ")", GOLD, true) end
+	elseif k == "nitro" then
+		say("nitro", math.random(2, 3))
+		if d.seguidores and d.seguidores > 0 then addChat("⭐", "+" .. d.seguidores .. " seguidores (nitro)", GOLD, true) end
 	elseif k == "choque" then
 		say("choque", math.random(2, 4))
 	elseif k == "donacion" then

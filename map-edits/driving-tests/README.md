@@ -16,6 +16,9 @@ Roblox needed, and uses the real physics module, so a change can be checked in s
     lune run slide_trace.luau RazerXP dirt 50       # one slide step by step: what the driver's hands and feet do
     lune run tricks.luau                # the motorcycle on its back wheel and turning over off ramps. RESULT: OK
     lune run tricks.luau trace flip 48 14 80 all    # one trick step by step (options at the top of the file)
+    lune run nitro.luau Toro            # nitro: how much faster, does it stay under control on every surface. Last line: OK
+    lune run nitro.luau Toro chuy full  # with the strongest bottle and every garage upgrade
+    lune run bottle.luau                # the NITRO button and the bottle: taps, holding, braking, filling up. RESULT: OK
     lune run rider.luau                 # do the rider's hands and feet stay on the motorcycle, for any avatar size?
     lune run sounds/gears.luau          # the five gears you hear on the motorcycle
 
@@ -38,7 +41,7 @@ stand-in) and works out where everything lands, so it can be checked and seen wi
 |---|---|
 | `letters` | no script writes a symbol that phones show as an empty box (the X, the menu lines, small arrows...): those are drawn with `src/shared/Icons.luau` |
 | `clips` | a clip that is ready, in the EN VIVO panel: recording, closing with the X, closing by itself, sharing, saving, saying no, no answer, a clip that is gone, the list 🎬, AUTO. And the chat: always full, no message cut in half |
-| `fingers` | the button that slides to steer (it has to turn exactly as in version 179), tilting, pedals, sliding from one to another, looking around, small buttons, windows on top of the pedals, the window CONTROLES and what it sends to the server, vibration, keyboard and gamepad |
+| `fingers` | the button that slides to steer (it has to turn exactly as in version 179), tilting, pedals, NITRO held and tapped, sliding from one to another, looking around, small buttons, windows on top of the pedals, the window CONTROLES and what it sends to the server, vibration, keyboard and gamepad |
 | `places` | every device with every combination of options: nothing on top of anything else, nothing off the screen, everything big enough for a thumb, and the chat as big as it can be |
 | `sizes` | the plan alone on thousands of screen sizes, held either way, with every option: no overlaps, nothing squeezed |
 
@@ -70,7 +73,9 @@ cars push each other, how it feels) has to be tried in the game.
 | `phone.luau` | fingers on a phone (`TOUCH=1 CAR=Pony`): pedals, the button that slides to steer, tilting, sliding onto DERRAPE and NITRO, looking around, extras, BAJAR, and the window CONTROLES up to what the server keeps (a made-up store; tests never touch saved data) |
 | `screens.luau` | the real engine builds the other screens (`TOUCH=1`): stream panel, clips from recording to closing, MENÚ, vehicle picker, missions |
 | `extras.luau` | camera views, gauges, garage upgrades, the garage lift with you in the car, rentals on display |
-| `view.luau` | what another player sees and hears of your car |
+| `view.luau` | what another player sees and hears of your car, its nitro included |
+| `nitro.luau` | nitro from start to end: the garage gives every vehicle its bottle by itself, a flame at every pipe, sound, the chat, new pipes and Chuy's bottle put on while you sit in it, getting off while it burns |
+| `nitro_map.luau` | nitro on the drag strip and the big ramp: is there room to stop, and does the end of the strip hold a car that brakes late (`LATE=0.5`) or not at all (`LATE=4`), also with `WITH=Motor3,Turbo2,NitroCasero1` |
 | `rewards.luau` | which jumps and donuts the stream pays for |
 | `tricks.luau` | the motorcycle's tricks: on the back wheel down a road, how the rider holds on, the view over the handlebars (`WHAT=wheelie`); turning over off the ramps (`WHAT=flips ROUTES=Jump,BigRamp,Motocross`, `PRESS=always` = button held all the way); the button held over the dunes, the sierra and the Cerro (`WHAT=wild`). It prints what the stream said and paid |
 | `garage.luau` | puts garage upgrades on a vehicle with the garage's own code and returns the vehicle as a file, to look at it outside Roblox (how to: top of the file) |
@@ -92,7 +97,7 @@ simulated one, how squeezed each wheel is, surface, sounds that arrived). A scre
 `src/shared/Vehicle/`: `Physics` (the simulation), `Specs` (one design sheet per vehicle: start here to change how one
 drives), `Drive` (moves your vehicle), `Ground` (what is under the wheels), `Rig` (joints of wheels and suspension),
 `Setup` (server side), `Camera`, `Effects` (sound, smoke, skid marks), `Engines` (which recordings make up each engine),
-`Rider` (how somebody sits on the motorcycle), `Others` (everybody else's vehicles).
+`Rider` (how somebody sits on the motorcycle), `Nitro` (the bottle and its button), `Others` (everybody else's vehicles).
 The screen: `Controls` (what fingers, keys and gamepad do), `Cockpit` (how the steering, the pedals and the buttons look),
 `Ui` (colors, sizes, and the plan of where everything goes), `Dash` (gauges), `Options` (the window CONTROLES),
 `Haptics` (vibration), and `src/shared/Icons.luau` (icons made of shapes).
@@ -194,6 +199,27 @@ The server pays (`Streaming`): a jump with a turn counts `FlipBonus` more for ev
 goes for the player's record (`caballito`, saved with the rest), but no money. After a change run `tricks.luau` here and in
 `cloud/`: it must always land on its wheels.
 
+## Nitro
+
+Every vehicle but the motorcycle comes with a bottle (the motorcycle has its tricks, and can buy one). Hold NITRO (key Shift or N, X on a
+gamepad) and it burns until you let go; a tap burns all of it; braking or no gas closes it. It fills up by itself, four times
+faster while the vehicle slides or flies (`Nitro.Fun`).
+
+- **The numbers are in the garage's script** (`SpeedingVibesGarage`): `FABRICA`, `NITRO` (the big bottle it sells) and `CASERO`
+  (Chuy's), and in `VEHICLES` the seconds each vehicle's own bottle lasts (`nitro`). The garage writes them on the vehicle as
+  the attributes `NitroPower` (times the top speed), `NitroAccel` (times the torque), `NitroTime` and `NitroRecharge` (seconds).
+- **What it does** is in `Physics` (NITRO): torque, longer gears past the end of the last one, a push that needs no grip (`jet` in a
+  sheet, studs/s2, 7 if it says nothing), and a speed limit that comes down little by little afterwards, so the car glides back.
+- **Where the fire comes out**: `EXHAUSTS` in the garage's script, measured on each model. The pipes the garage sells go on those
+  ends too. Each end gets an attachment `Flama` (`Ancho` = how thick), and `Effects` draws the flame there on every
+  player's device: two beams (phones on low graphics leave most particles out) plus a few sparks, and a light. A new car
+  needs a line in `EXHAUSTS`; without one it gets a short pipe at the back.
+- **Sound**: `NITRO` in `Engines`, the same for all vehicles.
+- The chat sees it (`NitroSpeed` in `Streaming`, `LINES.nitro` in `StreamHUDv2`).
+
+After a change run `nitro.luau` for every vehicle with each bottle, stock and `full`; `bottle.luau`; `slides.luau <key> all all nitro`;
+and in `cloud/` `nitro.luau`, `nitro_map.luau` and `view.luau`. Without the button every vehicle has to drive exactly as before.
+
 ## Sounds
 
 Every vehicle has the engine it really would have (`engine.sound` in its sheet, recipes in `Engines`): one big cylinder for the
@@ -212,9 +238,10 @@ and to see on the rev counter; how it drives does not change.
 
     export RECORDINGS=<folder outside the repo>      # <asset id>.bin, downloaded with the asset delivery API
     lune run sounds/kinds.luau > kinds.json;  python3 sounds/calibrate.py kinds.json          # the three numbers
-    lune run sounds/shots.luau > shots.json;  python3 sounds/shots.py shots.json              # starters, pops, turbo: how loud
+    lune run sounds/shots.luau > shots.json;  python3 sounds/shots.py shots.json              # starters, pops, turbo, nitro: how loud
     lune run sounds/ride.luau Moto > ride.json;  python3 sounds/mix.py ride.json moto.wav     # hear a ride, as on a phone
     lune run sounds/ride.luau Toro computer straight > ride.json;  python3 sounds/mix.py ride.json toro.wav computer
+    lune run sounds/ride.luau Pony phone nitro > ride.json;  python3 sounds/mix.py ride.json pony.wav     # with three bursts of nitro
 
 `mix.py` is a stand-in for Roblox's sound engine: good for comparing, not the real thing. The real check is a phone in the game; the
 line of numbers (three taps on the gauges) says how many sounds arrived.

@@ -1,5 +1,5 @@
 --[[
-  DE CERO A STREAMER - Vehicle client v18 - real driving
+  DE CERO A STREAMER - Vehicle client v19 - real driving
 
   WHERE IT GOES: StarterPlayer > StarterPlayerScripts > "vehicle client" (LocalScript).
   The driving itself is in ReplicatedStorage > Shared > Vehicle:
@@ -9,6 +9,7 @@
       Cockpit   how the pedals and buttons look          Ui  colors, layout   Options  the window CONTROLES
       Dash      gauges                                   Haptics  vibration   Effects  engine, tires, smoke, skid marks
       Engines   how each engine sounds                   Rider    how somebody sits on the motorcycle
+      Nitro     the bottle and its button
       Others    everybody else's vehicles                                     Setup    server side
   This script puts them together: getting on and off, nitro, garage extras, messages, MOTO / TROCA buttons.
 
@@ -26,6 +27,8 @@
   - Gamepad: triggers and left stick, A handbrake, X nitro, Y get off, RB / LB shift (motorcycle: LB = tricks),
         right stick look, R3 camera
 
+  v19: every car has nitro. Hold NITRO and it burns until you let go; a tap burns all of it. It fills up by itself, four
+       times faster while drifting or flying. Flames out of the car's own exhaust, its own sound (Effects, Engines).
   v18: every engine sounds like what it is (Engines); a real motorcycle with a rider who holds on to it (Rider) and does
        tricks: wheelies and backflips (TRICKS in Physics).
   v17: every vehicle slides accurately and climbs any natural ground.
@@ -64,6 +67,7 @@ local Ui = require(Vehicle:WaitForChild("Ui"))
 local Effects = require(Vehicle:WaitForChild("Effects"))
 local Engines = require(Vehicle:WaitForChild("Engines"))
 local Rider = require(Vehicle:WaitForChild("Rider"))
+local Nitro = require(Vehicle:WaitForChild("Nitro"))
 local Others = require(Vehicle:WaitForChild("Others"))
 local Ground = require(Vehicle:WaitForChild("Ground"))
 
@@ -210,6 +214,7 @@ local function needs(model)
 	local mods = model:GetAttribute("Corneta") == true or model:GetAttribute("Estrobos") == true or model:GetAttribute("Bocinas") == true
 	local trick = car ~= nil and car.spec.trick ~= nil
 	local new = nitro ~= has.nitro or mods ~= has.mods or trick ~= has.trick
+	if nitro then Effects.fetch("NITRO") end
 	has.nitro, has.mods, has.trick = nitro, mods, trick
 	return new
 end
@@ -252,14 +257,15 @@ if workspace.CurrentCamera then workspace.CurrentCamera:GetPropertyChangedSignal
 ---------------------------------------------------------------------
 -- Nitro and Chuy's extras
 ---------------------------------------------------------------------
-local charge, boost, overheat = 1, 0, 0 -- charge 1 = full; boost = seconds left; overheat = seconds of a hot engine
+local bottles = setmetatable({}, { __mode = "k" }) -- [vehicle] = its nitro (Nitro), with `left` = when you got off
+local bottle = Nitro.new() -- the one of the vehicle you are on
+local overheat = 0 -- seconds of a hot engine
 local lastGas, lastPop = 0, 0
-local function setNitroFx(on)
-	pcall(function() event:FireServer("nitro", on) end)
-end
-local function stopNitro()
-	if boost > 0 then setNitroFx(false) end
-	boost = 0
+
+-- drifting, flying, on the back wheel: something worth watching fills the bottle up faster
+local function showing(sim)
+	if sim.trick.mode ~= nil or (sim.airTime or 0) > 0.25 then return 1 end
+	return math.abs(sim.forward or 0) > 8 and sim.pilot.mix or 0
 end
 
 local function extras(model, input, dt)
@@ -275,34 +281,28 @@ local function extras(model, input, dt)
 
 	local power = model:GetAttribute("NitroPower")
 	if power then
-		if boost <= 0 and input.nitro and charge >= 1 and input.gas > 0 then
-			boost, charge = model:GetAttribute("NitroTime") or 3, 0
-			setNitroFx(true)
+		local opened, closed = bottle.opened, bottle.closed
+		input.nitro = bottle:update(dt, {
+			time = model:GetAttribute("NitroTime") or 3, recharge = model:GetAttribute("NitroRecharge") or 20,
+			held = input.nitro and overheat <= 0, gas = input.gas, brake = input.brake, fun = showing(car.sim),
+		})
+		if input.nitro and input.gas < 0.05 then input.gas = 1 end -- after a tap the thumb is on its way back to the gas
+		if bottle.opened ~= opened then
 			feel("nitro")
+			cam:hit(0.2)
 		end
-		if boost > 0 then
-			boost -= dt
-			if boost <= 0 then
-				boost = 0
-				setNitroFx(false)
-				if model:GetAttribute("NitroCasero") and math.random() < 0.25 then
-					overheat = 8
-					event:FireServer("sobrecalentado")
-				end
-			end
-		else
-			charge = math.min(1, charge + dt / (model:GetAttribute("NitroRecharge") or 20))
+		-- Chuy's is not made for this engine: the more of it at once, the easier it overheats
+		if bottle.closed ~= closed and model:GetAttribute("NitroCasero") and math.random() < 0.25 * bottle.burnt then
+			overheat = 8
+			event:FireServer("sobrecalentado")
 		end
-	end
-	input.nitro = power ~= nil and boost > 0
+	else input.nitro = false end
 	input.nitroPower, input.nitroAccel = power or 1, model:GetAttribute("NitroAccel") or 2
 end
 local function nitroText(model)
 	if model:GetAttribute("NitroPower") == nil then return nil end
-	return boost > 0 and "¡NITRO!" or (charge >= 1 and "NITRO" or math.floor(charge * 100) .. "%")
+	return bottle.on and "¡NITRO!" or bottle:ready() and "NITRO" or math.floor(bottle.charge * 100) .. "%"
 end
--- how full the bottle is, 0..1
-local function nitroLeft(model) return boost > 0 and boost / (model:GetAttribute("NitroTime") or 3) or charge end
 
 ---------------------------------------------------------------------
 -- The motorcycle's tricks: what the button says, how long the front wheel has been up, and what was done in the air
@@ -377,11 +377,20 @@ local function hints(model)
 		hinted.pc = true
 		table.insert(keys, "ESPACIO: derrape · V: cámara · F: bajarte")
 	end
-	if model:GetAttribute("NitroPower") ~= nil then table.insert(keys, "NITRO: Shift o N") end
 	if model:GetAttribute("Corneta") then table.insert(keys, "CORNETA: H") end
 	if model:GetAttribute("Estrobos") then table.insert(keys, "LUCES: L") end
 	if model:GetAttribute("Bocinas") then table.insert(keys, "MÚSICA: M") end
 	if #keys > 0 then toast(table.concat(keys, " · "), 6) end
+end
+
+-- the nitro gets its own message, once, when the first ones are gone and there is road ahead
+local sinceOn = 0
+local function nitroHint(dt)
+	sinceOn += dt
+	if hinted.nitro or not has.nitro or sinceOn < 9 or not bottle:ready() or (car.sim.forward or 0) < 15 then return end
+	hinted.nitro = true
+	local how = UserInputService.TouchEnabled and "Pisa el botón azul para el NITRO" or "NITRO: Shift o N (control: X)"
+	toast(how .. " · Se llena solo, y más rápido si derrapas o vuelas", 7)
 end
 
 local function driverSeat()
@@ -418,7 +427,10 @@ local function getOn(seat)
 		rider = Rider.new(model, car.rig)
 	end
 	driving, lastSeat = model, seat
-	lastGas = 0
+	lastGas, sinceOn = 0, 0
+	bottle = bottles[model] or Nitro.new()
+	bottles[model] = bottle
+	if bottle.left then bottle:rest(os.clock() - bottle.left, model:GetAttribute("NitroRecharge") or 20) end
 	stunt.up, stunt.gap, stunt.shown, stunt.flips, stunt.landed = 0, 0, 0, car.sim.trick.flips, 0
 	needs(model)
 	screen.Enabled = true
@@ -462,7 +474,8 @@ end
 local function getDown()
 	local model = driving
 	driving = nil
-	stopNitro()
+	bottle:close()
+	bottle.left = os.clock()
 	controls:show(false)
 	options:close()
 	screen.Enabled = false
@@ -533,9 +546,9 @@ local function show(dt)
 	end
 	for i = #sim.wheels + 1, #ground do ground[i] = nil end
 	loose = soft / #sim.wheels
-	local rpm, shifted = sim.engine / sim.redline, sim.shifted or 0
+	local rpm, shifted = sim:revs(), sim.shifted or 0
 	if box then
-		rpm = box:update(dt, { rim = rim / math.max(1, nr), road = sim.forward or 0, throttle = sim.throttle, air = sim.grounded == 0, reverse = sim.gear == -1, top = car.spec.maxSpeed })
+		rpm = box:update(dt, { rim = rim / math.max(1, nr), road = sim.forward or 0, throttle = sim.throttle, air = sim.grounded == 0, reverse = sim.gear == -1, top = car.spec.maxSpeed * sim.extra })
 		shifted = box.shifted
 	end
 	local state = {
@@ -575,7 +588,7 @@ local function checkup(dt)
 	local sim, wheels = car.sim, {}
 	for i, w in ipairs(sim.wheels) do wheels[i] = w.contact and tostring(math.floor(w.s / w.travel * 100 + 0.5)) or "-" end
 	local heard, sounds = fx:loaded()
-	dash:report(string.format("v18 %s · %d fps · física %.1f ms · error %.2f %.2f máx %.1f · llantas %s · %s · %s · sonidos %d/%d",
+	dash:report(string.format("v19 %s · %d fps · física %.1f ms · error %.2f %.2f máx %.1f · llantas %s · %s · %s · sonidos %d/%d",
 		car.spec.name, math.floor(check.fps + 0.5), check.step * 1000, check.off, check.twist, check.worst, table.concat(wheels, " "),
 		sim.wheels[#sim.wheels].surfaceName, car.chassis.ReceiveAge == 0 and "propio" or "ajeno", heard, sounds))
 	check.worst = 0
@@ -594,7 +607,7 @@ RunService.PreSimulation:Connect(function(dt)
 			local input = {}
 			if driving then
 				if needs(model) then layout() end
-				input = controls:read(dt, { speed = car.sim.forward or 0, nitro = nitroText(model), charge = nitroLeft(model), trick = trickText(), mods = {
+				input = controls:read(dt, { speed = car.sim.forward or 0, nitro = nitroText(model), charge = bottle.charge, trick = trickText(), mods = {
 					Corneta = model:GetAttribute("Corneta") == true, Estrobos = model:GetAttribute("Estrobos") == true, Bocinas = model:GetAttribute("Bocinas") == true,
 				} })
 				extras(model, input, dt)
@@ -609,6 +622,7 @@ RunService.PreSimulation:Connect(function(dt)
 				if driving then
 					happenings()
 					if car.spec.trick then tricks(dt) end
+					nitroHint(dt)
 					if rider then
 						ride(dt)
 						rider:hide(cam:inside())
@@ -637,13 +651,12 @@ RunService:BindToRenderStep("ManejoCamara", Enum.RenderPriority.Camera.Value + 1
 		airTime = sim.airTime, nitro = sim.nitro, offroad = loose, hood = spec.hood, hoodDown = spec.hoodDown, bike = spec.bike ~= nil,
 		steep = sim.climb.steep, ground = sim.climb.n,
 	}, controls:takeLook())
-	local nitro = driving:GetAttribute("NitroPower") ~= nil and nitroLeft(driving) or nil
 	dash:update({
 		-- 1 stud/second is about 1 km/h with Roblox's standard character scale
 		speed = sim.forward or 0, mph = (player:GetAttribute("Origin") or "") == "McAllen",
-		gear = (box and sim.gear > 0) and box.gear or sim.gear, rpm = box and box.rpm or sim.engine / sim.redline, throttle = lastInput.gas,
+		gear = (box and sim.gear > 0) and box.gear or sim.gear, rpm = box and box.rpm or sim:revs(), throttle = lastInput.gas,
 		cvt = spec.gearbox == "CVT" and not box, last = box ~= nil and box.gear == #box.list, manual = lastInput.manual,
-		abs = sim.abs, tcs = sim.tcs, esc = sim.esc, nitro = nitro, nitroOn = boost > 0, hot = overheat > 0,
+		abs = sim.abs, tcs = sim.tcs, esc = sim.esc, nitro = has.nitro and bottle.charge or nil, nitroOn = bottle.on, hot = overheat > 0,
 	})
 	checkup(dt)
 end)

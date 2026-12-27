@@ -295,6 +295,25 @@ local function fingers()
 		s:move(t, mid("Gas")) i = input() s:move(t, mid("Nitro")) i = input() ok(i.gas == 1, "from the gas to NITRO keeps the power on")
 		s:lift(t) i = input() ok(i.gas == 0 and i.hand == 0, "letting go")
 		ok(c.buttons.Gas.level == 0, "the pedal still looks pressed")
+
+		-- NITRO: full gas while it is held; what is left stays in the bottle; a tap burns all of it, with the thumb back on the gas
+		local nitro = c.buttons.Nitro
+		local function says() return nitro.look.label.Text end
+		Gui.run(6) ok(says() == "NITRO", "a full bottle says " .. says())
+		t = s:finger(mid("Nitro")) i = input() ok(i.nitro == true and i.gas == 1 and i.nitroPower == 1.4 and says() == "¡NITRO!", "a finger on NITRO")
+		Gui.run(0.6) s:lift(t) i = input() ok(not i.nitro and i.gas == 0, "letting go of NITRO after holding it") ok(says() == "NITRO", "with two thirds left it says " .. says())
+		t = s:finger(mid("Gas")) input() s:move(t, mid("Nitro")) Gui.run(0.15) s:move(t, mid("Gas")) i = input() ok(i.nitro and i.gas == 1, "a tap on NITRO and back to the gas")
+		Gui.run(2.2) i = s.car.input ok(not i.nitro and i.gas == 1, "an empty bottle still burns") ok(string.match(says(), "^%d+%%$") ~= nil, "an empty bottle says " .. says())
+		s:move(t, mid("Nitro")) i = input() ok(not i.nitro and i.gas == 1, "an empty bottle opens")
+		s:lift(t) Gui.run(1) local slow = tonumber(string.match(says(), "%d+"))
+		s.car.sim.pilot.mix, s.car.sim.forward = 1, 40 Gui.run(2) local fast = tonumber(string.match(says(), "%d+"))
+		ok(says() == "NITRO" or (slow and fast and fast - slow > 25), "drifting does not fill it faster: " .. tostring(slow) .. " to " .. says())
+		s.car.sim.pilot.mix, s.car.sim.forward = 0, 0 Gui.run(8)
+		t = s:finger(mid("Nitro")) i = input() ok(i.nitro == true, "a third of a bottle does not open") b = nil
+		local foot = s:finger(mid("Brake")) i = input() ok(not i.nitro and i.brake == 1 and i.gas == 0, "the brake does not close it") s:lift(foot) s:lift(t) i = input()
+		Gui.run(20) ok(says() == "NITRO", "after 20 seconds it says " .. says())
+		-- a tap with the thumb nowhere near the gas: the power stays on for a moment, then it closes
+		t = s:finger(mid("Nitro")) Gui.run(0.1) s:lift(t) Gui.run(0.1) i = s.car.input ok(i.nitro and i.gas == 1, "right after a tap the power is off") Gui.run(0.6) i = s.car.input ok(not i.nitro and i.gas == 0, "a tap alone keeps driving")
 		t = s:finger(mid("Gas", 0.5, 0.9)) i = input() ok(i.gas == 1, "a first touch at the bottom of the gas is full power: " .. i.gas) s:lift(t)
 		local a, b = s:finger(mid("Gas")), s:finger(mid("Brake"))
 		i = input() ok(i.gas == 1 and i.brake == 1, "both pedals at once") s:lift(a) s:lift(b)

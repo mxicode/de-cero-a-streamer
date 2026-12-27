@@ -107,6 +107,8 @@ function Physics.new(spec, wheels, shell)
 	self.upright, self.beside = 1, 0
 	self.reverseHold, self.stopping = 0, false
 	self.nitro, self.drift, self.airTime, self.fresh = 0, 0, 0, true
+	self.nitroPower, self.nitroAccel, self.sag = 1, 1, 0
+	self.reach, self.extra, self.long = 0, 1, 1       -- nitro: how open the speed limit is (0..1), how much higher that makes it, how much longer the gears are
 	-- the driver in a slide (only vehicles with a `slide` part in their sheet)
 	self.pilot = { mix = 0, feet = 0, want = 0, aim = 0, aimRate = 0, side = 0, loss = 0, loose = 0, speedAsked = 0, angle = 0, rim = 0, over = 0, yank = 0, held = false, donut = false, pulled = false, more = 0, spin = 1, dig = 0, foot = 0, brake = 0, melt = 0, late = 0, keep = 0 }
 	-- steep ground (only vehicles with a `climb` part in their sheet)
@@ -280,6 +282,7 @@ function Physics:reset()
 	self.gear, self.shiftLeft, self.sinceShift, self.twist = 1, 0, 1, 0
 	self.steer, self.lean, self.drift, self.airTime, self.cut = 0, 0, 0, 0, 1
 	self.level, self.upright = WORLD_UP, 1
+	self.nitro, self.reach, self.extra, self.long, self.sag = 0, 0, 1, 1, 0
 	local p = self.pilot
 	p.mix, p.feet, p.want, p.aim, p.aimRate, p.side, p.loss, p.angle, p.rim, p.over, p.yank, p.held, p.more, p.dig, p.foot, p.brake, p.melt, p.late, p.keep = 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, false, 0, 0, 0, 0, 0, 0, 0
 	local k = self.climb
@@ -355,17 +358,24 @@ function Physics:ratio()
 	if self.gear == -1 then return -self.reverseRatio end
 	if self.gear == 0 then return 0 end
 	if self.spec.gearbox == "CVT" then r = self.cvt else r = self.gearRatio[self.gear] end
-	return r / (1 + self.nitro * ((self.nitroPower or 1) - 1))
+	return r / self.long
 end
 
 function Physics:rpm() return self.engine * RPM end
+
+-- engine speed for the gauges and the sound, 0..1 of the redline. (`engine` is caught at the end of a small step, just
+-- after the clutch has pulled it down. With the torque of the nitro that is a lot: without `sag` it would sound slower.)
+function Physics:revs()
+	local r = self.engine / self.redline
+	return self.nitro > 0 and max(r, min(r + self.sag / self.redline, 0.97)) or r
+end
 
 local function engineTorque(self, throttle)
 	local x = self.engine / self.redline
 	local t = curve(self.spec.engine.torque, x)
 	-- fuel cut at the redline
 	if x > 1 then t = t * clamp(1 - (x - 1) * 40, 0, 1) end
-	local boost = 1 + self.nitro * ((self.nitroAccel or 1) - 1)
+	local boost = 1 + self.nitro * (self.nitroAccel - 1)
 	local full = t * boost * self.peakTorque * (self.limp and 0.5 or 1)
 	if not self.burn then
 		-- low gears push harder than the tires can take: hold the torque back
@@ -401,7 +411,7 @@ local function chooseGear(self, dt, forward, input)
 	local p = self.pilot
 	if p.feet > 0.4 and p.rim > 0 and not input.manual then
 		-- sliding on the power: the engine sits high in its revs at the wheel speed the slide needs
-		local rim = p.rim / R / (1 + self.nitro * ((self.nitroPower or 1) - 1))
+		local rim = p.rim / R / self.long
 		if spec.gearbox == "CVT" then
 			self.cvt += (clamp(self.redline * 0.9 / rim, self.cvtHigh * 0.7, self.cvtLow) - self.cvt) * min(1, dt * 9)
 			return
@@ -431,7 +441,7 @@ local function chooseGear(self, dt, forward, input)
 		-- belt drive: hold the engine where the driver's foot asks and let the ratio follow the speed
 		local want = self.redline * (0.42 + 0.53 * self.throttle)
 		if self.nitro > 0 then want = self.redline * 0.96 end
-		local v = max(abs(forward), 2) / (1 + self.nitro * ((self.nitroPower or 1) - 1))
+		local v = max(abs(forward), 2) / self.long
 		-- (in a slide the belt may follow the spinning wheel, so there is power left to keep it spinning)
 		if p.mix > 0 and spec.slide.rev then v = clamp(self.driven[1].omega * R, v, v * (1 + spec.slide.rev * p.mix)) end
 		local r = clamp(want * R / v, self.cvtHigh, self.cvtLow)
@@ -460,8 +470,7 @@ local function chooseGear(self, dt, forward, input)
 		if to ~= self.gear and self.sinceShift > 0.25 then shift(to, spec.shiftTime) end
 		return
 	end
-	local scale = 1 + self.nitro * ((self.nitroPower or 1) - 1)
-	local road = max(forward, 0) / R / scale     -- wheel speed from the road, so wheelspin does not cause shifts
+	local road = max(forward, 0) / R / self.long     -- wheel speed from the road, so wheelspin does not cause shifts
 	local here = road * self.gearRatio[self.gear] / self.redline
 	local up = 0.55 + 0.42 * self.throttle
 	if self.gear < n and here > up and self.sinceShift > 0.18 and self.throttle > 0.05 then
@@ -470,7 +479,7 @@ local function chooseGear(self, dt, forward, input)
 	end
 	if self.gear > 1 and self.sinceShift > 0.25 then
 		-- best lower gear for how hard the driver is asking
-		local floorX = 0.34 + 0.24 * self.throttle + 0.14 * self.brake
+		local floorX = 0.34 + 0.24 * self.throttle + 0.14 * self.brake + 0.12 * self.nitro
 		local ceilX = 0.62 + 0.28 * max(self.throttle, self.brake)
 		if here < floorX then
 			local to = self.gear
@@ -481,6 +490,33 @@ local function chooseGear(self, dt, forward, input)
 			if to < self.gear then shift(to, spec.shiftTime * 0.9) end
 		end
 	end
+end
+
+---------------------------------------------------------------------
+-- NITRO. While the bottle is open: more torque (input.nitroAccel), more top speed (input.nitroPower), and a push of its
+-- own (`jet` in the sheet) that needs no grip, so it is also felt with the wheels spinning, on sand and in the air.
+-- Past the end of the last gear the gears get longer with the speed, so the engine stays high in its revs.
+-- When the bottle closes, the torque is gone at once, but the speed limit comes down little by little: the car glides
+-- back to its normal top speed. (All at once, it would hang on an engine turning too fast, as if it was braking.)
+---------------------------------------------------------------------
+local GLIDE = 3.2 -- seconds from the highest speed limit back to the normal one
+local JET = 7     -- studs/s2, for vehicles that don't say otherwise
+local function planNitro(self, dt, input, gas, forward)
+	if input.nitroPower then self.nitroPower, self.nitroAccel = input.nitroPower, input.nitroAccel or 1
+	elseif self.reach <= 0 then self.nitroPower, self.nitroAccel = 1, 1 end
+	local power = self.nitroPower
+	self.nitro = approach(self.nitro, (input.nitro and gas > 0.05 and self.gear > 0) and 1 or 0, dt * 5)
+	local reach = self.reach
+	if reach > self.nitro then
+		-- already slower than these gears are for (braked, a hill): no reason to wait
+		local need = power > 1 and clamp((forward / self.limitSpeed - 1) / (power - 1), 0, 1) or 0
+		reach -= dt * (reach > need + 0.2 and 5 or 1 / GLIDE)
+	end
+	self.reach = max(reach, self.nitro)
+	self.extra = 1 + self.reach * (power - 1)
+	local top = self.spec.gearbox == "CVT" and self.cvtHigh or self.gearRatio[#self.gearRatio]
+	local v = max(forward, self.pilot.mix > 0.3 and self.driven[1].omega * self.driven[1].radius or 0)
+	self.long = clamp(v / self.driveRadius * top / (self.redline * 0.98), 1, self.extra)
 end
 
 ---------------------------------------------------------------------
@@ -702,7 +738,7 @@ local function planSlide(self, dt, steerIn, gas, hand, forward, speed, grounded)
 	-- the speed the driver is after
 	if pressed then
 		-- DERRAPE: the harder the turn, the slower. Started from walking pace with the stick all the way: a tight donut
-		local most = self.spec.maxSpeed * (self.limp and 0.6 or 1) * (1 + self.nitro * (self.nitroPower - 1))
+		local most = self.spec.maxSpeed * (self.limp and 0.6 or 1) * self.extra
 		local pace = most * on(sl.pace, sl.paceLoose)
 		if speed < sl.donut * 0.9 then p.donut = stick > 0.6 elseif stick < 0.5 or speed > pace then p.donut = false end
 		local target = p.donut and sl.donut or pace + (most - pace) * (1 - smooth(0.1, 1, stick)) ^ 1.5
@@ -1191,11 +1227,10 @@ function Physics:step(dt, input)
 	if gas < 0.03 and brk < 0.03 and speed < 12 then hold = speed < 2.2 and 0.6 or 0.3 * (1 - speed / 12) end
 	self.holding = hold
 
-	-- nitro: more torque and longer gears
-	self.nitroPower, self.nitroAccel = input.nitroPower or 1, input.nitroAccel or 1
-	self.nitro = approach(self.nitro, (input.nitro and gas > 0.05) and 1 or 0, dt * 5)
+	-- nitro: see NITRO
+	planNitro(self, dt, input, gas, forward)
 	self.limp = input.limp and true or false
-	local limit = self.limitSpeed * (self.limp and 0.6 or 1) * (1 + self.nitro * (self.nitroPower - 1))
+	local limit = self.limitSpeed * (self.limp and 0.6 or 1) * self.extra
 	local governor = clamp((limit - forward) / (0.03 * limit), 0, 1)
 	chooseGear(self, dt, forward, input)
 
@@ -1365,6 +1400,8 @@ function Physics:step(dt, input)
 	local maxImpact = 0
 	local lastForce = self.lastForce or ZERO
 	local handCut = 1
+	-- the push of the nitro: fades out at the speed the nitro can reach; turning over in the air it would push anywhere
+	local jet = flip and 0 or self.nitro * (spec.jet or JET) * clamp((limit - forward) / (0.08 * limit), 0, 1)
 
 	for step = 1, n do
 		local f = (step - 0.5) / n
@@ -1504,6 +1541,7 @@ function Physics:step(dt, input)
 		wheelSpeed /= max(burnShare, 1e-6)
 		local clutchT = 0
 		self.engine += te / self.engineJ * h
+		if self.nitro > 0 then self.sag = max(te, 0) / self.engineJ * h * (1 - 1 / (1 + self.nitro * (self.nitroAccel - 1))) end
 		if ratio == 0 then
 			self.twist = 0
 		else
@@ -1728,6 +1766,8 @@ function Physics:step(dt, input)
 		else
 			self.cut = min(1, self.cut + h * 5)
 		end
+
+		if jet > 0 then force -= back * jet end
 
 		-- 4. air
 		local sp = magnitude(vel)

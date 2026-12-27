@@ -1,5 +1,6 @@
 --[[
   DE CERO A STREAMER - Speeding Vibes Garage shop screen (LocalScript) v2
+  v2.1: NITRO says which bottle a vehicle has (every car comes with one now).
   v2: third tab DE CHUY (mods only sold at the Los Mochis taller, marked ILEGAL).
   Made by DeCeroAStreamer_GarageSetup (it goes in StarterPlayer > StarterPlayerScripts as "GarageUI").
   Opens when you use the CAJA counter at the garage. Talks to the SpeedingVibesGarage server Script.
@@ -160,7 +161,8 @@ local function statsFor(v, useOwned)
 		accel = v.accel * (1 + t),
 		grip = (lv.Llantas or 0) > 0 and state.grip or 1,
 		lift = (lv.Suspension or 0) > 0 and v.lift or 0,
-		nitro = (lv.Nitro or 0) > 0,
+		-- 0 none, 1 the one it came with, 2 the big bottle, 3 Chuy's
+		nitro = (lv.NitroCasero or 0) > 0 and 3 or (lv.Nitro or 0) > 0 and 2 or v.nitro and 1 or 0,
 	}
 end
 local function drawStats(v)
@@ -176,7 +178,8 @@ local function drawStats(v)
 	set("ARRANQUE", a.accel, b.accel, 50, math.floor(a.accel + 0.5) .. (b.accel > a.accel + 0.5 and (" → " .. math.floor(b.accel + 0.5)) or ""))
 	set("AGARRE", a.grip, b.grip, 1.3, (a.grip > 1 and "Todo terreno" or "Normal") .. ((b.grip > a.grip) and " → TT" or ""))
 	set("ALTURA", 1 + a.lift, 1 + b.lift, 2.1, (a.lift > 0 and "Levantada" or "Normal") .. ((b.lift > a.lift) and " → Lift" or ""))
-	set("NITRO", a.nitro and 1 or 0, b.nitro and 1 or 0, 1, a.nitro and "Sí" or (b.nitro and "Pendiente" or "No"))
+	local bottles = { [0] = "No", "De fábrica", "Grande", "De Chuy" }
+	set("NITRO", a.nitro, b.nitro, 3, b.nitro > a.nitro and ((a.nitro == 1 and "Fábrica" or bottles[a.nitro]) .. " → " .. bottles[b.nitro]) or bottles[a.nitro])
 end
 
 local draw -- forward

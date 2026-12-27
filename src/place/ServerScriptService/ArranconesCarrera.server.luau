@@ -41,6 +41,23 @@ do
 	end
 end
 
+---------------------------------------------------------------------
+-- With nitro the fastest cars take off at the tire wall and fly over the net behind the finish line (14 studs high).
+-- An invisible wall right behind that net, and higher, keeps them on the map.
+---------------------------------------------------------------------
+do
+	local track = workspace:FindFirstChild("Pista_Extension", true)
+	local net = track and track:FindFirstChild("Red")
+	if net then
+		local wall = Instance.new("Part")
+		wall.Name = "RedInvisible"
+		wall.Anchored, wall.CanTouch, wall.CastShadow, wall.Transparency = true, false, false, 1
+		wall.Size = Vector3.new(6, 60, net.Size.Z)
+		wall.Position = Vector3.new(net.Position.X + net.Size.X / 2 + 3, 30, net.Position.Z)
+		wall.Parent = track
+	else warn("[Arrancones] no encuentro la red del final") end
+end
+
 local START_X, FINISH_X = 336, 860
 local LANES = { 375, 389, 403, 417 }
 local HALF = 7
