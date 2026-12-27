@@ -7,6 +7,7 @@
 -- starts (the foot of the Cerro is at 72); PASS = how far beside the center it goes over (there is a monument on top)
 -- PROPS=1 leaves cactuses, lamp posts and the like as solid as they are in the place. Without it only the terrain and
 -- the buildings count. KNOCKS=1 says what the car hits hard, TRACE=1 [EVERY=15] shows the drive step by step.
+-- UP=full gives it everything the garage sells for driving (motor, turbo, tires, lift kit).
 local client = World.client()
 World.withChassis = true
 local hill = OPT.HILL or "Cerro"
@@ -39,6 +40,14 @@ else
 		table.insert(runs, { name = "x " .. x, start = Vector3.new(tonumber(x), 0, back and -685 or -448), aim = Vector3.new(tonumber(x), 0, back and -540 or -600), far = 190 })
 	end
 end
+local LIFT = { Toro = 0.4, Pony = 0.4, Resortera = 0.5, Raptor = 1, OldPickup = 1, MamalonaUsada = 1, RazerXP = 0.6, Razer = 0.6, Canam = 0.6, Arenero = 0.6, Cuatrimoto = 0.5 }
+local function upgrade(model)
+	if OPT.UP ~= "full" then return end
+	model:SetAttribute("MaxSpeed", math.floor((model:GetAttribute("MaxSpeed") or 48) * 1.33 + 0.5))
+	model:SetAttribute("Accel", (model:GetAttribute("Accel") or 26) * 1.55)
+	local lift, high = LIFT[model:GetAttribute("VehicleKey") or model:GetAttribute("RentalKind") or "Moto"], model:GetAttribute("RideHeight")
+	if lift then model:SetAttribute("BaseRideHeight", high) model:SetAttribute("RideHeight", high + lift) model:SetAttribute("Grip", 1.22) end
+end
 for _, kind in string.split(OPT.CARS or "RazerXP", ",") do
 	print("== " .. kind .. " on the " .. (OPT.LINE and "map" or hill))
 	for _, run in runs do
@@ -46,6 +55,26 @@ for _, kind in string.split(OPT.CARS or "RazerXP", ",") do
 		local dir = (aim - start).Unit
 		World.top = tonumber(OPT.TOP or 60)
 		local model = World.make(kind, start.X, start.Z, math.atan2(-dir.X, -dir.Z))
+		if not OPT.LINE then
+			-- a long vehicle must not start on top of the first rock: back until the ground under all of it is level
+			local box, back = model.CuerpoColision.Size + Vector3.new(1, 0, 3), 0
+			local free = RaycastParams.new()
+			free.RespectCanCollide, free.FilterDescendantsInstances = true, { model }
+			for k = 0, 30, 2 do
+				local at = start - dir * k
+				local floor = World.floor(at.X, at.Z)
+				local hit = workspace:Blockcast(CFrame.lookAlong(Vector3.new(at.X, 45, at.Z), dir), Vector3.new(box.X, 1, box.Z), Vector3.new(0, -60, 0), free)
+				if hit and floor < 3 and hit.Position.Y - floor < 0.8 then back = k break end      -- (not on a roof)
+			end
+			if back > 0 then
+				start -= dir * back
+				run = { name = run.name, far = run.far + back }
+				World.bodies[model] = nil
+				model:Destroy()
+				model = World.make(kind, start.X, start.Z, math.atan2(-dir.X, -dir.Z))
+			end
+		end
+		upgrade(model)
 		World.sit(model)
 		MOCK.pad = {}
 		local logged = #World.log

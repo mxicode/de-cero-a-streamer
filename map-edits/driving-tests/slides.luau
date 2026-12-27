@@ -44,7 +44,7 @@ local function slide(v, at)
 end
 local function yawRate(v) return -dot(v.ang, select(2, axes(v))) end
 -- what the garage can do to it (SpeedingVibesGarage)
-local LIFT = { Resortera = 0.5, RazerXP = 0.6, Razer = 0.6 }
+local LIFT = { Toro = 0.4, Pony = 0.4, Resortera = 0.5, Raptor = 1, MamalonaUsada = 1, RazerXP = 0.6, Razer = 0.6, Canam = 0.6, Arenero = 0.6, Cuatrimoto = 0.5 }
 local attr, nitro = nil, false
 do
 	local a = Sim.Layouts[key].attr
@@ -52,8 +52,11 @@ do
 	local more = {}
 	if full or upgrades == "motor" then more.MaxSpeed = math.floor(a.MaxSpeed * 1.33 + 0.5) end
 	if full or upgrades == "turbo" then more.Accel = a.Accel * 1.55 end
-	if full or upgrades == "tires" then more.Grip = 1.22 end
-	if full or upgrades == "lift" then more.BaseRideHeight, more.RideHeight = a.RideHeight, a.RideHeight + (LIFT[key] or 0.5) end
+	-- (the motorcycle takes no tires and no lift)
+	if LIFT[key] then
+		if full or upgrades == "tires" then more.Grip = 1.22 end
+		if full or upgrades == "lift" then more.BaseRideHeight, more.RideHeight = a.RideHeight, a.RideHeight + LIFT[key] end
+	end
 	nitro = upgrades == "nitro"
 	attr = more
 end
@@ -226,6 +229,22 @@ function tests.power(surface)
 	end
 end
 
+function tests.turn(surface)
+	-- no DERRAPE, on ground where the tail steps out by itself: more stick always has to turn more, also with little gas
+	if surface == "asphalt" then return end
+	for _, gas in { 0.35, 0.65, 1 } do
+		local out, most, bad = {}, 0, false
+		for _, stick in { 0.3, 0.4, 0.5, 0.6, 0.7, 0.8, 1 } do
+			local v = start(surface, top() * 0.5)
+			local r = deg(stats(run(v, 3.3, function() return stick, gas end), 1.5, 3.3, function(q) return q.r end))
+			bad = bad or r < most * 0.9
+			most = math.max(most, r)
+			table.insert(out, string.format("%.0f", r))
+		end
+		pr("  turn %-8s gas %.2f, stick from 0.3 to 1: %s deg/s %s", surface, gas, table.concat(out, " "), bad and "!!! LESS WITH MORE STICK" or "ok")
+	end
+end
+
 function tests.slalom(surface)
 	local sp = math.min(top() * 0.8, 75)
 	local v = start(surface, sp)
@@ -291,7 +310,7 @@ function tests.path(surface)
 end
 
 pr("==== %s %s", key, upgrades)
-for _, t in { "hold", "follow", "flick", "exit", "tap", "power", "slalom", "donut", "hills", "edge", "fps", "monkey" } do
+for _, t in { "hold", "follow", "flick", "exit", "tap", "power", "turn", "slalom", "donut", "hills", "edge", "fps", "monkey" } do
 	if not only or only == t or only == "all" then
 		for _, surface in { "asphalt", "dirt", "sand" } do
 			if not onlySurface or onlySurface == surface then tests[t](surface) end

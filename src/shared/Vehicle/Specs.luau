@@ -58,6 +58,25 @@ local BASE = {
 	rollGuard = 0, rollGuardAngle = 0.2,
 }
 
+-- SLIDING and CLIMBING (see Physics): every vehicle has a `slide` part, the driver who holds the slide the stick asks for, and
+-- a `climb` part, which gets it up any natural ground. These are the Razers' numbers; the other sheets change a few of them.
+-- What each number does: map-edits/driving-tests/README.md
+local SLIDE = {
+	angle = 34, angleLoose = 44, angleTurn = 70, power = 20, powerFrom = 6, powerFull = 14, spin = 4, side = 0.8,
+	pace = 0.55, paceLoose = 0.58, donut = 13, lineLock = 0.15, melt = 0.85, push = 9, ease = 8, front = 0.5, axle = 4, dig = 0.4,
+	from = 8, yank = 0.24, kickUp = 0.8, calm = 6, catch = 15, quick = 9, quickTurn = 9, lead = 0.6, swing = 22, follow = 4, firm = 10, most = 14, lift = 1.1, kick = 0.35,
+	hands = 7, lock = 38, guard = 14, guardMost = 4, keep = 0.6, ebb = 0.7,
+}
+local CLIMB = {
+	from = 26, full = 42, fast = 45, hold = 1.3, push = 1, pace = 34, paceSteep = 20, lock = 4, spin = 12,
+	crawl = 6, digPush = 0.8, digHold = 0.4,
+	ramp = 58, rise = 13, flat = 0.3, tall = 5, follow = 10, lean = 0.12, square = 120, calm = 12, down = 20,
+}
+-- road cars: street tires, long and low. Up a hill the nose, the belly and the tail are kept clear of the ground too (`clear`)
+-- and all the wheels turn together (`spool`)
+local ROAD_SLIDE = merge(SLIDE, { angleTurn = 60, side = 0.95, dig = 0.15, lock = 44 })
+local ROAD_CLIMB = merge(CLIMB, { clear = 0.2, spool = true })
+
 local V = {}
 
 -- Toro V12: all-wheel-drive mid-engine supercar
@@ -72,7 +91,10 @@ V.Toro = {
 	rear = { freq = 2.1, bumpDamp = 0.34, reboundDamp = 0.6, bump = 0.6, droop = 0.4, antiRoll = 0.2 },
 	tire = { mu = 1.85, front = 0.97, rear = 1.03, alphaF = 8, alphaR = 7, kappa = 0.1 },
 	brakes = { power = 2.5, front = 0.6 },
-	downforce = 0.35, offroad = 0.8,
+	downforce = 0.35, offroad = 0.8, burnGrip = 1, burnPower = 2.2,
+	-- wide and fast
+	slide = merge(ROAD_SLIDE, { angle = 38, angleLoose = 42, pace = 0.4, paceLoose = 0.38, donut = 15, front = 0.3 }),
+	climb = ROAD_CLIMB,
 }
 
 -- Pony GT3: rear-wheel-drive, engine behind the rear axle
@@ -87,7 +109,10 @@ V.Pony = {
 	rear = { freq = 2.15, bumpDamp = 0.34, reboundDamp = 0.6, bump = 0.6, droop = 0.4, antiRoll = 0.2 },
 	tire = { mu = 1.82, front = 0.98, rear = 1.06, alphaF = 8, alphaR = 7, kappa = 0.1 },
 	brakes = { power = 2.5, front = 0.58 },
-	downforce = 0.45, offroad = 0.8,
+	downforce = 0.45, offroad = 0.8, burnGrip = 1, burnPower = 2,
+	-- the engine behind the axle swings the tail out far
+	slide = merge(ROAD_SLIDE, { angle = 42, angleLoose = 44, pace = 0.42, paceLoose = 0.4, donut = 14, melt = 0.7, front = 0 }),
+	climb = ROAD_CLIMB,
 }
 
 -- Resortera: three wheels, two in front and one driven wheel behind
@@ -103,13 +128,13 @@ V.Resortera = {
 	tire = { mu = 1.7, front = 0.97, rear = 1.1, alphaF = 8.5, alphaR = 8, kappa = 0.11 },
 	brakes = { power = 2.2, front = 0.72 },
 	offroad = 0.85, burnGrip = 1, rollGuard = 60, rollGuardAngle = 0.1,
-	-- the driver who holds a slide (see SLIDING in Physics); what each number does: map-edits/driving-tests/README.md
 	slide = {
-		angle = 45, angleLoose = 45, angleTurn = 70, power = 20, spin = 2.5, side = 0.95,
+		angle = 45, angleLoose = 45, angleTurn = 70, power = 20, powerFrom = 6, powerFull = 14, spin = 2.5, side = 0.95,
 		pace = 0.46, paceLoose = 0.42, donut = 14, lineLock = 0.15, melt = 0.85, push = 9, ease = 8, front = 0, dig = 0.15,
 		from = 8, yank = 0.24, kickUp = 0.8, calm = 6, catch = 15, quick = 9, quickTurn = 9, lead = 0.6, swing = 22, follow = 4, firm = 10, most = 14, lift = 1.1, kick = 0.35,
 		hands = 7, lock = 38, guard = 14, guardMost = 4, keep = 0.6, ebb = 0.7,
 	},
+	climb = ROAD_CLIMB,
 }
 
 -- Mamalona: heavy pickup with a V8, tall and soft
@@ -127,8 +152,12 @@ V.Raptor = {
 	brakes = { power = 1.8, front = 0.6 },
 	steering = { lock = 34, rate = 3.4 },
 	stability = { angle = 6, gain = 26, damp = 2.4, max = 6 },
-	offroad = 1.12, rollGuard = 40, rollGuardAngle = 0.16,
-	burnPower = 2.3, burnGrip = 0.72,
+	offroad = 1.12, rollGuard = 80, rollGuardAngle = 0.16,
+	burnPower = 2.3, burnGrip = 1,
+	-- heavy and lazy. In a slide the driver changes gear quicker than the gearbox does by itself (`shift`)
+	slide = merge(ROAD_SLIDE, { angle = 34, angleLoose = 40, angleTurn = 55, pace = 0.46, paceLoose = 0.47, donut = 14, front = 0.4, dig = 0.2, shift = 0.06 }),
+	-- `heave` = how fast its nose rises over a ledge: lifted, not thrown
+	climb = merge(ROAD_CLIMB, { heave = 14 }),
 }
 V.OldPickup = V.Raptor
 V.MamalonaUsada = merge(V.Raptor, {
@@ -156,31 +185,27 @@ local UTV = {
 	offroad = 1.4, rollGuard = 50, rollGuardAngle = 0.18,
 	air = { level = 24, damp = 8 },
 }
-local RAZER_SLIDE = {
-	angle = 34, angleLoose = 44, angleTurn = 70, power = 20, spin = 4, side = 0.8,
-	pace = 0.55, paceLoose = 0.58, donut = 13, lineLock = 0.15, melt = 0.85, push = 9, ease = 8, front = 0.5, axle = 4, dig = 0.4,
-	from = 8, yank = 0.24, kickUp = 0.8, calm = 6, catch = 15, quick = 9, quickTurn = 9, lead = 0.6, swing = 22, follow = 4, firm = 10, most = 14, lift = 1.1, kick = 0.35,
-	hands = 7, lock = 38, guard = 14, guardMost = 4, keep = 0.6, ebb = 0.7,
-}
--- gets up any natural ground (see CLIMBING in Physics)
-local RAZER_CLIMB = {
-	from = 26, full = 42, fast = 45, hold = 1.3, push = 1, pace = 34, paceSteep = 20, lock = 4, spin = 12,
-	crawl = 6, digPush = 0.8, digHold = 0.4,
-	ramp = 58, rise = 13, flat = 0.3, tall = 5, follow = 10, lean = 0.12, square = 120, calm = 12, down = 20,
-}
-V.RazerXP = merge(UTV, { name = "Razer XP", burnGrip = 1, burnPower = 1.9, slide = RAZER_SLIDE, climb = RAZER_CLIMB })
-V.Razer = merge(UTV, { name = "Razer", length = 10.8, burnGrip = 1, burnPower = 2.2, slide = RAZER_SLIDE, climb = RAZER_CLIMB })
-V.Canam = merge(UTV, { name = "Canam", length = 11.7, width = 7 })
+V.RazerXP = merge(UTV, { name = "Razer XP", burnGrip = 1, burnPower = 1.9, slide = SLIDE, climb = CLIMB })
+V.Razer = merge(UTV, { name = "Razer", length = 10.8, burnGrip = 1, burnPower = 2.2, slide = SLIDE, climb = CLIMB })
+V.Canam = merge(UTV, {
+	name = "Canam", length = 11.7, width = 7, burnGrip = 1, burnPower = 1.9,
+	slide = merge(SLIDE, { angle = 36, angleTurn = 64 }), climb = merge(CLIMB, { spool = true }),
+})
 V.Arenero = merge(UTV, {
 	name = "Arenero", drive = "RWD", frontTorque = 0, length = 11.3, width = 7.2, frontWeight = 0.4, comHeight = 1.6,
 	gearbox = "AUTO", gears = 4, firstGear = 0.36, shiftTime = 0.14, launch = 1.25, power = 2,
 	engine = { idle = 900, redline = 6200, launch = 2800, torque = V8, sound = "V8", cylinders = 8 },
-	offroad = 1.45,
+	offroad = 1.45, burnGrip = 1, burnPower = 2.4,
+	-- light nose, V8 in the tail, made for sand
+	slide = merge(SLIDE, { angle = 40, angleTurn = 62, front = 0, axle = 1.5, lock = 44, firm = 14, most = 20, shift = 0.08, trail = 0.15 }),
+	climb = merge(CLIMB, { spool = true }),
 })
 V.Cuatrimoto = merge(UTV, {
 	name = "Cuatrimoto", length = 7.6, width = 5, height = 5, comHeight = 1.25, rollCenter = 0.55,
 	front = { freq = 2.1, bump = 0.8, droop = 0.55 }, rear = { freq = 2.2, bump = 0.8, droop = 0.55 },
 	steering = { lock = 36, rate = 4.6 },
+	-- short: it turns on the spot
+	burnGrip = 1, burnPower = 2.4, slide = merge(SLIDE, { angleLoose = 42, angleTurn = 62, side = 0.75, lock = 44 }), climb = merge(CLIMB, { spool = true }),
 })
 
 -- Moto: two wheels, leans into turns
@@ -205,8 +230,8 @@ V.Moto = {
 	-- slides and climbs like the Razers, on two wheels. `rev` = how much faster than the road the belt lets the engine turn the
 	-- sliding wheel. On a climb: `both` = the front wheel's share of the power, `shaft` = how hard the two wheels hold each
 	-- other to the same speed (times what a tire carries)
-	slide = merge(RAZER_SLIDE, { front = 0, axle = 0, rev = 0.3, follow = 6, firm = 24, most = 34, lift = 0.7, kick = 0, kickUp = 0.3, lock = 45 }),
-	climb = merge(RAZER_CLIMB, { both = 0.4, shaft = 1.5 }),
+	slide = merge(SLIDE, { powerFrom = 0, powerFull = 3, front = 0, axle = 0, rev = 0.3, follow = 6, firm = 24, most = 34, lift = 0.7, kick = 0, kickUp = 0.3, lock = 45 }),
+	climb = merge(CLIMB, { both = 0.4, shaft = 1.5 }),
 }
 
 -- where the hood camera sits, from the chassis center: just above the hood, in front of the windshield
@@ -246,9 +271,10 @@ function Specs.forVehicle(attr)
 	s.grip = attr.Grip or 1
 	local base = attr.BaseRideHeight
 	s.lift = (base and attr.RideHeight) and math.max(0, attr.RideHeight - base) or 0
+	s.raised = s.lift * 0.8                    -- how much higher its weight sits
 	if s.lift > 0 then
 		-- lift kit: taller, with more wheel travel
-		s.comHeight = s.comHeight + s.lift * 0.8
+		s.comHeight = s.comHeight + s.raised
 		s.front = merge(s.front, { bump = s.front.bump + s.lift * 0.45, droop = s.front.droop + s.lift * 0.35 })
 		s.rear = merge(s.rear, { bump = s.rear.bump + s.lift * 0.45, droop = s.rear.droop + s.lift * 0.35 })
 	end

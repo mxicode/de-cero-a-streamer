@@ -26,13 +26,22 @@ Drive.__index = Drive
 local SLICK = PhysicalProperties.new(0.7, 0, 0, 100, 100)
 local PARKED = PhysicalProperties.new(0.7, 0.95, 0, 100, 1)
 
+-- the box that hits things (Setup.body), as the simulation wants it
+local function shell(model, rig)
+	local box, chassis = model:FindFirstChild("CuerpoColision"), rig.chassis
+	if not box then return nil end
+	local at = chassis.CFrame:ToObjectSpace(box.CFrame).Position
+	local h = box.Size / 2
+	return { front = at.Z - h.Z, rear = at.Z + h.Z, bottom = at.Y - h.Y, belly = -chassis.Size.Y / 2, half = h.X * 0.9 }
+end
+
 function Drive.new(model)
 	local rig = Rig.open(model)
 	if not rig then return nil end
 	local self = setmetatable({}, Drive)
 	self.model, self.rig, self.chassis = model, rig, rig.chassis
 	self.spec = Specs.forVehicle(model:GetAttributes())
-	self.sim = Physics.new(self.spec, rig.layout)
+	self.sim = Physics.new(self.spec, rig.layout, shell(model, rig))
 	self.casters = {}
 	for i, w in ipairs(self.sim.wheels) do self.casters[i] = Ground.newWheel(w.radius, w.width) end
 

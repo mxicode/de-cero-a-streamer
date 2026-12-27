@@ -4,7 +4,11 @@ local Sim = require("./sim")
 local key, surface, sp = process.args[1] or "Resortera", process.args[2] or "asphalt", tonumber(process.args[3] or "60")
 local stick, seconds, hand = tonumber(process.args[4] or "1"), tonumber(process.args[5] or "3"), tonumber(process.args[6] or "1")
 local a, attr = Sim.Layouts[key].attr, nil
-if process.args[7] == "full" then attr = { MaxSpeed = a.MaxSpeed * 1.33, Accel = a.Accel * 1.55, Grip = 1.22, BaseRideHeight = a.RideHeight, RideHeight = a.RideHeight + 0.6 } end
+if process.args[7] == "full" then      -- all the upgrades the garage sells for it
+	attr = { MaxSpeed = math.floor(a.MaxSpeed * 1.33 + 0.5), Accel = a.Accel * 1.55 }
+	local lift = ({ Toro = 0.4, Pony = 0.4, Resortera = 0.5, Raptor = 1, MamalonaUsada = 1, RazerXP = 0.6, Razer = 0.6, Canam = 0.6, Arenero = 0.6, Cuatrimoto = 0.5 })[key]
+	if lift then attr.Grip, attr.BaseRideHeight, attr.RideHeight = 1.22, a.RideHeight, a.RideHeight + lift end
+end
 local v = Sim.vehicle(key, attr, Sim.worlds.flat(surface), { speed = sp })
 for _ = 1, 45 do Sim.frame(v, 1 / 60, { gas = math.clamp((sp - Sim.speed(v)) * 0.5, 0, 1) }) end
 local x = 0

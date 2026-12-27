@@ -12,6 +12,7 @@ Roblox needed, and uses the real physics module, so a change can be checked in s
     lune run slides.luau Resortera      # drifting: slide held at a stick position, following the stick, swinging side to
                                         # side, letting go, handbrake turns, donuts, hills, mashing the buttons
     lune run slides.luau RazerXP hold dirt full     # one test, one surface, with every garage upgrade
+    lune run slides.luau Toro turn                  # dirt and sand without DERRAPE: does more stick turn more?
     lune run slide_trace.luau RazerXP dirt 50       # one slide step by step: what the driver's hands and feet do
 
 `layouts.luau` holds each vehicle's wheel positions, measured from the models in the place.
@@ -55,8 +56,8 @@ cars push each other, how it feels) has to be tried in the game.
 | Test | What it checks |
 |---|---|
 | `smoke.luau` | the whole life of a vehicle: get on, launch, brake, reverse, hit a wall, on its roof, in the river, under the map, on a pole, get off while rolling, back on, park |
-| `routes.luau` | every vehicle over the streets of both cities, the oval, the drag strip and its return lane, ramps and motocross (`ROUTES=McAllen,Strip`). The slingshot, the rental Razer, the motorcycle and others get stuck at the motocross landing wall (x -724): known, not a driving problem. That first gap needs about 47 studs/s at the lip |
-| `climb.luau` | the climbers over the mountains: the Cerro from twelve sides, the sierra from the front and from behind, the dunes, or any line (`CARS=RazerXP HILL=Sierra`, `LINE=232,225,160,225`; all options are at the top of the file). `PROPS=1` leaves cactuses and lamp posts as they are in the place. Known: from 180 it meets the river railing, from 270 a building; the sierra at x -380 a pool, at -300 and -260 a fence and the stands, at -100 posts |
+| `routes.luau` | every vehicle over the streets of both cities, the oval, the drag strip and its return lane, ramps and motocross (`ROUTES=McAllen,Strip`). All but the two sports cars and the Razer XP get stuck at the motocross landing wall (x -724): known, not a driving problem. That first gap needs about 47 studs/s at the lip |
+| `climb.luau` | every vehicle over the mountains: the Cerro from twelve sides, the sierra from the front and from behind, the dunes, or any line (`CARS=RazerXP HILL=Sierra`, `LINE=232,225,160,225`, `UP=full` = with every upgrade; all options are at the top of the file). `PROPS=1` leaves cactuses and lamp posts as they are in the place. Known: from 180 it meets the river railing, from 270 a building, and on the way down from 60 a post and from 120 a building; the sierra at x -380 a pool, at -300 and -260 a fence and the stands, at -100 posts; the dunes at 264 a trailer, at 282 tires, at 298 a sign |
 | `phone.luau` | fingers on a phone (`TOUCH=1 CAR=Pony`): pedals, the button that slides to steer, tilting, sliding onto DERRAPE and NITRO, looking around, extras, BAJAR, and the window CONTROLES up to what the server keeps (a made-up store; tests never touch saved data) |
 | `screens.luau` | the real engine builds the other screens (`TOUCH=1`): stream panel, clips from recording to closing, MENÚ, vehicle picker, missions |
 | `extras.luau` | camera views, gauges, garage upgrades, the garage lift with you in the car, rentals on display |
@@ -85,36 +86,51 @@ The screen: `Controls` (what fingers, keys and gamepad do), `Cockpit` (how the s
 
 ## Sliding
 
-Vehicles with a `slide` table in their sheet (the slingshot, both Razers and the motorcycle) have a driver who holds the
-slide the stick asks for: their hands counter-steer and their feet work the gas, at every step of the simulation (SLIDING in `Physics`).
-Vehicles without that table never run that code. The numbers worth changing:
+Every vehicle has a `slide` table in its sheet: a driver who holds the slide the stick asks for. Their hands counter-steer
+and their feet work the gas, at every step of the simulation (SLIDING in `Physics`). The numbers they share are `SLIDE` (the
+off-roaders) and `ROAD_SLIDE` (cars and pickups) at the top of `Specs`; each sheet says only what is different about that
+vehicle. A vehicle without the table never runs that code and gets a simpler help (`drift`). The numbers worth changing:
 
 | In `slide` | What it does |
 |---|---|
 | `angle`, `angleLoose` | how far the tail comes out with DERRAPE + gas and the stick all the way, on the road and on dirt or sand (degrees) |
-| `angleTurn` | the same with DERRAPE alone: a handbrake turn |
+| `angleTurn` | the same with DERRAPE alone: a handbrake turn. Too much of it and a heavy or tail-heavy car spins |
 | `pace`, `paceLoose` | speed held in a full-stick slide, as a part of the top speed (higher = wider circles) |
 | `donut` | speed of a donut from standing (higher = bigger) |
 | `quick`, `swing`, `follow` | how fast the tail follows the stick |
 | `power`, `spin` | how far the tail steps out on loose ground with the gas alone |
+| `powerFrom`, `powerFull` | on the gas alone: between these two angles (degrees) the driver takes over from tires that simply grip. Without it, a car with a little gas on dirt turned less with more stick |
+| `side`, `dig` | how much of their sideways hold the tires keep on loose ground, and how much of it the rear ones lose while the tail comes out |
+| `front` | all-wheel drive, on the gas alone: how much of their power the front wheels keep in a slide (with DERRAPE they get none) |
+| `lock` | how far the driver counter-steers at most (degrees). More of it catches the slides that go too far on bumps, or where the road ends |
+| `axle` | how firmly the two rear wheels turn together in a slide |
+| `melt` | how much grip the rear tires keep in a donut (less = they spin more easily) |
+| `shift` | how long a change of gear takes in a slide: with a slow gearbox a heavy car wobbles |
+| `trail` | left foot on the brake in a gentle slide, for a car that would get faster and faster |
 | `guard`, `guardMost` | the hidden push that stops a spin: from how many degrees past the wanted angle, and how strong at most |
 | `rev` | belt drives: how much faster than the road the engine may turn the sliding wheels (without it a small engine runs out of revs) |
 
+Next to it in the sheet, `burnPower` and `burnGrip` are the engine and the rear tires with DERRAPE + gas: a vehicle that slows
+down or grips in the middle of a slide needs more `burnPower`. `rollGuard` keeps tall ones from tipping over.
+
 The motorcycle also leans: its rider throws it over to the side the tail comes out for (`throw` in its `bike` table),
-moves forward when the front wheel gets light (`shift`; not at a wall, where it has to come up) and on the gas at low speed
+moves forward when the front wheel gets light (`shift` there; not at a wall, where it has to come up) and on the gas at low speed
 stands it up a little, so the rear tire can push it out of the corner (`rise`).
 
-After a change run `slides.luau` for that vehicle, stock and `full`: the slide should hold within a few degrees with
-`help 0%`, and mashing the buttons should not end in spins.
+After a change run `slides.luau` for that vehicle, stock and `full` (everything the garage sells): the slide should hold within
+a few degrees with `help 0%`, mashing the buttons should not end in spins or tip it far (`most tilted up` above 0.95), and
+`turn` must say `ok`: more stick always turns more.
 
 ## Climbing
 
-Vehicles with a `climb` table in their sheet (both Razers and the motorcycle) get up any natural ground: slopes of 45
-degrees and more, and the near-vertical ledges at the foot of the mountains (CLIMBING in `Physics`). Only terrain counts:
-ramps, curbs, walls and everything else that is built works as for the other vehicles, and vehicles without the table never
-run that code.
+Every vehicle has a `climb` table in its sheet and gets up any natural ground: slopes of 45 degrees and more, and the
+near-vertical ledges at the foot of the mountains (CLIMBING in `Physics`). Only terrain counts: ramps, curbs, walls and
+everything else that is built works as if the table weren't there, and vehicles without it never run that code. Shared numbers:
+`CLIMB` (the off-roaders) and `ROAD_CLIMB` (cars and pickups).
 
 - Ahead of the front tires a few rays look for steep ground; the nose starts to rise in time, as if a ramp led up to it.
+- Cars and pickups are long and low, so the same rays also keep their nose, belly and tail clear of the ground (`clear`). Stuck
+  with the nose against a rock that no ray met, the car feels its way up.
 - On the slope the tires bite, low range carries part of the weight, all four wheels turn together (the motorcycle's front
   wheel pulls too) and the car stays square to the slope. Stopped, it stays parked; downhill without gas the engine holds it back.
 - On uneven ground, where the springs are squeezed very differently or a tire hangs in the air, the wheels turn together
@@ -129,10 +145,15 @@ run that code.
 | `push`, `pace`, `paceSteep` | low range: part of the weight it carries, and up to which speed, on 45 and on 80 degrees |
 | `down` | speed it holds downhill without gas |
 | `ramp`, `rise`, `flat` | the ramp the nose follows: steepest (degrees), how fast it lifts the car (higher = harder knocks), flattest |
+| `heave` | heavy vehicles: how fast the nose may be lifted over a ledge, or it throws the whole pickup up in the air |
+| `clear` | the gap (studs) kept under the nose, the belly and the tail. Without it only the tires are looked after |
 | `follow`, `square`, `calm` | how fast the car takes the angle of the ground, and how firmly it stays square to it |
 | `lock`, `spin` | how firmly the four wheels turn together, and how much they may spin (1 = as on the road) |
+| `spool` | the wheels without an engine turn along too, so a single driven wheel in the air doesn't take all the power |
 | `both`, `shaft` | the motorcycle: its front wheel's share of the power, and how hard the two wheels hold each other to the same speed (without it a rear wheel in the air takes all the power) |
 | `crawl`, `digPush`, `digHold` | under which speed it counts as stuck, and how hard it digs in then |
 
-After a change run `cloud/climb.luau` for that vehicle on all four hills, and `smoke.luau`. To let another vehicle climb,
-give it a `climb` table and run the same.
+After a change run `cloud/climb.luau` for that vehicle on the Cerro, the sierra and the dunes, stock and with `UP=full`, and
+`smoke.luau`. `over` = it got to the other side; `SLOW` with a hard crash at the end usually means that it went over and hit a
+building or a post at the bottom (`KNOCKS=1` says which). The sierra from behind (`HILL=Back`) is a cliff: the off-roaders get
+up most of it, the cars about half and the pickups hardly ever.

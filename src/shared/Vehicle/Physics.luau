@@ -78,9 +78,12 @@ Physics.curve = curve
 ---------------------------------------------------------------------
 -- Building a vehicle from its design sheet (Specs) and where its wheels are
 --   wheels: array of { x, y, z, radius, width, front = bool }  positions from the chassis center, car standing still
+--   shell:  { front, rear, bottom, belly, half }  the body box that hits things: where it begins and ends (z), its lowest
+--           point and that of the chassis (y), half its width. Only climbers with a long nose use it (`clear` in their sheet)
 ---------------------------------------------------------------------
-function Physics.new(spec, wheels)
+function Physics.new(spec, wheels, shell)
 	local self = setmetatable({}, Physics)
+	self.shell = shell
 	self.wheels = {}
 	for i, w in ipairs(wheels) do
 		self.wheels[i] = {
@@ -107,7 +110,7 @@ function Physics.new(spec, wheels)
 	-- the driver in a slide (only vehicles with a `slide` part in their sheet)
 	self.pilot = { mix = 0, feet = 0, want = 0, aim = 0, aimRate = 0, side = 0, loss = 0, loose = 0, speedAsked = 0, angle = 0, rim = 0, over = 0, yank = 0, held = false, donut = false, pulled = false, more = 0, spin = 1, dig = 0, foot = 0, brake = 0, melt = 0, late = 0, keep = 0 }
 	-- steep ground (only vehicles with a `climb` part in their sheet)
-	self.climb = { n = WORLD_UP, turn = ZERO, steep = 0, dig = 0, still = 0, wall = 0, bite = 0, rough = 0, hold = 0, extra = 0, away = 0, down = 0, normal = WORLD_UP, face = false }
+	self.climb = { n = WORLD_UP, turn = ZERO, steep = 0, dig = 0, still = 0, wall = 0, bite = 0, rough = 0, hold = 0, extra = 0, away = 0, down = 0, normal = WORLD_UP, face = false, alert = 0, near = false, grope = 0 }
 	self.throttle, self.brake, self.hand, self.burn = 0, 0, 0, false
 	self.abs, self.tcs, self.esc = false, false, false
 	self.cut = 1               -- engine cut from traction / stability control
@@ -189,7 +192,8 @@ function Physics:tune(spec)
 	end
 
 	-- driven wheels and how the torque is shared
-	self.driven = {}
+	self.driven, self.fronts, self.rears = {}, {}, {}
+	for _, w in ipairs(W) do table.insert(w.front and self.fronts or self.rears, w) end
 	local share = spec.frontTorque or 0
 	if spec.drive == "RWD" then share = 0 elseif spec.drive == "FWD" then share = 1 end
 	self.frontShare = share
@@ -278,6 +282,7 @@ function Physics:reset()
 	p.mix, p.feet, p.want, p.aim, p.aimRate, p.side, p.loss, p.angle, p.rim, p.over, p.yank, p.held, p.more, p.dig, p.foot, p.brake, p.melt, p.late, p.keep = 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, false, 0, 0, 0, 0, 0, 0, 0
 	local k = self.climb
 	k.n, k.turn, k.steep, k.dig, k.still, k.wall, k.bite, k.rough, k.hold, k.extra, k.away, k.down, k.face = self.up, ZERO, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, false
+	k.alert, k.near, k.grope = 25, false, 0
 	self.fresh = true
 end
 
@@ -287,6 +292,7 @@ end
 function Physics:begin(dt, pos, right, up, back, vel, ang)
 	-- pos is the chassis center; vel is the velocity at the chassis center
 	self.right, self.up, self.back = right, up, back
+	self.frameTime = dt
 	local com = self.com
 	local off = right * com.x + up * com.y + back * com.z
 	self.pos = pos + off
@@ -406,14 +412,15 @@ local function chooseGear(self, dt, forward, input)
 			return
 		end
 		if self.sinceShift < 0.35 then return end
+		local time = spec.slide.shift or spec.shiftTime
 		if p.donut then
 			local to = 1
 			while to < last and (self.spec.slide.donut * 2 + 10) / R * self.gearRatio[to] > self.redline * 0.95 do to += 1 end
-			if to ~= g then self.shiftTo, self.shiftLeft, self.shiftUp = to, spec.shiftTime, to > g end
+			if to ~= g then self.shiftTo, self.shiftLeft, self.shiftUp = to, time, to > g end
 			return
 		end
-		if g < last and rim * self.gearRatio[g] > self.redline * 0.96 then self.shiftTo, self.shiftLeft, self.shiftUp = g + 1, spec.shiftTime, true
-		elseif g > 1 and rim * self.gearRatio[g - 1] < self.redline * 0.8 then self.shiftTo, self.shiftLeft, self.shiftUp = g - 1, spec.shiftTime, false end
+		if g < last and rim * self.gearRatio[g] > self.redline * 0.96 then self.shiftTo, self.shiftLeft, self.shiftUp = g + 1, time, true
+		elseif g > 1 and rim * self.gearRatio[g - 1] < self.redline * 0.8 then self.shiftTo, self.shiftLeft, self.shiftUp = g - 1, time, false end
 		return
 	end
 	if spec.gearbox == "CVT" then
@@ -493,6 +500,7 @@ local function planSlide(self, dt, steerIn, gas, hand, forward, speed, grounded)
 	local function on(road, ground) return road + (ground - road) * loose end
 
 	local want, asked = 0, false
+	local part, done = 1, math.rad(5)              -- how much of the steering the driver takes; below this angle a slide is over
 	p.pulled = false
 	if hand > 0.3 then
 		asked = true
@@ -503,6 +511,8 @@ local function planSlide(self, dt, steerIn, gas, hand, forward, speed, grounded)
 		local a = sl.power * loose * smooth(0.3, 0.8, stick) * self.throttle
 		asked = a > 3
 		want = math.rad(a) * sign(steerIn)
+		-- a tail that is only a little out turns a car less than tires that simply grip, so the driver takes over bit by bit
+		part, done = smooth(sl.powerFrom, sl.powerFull, a), max(done, abs(want) + math.rad(1.5))
 	end
 	p.want = want
 	-- let go of DERRAPE with the stick still in the turn (see slideHands)
@@ -513,8 +523,8 @@ local function planSlide(self, dt, steerIn, gas, hand, forward, speed, grounded)
 	local slow = smooth(sl.from, sl.from + 8, speed)
 	-- also catches a slide nobody asked for
 	local lost = out > math.rad(on(sl.catch, sl.catch * 1.5)) and speed > 20
-	local busy = p.mix > 0 and (out > math.rad(8) or abs(p.aim) > math.rad(5))
-	local goal = (able and (asked or lost or busy)) and slow or 0
+	local busy = p.mix > 0 and (out > math.rad(8) or abs(p.aim) > done)
+	local goal = not able and 0 or (lost or busy) and slow or asked and slow * part or 0
 	if p.mix <= 0 then p.aim, p.aimRate = p.angle, 0 end
 	p.mix = approach(p.mix, goal, dt * (goal > p.mix and 9 or 4))
 
@@ -542,6 +552,8 @@ local function planSlide(self, dt, steerIn, gas, hand, forward, speed, grounded)
 		if p.donut and gas > 0.05 then p.feet = 1 end
 		-- in a donut the front brakes hold the car on the spot while the rear wheels spin
 		p.brake = p.donut and sl.lineLock * clamp((speed - sl.donut * 0.6) / 8, 0, 1) or 0
+		-- a gentle slide pushes a tail-heavy car on and on: the left foot keeps the speed down
+		if sl.trail and not p.donut then p.brake = sl.trail * clamp((speed - target) / 8, 0, 1) end
 	else
 		p.brake = 0
 		-- on the gas alone the wheels may spin until the tail is out as far as wanted (see traction control)
@@ -694,10 +706,30 @@ function Physics:lookAhead(ray)
 	local sinA = slope * cosA
 	local floorToo = ahead.y < -0.25                   -- nose down: the flat ground below counts as well
 	k.normal, k.face = up * cosA - ahead * sinA, false
-	local function column(hub, R)
+	k.raise = c.heave and max(c.heave, v * slope + 1) or nil     -- a heavy car is lifted at that speed, not thrown
+	-- a body that sticks out in front of the tires has to come up in time as well (`clear` = the gap it keeps)
+	local leading = self.gear ~= -1
+	local shell = c.clear and self.shell
+	local nose, gain = 0, 1
+	if shell then
+		nose = leading and self.zf - shell.front or shell.rear - self.zr
+		gain = self.wheelbase / (self.wheelbase + nose)         -- lifting the axle lifts the nose a little more
+	end
+	-- slow on natural ground: a long car looks up as well, a rock can hang over it
+	local slow = shell ~= nil and shell ~= false and v < 15 and (k.alert > 0 or k.near)
+	k.near = false
+	-- (hub = center of the tire; `high` = where that is, from the chassis center, for the tires with a nose in front of them)
+	local function column(hub, R, high)
 		local reach = R * sinA + c.tall / slope
 		local most = -R / cosA + reach * slope
-		local lift, name, best, step = 0, nil, nil, 0
+		local under = high and shell.bottom - high - c.clear or 0
+		if high then
+			local top = c.tall - R
+			reach = max(reach, nose + max(top - under, 0) * gain / slope)
+			most = max(most, top)
+		end
+		-- (a bumper can meet a ledge that passes between two of the rays: then the edge is looked for all the same)
+		local lift, name, best, step, body = shell and -1.2 or 0, nil, nil, 0, false
 		-- how much higher the hub has to be to pass over the ground in that direction on such a ramp
 		local function look(a)
 			local ca, sa = cos(a), sin(a)
@@ -705,57 +737,150 @@ function Physics:lookAhead(ray)
 			if not t or not (wild or floorToo) then return -huge end
 			local x, y = t * ca, min(t * sa, most)
 			if wild and x < R + 0.7 and a > -0.3 then k.face = true end
+			if wild then k.near = true end
 			if bike and wall and wall.y < 0.7 then
 				-- a car has a second wheel out there; a bike meets a wall at an angle with one, so the distance that
 				-- counts is the one square to the wall
 				local flat = sqrt((wall.x * wall.x + wall.z * wall.z) * (ahead.x * ahead.x + ahead.z * ahead.z))
 				x *= clamp(-(wall.x * ahead.x + wall.z * ahead.z) / max(flat, 1e-3), 0.7, 1)
 			end
-			return y - (x < R * sinA and -sqrt(R * R - x * x) or -R / cosA + x * slope), kind
+			local over = y - (x < R * sinA and -sqrt(R * R - x * x) or -R / cosA + x * slope)
+			if high then
+				local b = (y - under) * gain - max(x - nose, 0) * slope
+				if b > over then return b, kind, true end
+			end
+			return over, kind, false
 		end
 		local near = -huge
 		for j, a in ipairs(FAN) do
-			local l, kind = look(a)
+			local l, kind, b = look(a)
 			near = max(near, l)
-			if l > lift then lift, name, best, step = l, kind, a, STEP[j] end
-			if j == 2 and near < -1.2 then break end      -- nothing steep in sight
+			if l > lift then lift, name, best, step, body = l, kind, a, STEP[j], b end
+			if j == 2 and near < -1.2 and not slow then break end      -- nothing steep in sight
 		end
 		if best then
 			-- where exactly is the edge?
 			for _ = 1, 3 do
 				step /= 2
-				local l, kind = look(best + step)
-				if l > lift then lift, name, best = l, kind, best + step end
+				local l, kind, b = look(best + step)
+				if l > lift then lift, name, best, body = l, kind, best + step, b end
 			end
 		end
-		return lift, name
+		return max(lift, 0), name, body
 	end
 	-- in front of each leading tire, and between the two
-	local hubs, n, R = ZERO, 0, 0
-	local leading = self.gear ~= -1
+	local hubs, n, R, high = ZERO, 0, 0, 0
+	local highest = 0
 	for i, w in ipairs(W) do
-		w.lift = 0
+		w.lift, w.liftBy = 0, nil
 		if w.front == leading then
 			local hub = self:castPose(i) - up * w.s
-			w.lift, w.liftOn = column(hub, w.radius)
+			local at = w.y + w.bump - w.s
+			local body
+			w.lift, w.liftOn, body = column(hub, w.radius, shell and at or nil)
+			if body then w.liftBy = up end                 -- the body needs it, not the tire: straight up, not along the ramp
 			hubs += hub
 			n += 1
 			R = w.radius
+			high += at
+			highest = max(highest, w.lift)
 		end
 	end
-	if n < 2 then return end
-	local mid, on = column(hubs / n, R)
+	if n > 1 then
+		local mid, on, body = column(hubs / n, R, shell and high / n or nil)
+		for _, w in ipairs(W) do
+			if w.front == leading and mid > w.lift then w.lift, w.liftOn, w.liftBy = mid, on, body and up or nil end
+		end
+		highest = max(highest, mid)
+	end
+	if shell then
+		-- stuck with the nose against a rock that none of these rays met: it feels its way up, slowly
+		local rock = k.dig > 0 and self:blocked(ray, leading)
+		local dt = self.frameTime
+		k.grope = rock and clamp(k.grope + (4 - dot(self.vel + cross(self.ang, hubs / n - self.pp), up)) * dt, 0, 0.6) or max(k.grope - dt * 2, 0)
+		if k.grope > 0 then
+			for _, w in ipairs(W) do
+				if w.front == leading and k.grope > w.lift then w.lift, w.liftOn, w.liftBy = k.grope, "dirt", up end
+			end
+			highest = max(highest, k.grope)
+		end
+		-- what the nose went over still has to pass under the belly, the wheels that follow and the tail
+		k.alert = highest > 0.03 and shell.rear - shell.front or max(k.alert - v * self.frameTime, 0)
+		if k.alert > 0 or k.steep > 0 then
+			for i, w in ipairs(W) do
+				if w.front ~= leading then w.lift, w.liftOn = column(self:castPose(i) - up * w.s, w.radius, nil) end
+			end
+			self:clearBelow(ray, leading)
+		end
+	end
+end
+
+-- Is there rock right in front of the body?
+function Physics:blocked(ray, leading)
+	local shell, com = self.shell, self.com
+	local up, right, back = self.pu, self.pr, self.pb
+	local ahead = leading and -back or back
+	local face = leading and shell.front + 1 or shell.rear - 1
+	for _, y in ipairs({ 0.15, 1.1, 2.2 }) do
+		for _, x in ipairs({ -0.95, -0.4, 0.4, 0.95 }) do
+			local from = self.pp + right * (x * shell.half - com.x) + up * (shell.bottom + y - com.y) + back * (face - com.z)
+			local t, _, wild = ray(from, ahead, 2)
+			if t and wild then return true end
+		end
+	end
+	return false
+end
+
+-- A long body on uneven ground: does the ground come up under its belly or its tail? Then the axles stand higher.
+function Physics:clearBelow(ray, leading)
+	local shell, W, com = self.shell, self.wheels, self.com
+	local gap = self.spec.climb.clear + 0.6 * self.climb.dig      -- stuck: it stands taller, until the tires carry it again
+	local up, right, back = self.pu, self.pr, self.pb
+	local START = 2.4                                      -- the rays start this far above the underside
+	local function deep(x, y, z, any)
+		local from = self.pp + right * (x - com.x) + up * (y + START - com.y) + back * (z - com.z)
+		local t, kind, wild = ray(from, -up, START + gap)
+		local d = t and (wild or any) and START + gap - t or 0
+		if d > 1.6 then return 0, nil end                   -- that is no ground it could stand on
+		return d, kind
+	end
+	local L, zf, zr = self.wheelbase, self.zf, self.zr
+	local trailing, ahead = 0, 0
+	local on
+	-- the end that follows (at the foot of a mountain that is the road it comes from: it counts too)
+	local z = leading and shell.rear or shell.front
+	local far = leading and z - zr or zf - z
+	if far > 0 then
+		for _, x in ipairs({ -shell.half, shell.half }) do
+			local d, kind = deep(x, shell.bottom, z, true)
+			d *= L / (L + far)
+			if d > trailing then trailing, on = d, kind end
+		end
+	end
+	-- between the axles
+	for _, part in ipairs({ 0.2, 0.5, 0.8 }) do
+		for x = -0.5, 0.5 do
+			local d, kind = deep(x * shell.half, shell.belly, zf + L * part)
+			if d > 0 then
+				on = on or kind
+				ahead, trailing = max(ahead, d), max(trailing, d)
+			end
+		end
+	end
 	for _, w in ipairs(W) do
-		if w.front == leading and mid > w.lift then w.lift, w.liftOn = mid, on end
+		local need = w.front == leading and ahead or trailing
+		if need > w.lift then w.lift, w.liftOn, w.liftBy = need, on, up end
 	end
 end
 
 -- For climbers instead of setGround: the real ground, or the ramp when that is higher
 function Physics:feel(i, distance, point, normal, surfaceName, groundVel, wild)
 	local w, k = self.wheels[i], self.climb
+	w.raise = nil
 	if w.lift > 0.03 and (not distance or w.s - w.lift < distance) then
+		w.raise = k.raise
 		distance = w.s - w.lift
-		normal = k.normal
+		normal = w.liftBy or k.normal
 		point = self:castPose(i) - self.pu * distance - normal * w.radius
 		surfaceName, groundVel, wild = w.liftOn or "dirt", nil, true
 	end
@@ -767,6 +892,7 @@ local function planClimb(self, dt, gas, hand, speed)
 	-- the plane under the car, from the four places the tires stand on (or would)
 	local f, b, l, r, lies, wild, near, lifted = ZERO, ZERO, ZERO, ZERO, ZERO, 0, 0, 0
 	local least, most = 1, 0
+	local nf, nr = #self.fronts, #self.rears
 	for _, w in ipairs(self.wheels) do
 		local squeezed = w.contact and clamp(w.s / w.travel, 0, 1) or 0
 		least, most = min(least, squeezed), max(most, squeezed)
@@ -780,8 +906,8 @@ local function planClimb(self, dt, gas, hand, speed)
 		else
 			at = self.pp + self.pr * (w.x - self.com.x) + self.pu * (w.y - w.droop - w.radius - self.com.y) + self.pb * (w.z - self.com.z)
 		end
-		if w.front then f += at else b += at end
-		if w.x < 0 then l += at else r += at end
+		if w.front then f += at / nf else b += at / nr end
+		if w.x < -0.5 then l += at elseif w.x > 0.5 then r += at end      -- (three wheels: the one in the middle is on neither side)
 	end
 	if near > 0 then
 		local n, was = nil, k.n
@@ -809,7 +935,7 @@ local function planClimb(self, dt, gas, hand, speed)
 	end
 	k.steep = approach(k.steep, want, dt * (want > k.steep and 8 or 4))
 	-- gas on and hardly moving for a moment: it digs in harder and harder until it moves again
-	local stuck = (wild > 0 or k.face) and gas > 0.3 and speed < c.crawl and hand < 0.1
+	local stuck = (wild > 0 or k.face or k.near and c.clear ~= nil) and gas > 0.3 and speed < c.crawl and hand < 0.1
 	k.still = stuck and k.still + dt or 0
 	k.dig = approach(k.dig, k.still > 0.25 and 1 or 0, dt * (stuck and 2 or hand > 0.1 and 4 or 0.3 + 2.5 * smooth(c.crawl, c.crawl * 2, speed)))
 	k.bite = max(k.steep, k.dig)
@@ -1056,6 +1182,8 @@ function Physics:step(dt, input)
 	local nd = #driven
 	local tcsOn = help > 0.2 or false
 	local rollC = spec.rollCenter or 0.3
+	-- in a slide a lift kit doesn't make it tip more: it would rock on its two outer wheels all the way through
+	if pilot then rollC += spec.raised * pilot.mix end
 	local isBike = spec.bike
 	local latAcc, longAcc = 0, 0
 	local tcsActive, absActive = false, false
@@ -1121,6 +1249,7 @@ function Physics:step(dt, input)
 				local wheelV = hubV + up * (w.wv - mv) - gv
 				local rate = -dot(wheelV, normal) / max(dot(normal, up), 0.3)
 				N = w.kt * squash + w.ct * rate
+				if w.raise then N = min(N, w.N0 * (1 + 0.5 * (w.raise - mv))) end
 				if N < 0 then N = 0 elseif N > w.maxN then N = w.maxN end
 			end
 			w.N = N
@@ -1398,6 +1527,18 @@ function Physics:step(dt, input)
 				w.brakeCut = 1
 			end
 			w.spin = (w.spin + w.omega * h) % TURN
+		end
+		if locked > 0 and spec.climb.spool then
+			-- low range with everything locked: all the wheels turn together, also those that are not driven otherwise.
+			-- So the ones that carry the weight get the power, and one in the air doesn't take it
+			local sum, all = 0, 0
+			for _, w in ipairs(W) do
+				local j = w.J / w.radius
+				sum += w.omega * j
+				all += j / w.radius
+			end
+			local together, how = sum / all, min(1, locked * locked * h * 240)
+			for _, w in ipairs(W) do w.omega += (together / w.radius - w.omega) * how end
 		end
 
 		-- traction control: ease the gas while the driven wheels spin
