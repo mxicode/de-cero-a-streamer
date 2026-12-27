@@ -42,7 +42,7 @@ stand-in) and works out where everything lands, so it can be checked and seen wi
 | `letters` | no script writes a symbol that phones show as an empty box (the X, the menu lines, small arrows...): those are drawn with `src/shared/Icons.luau` |
 | `clips` | a clip that is ready, in the EN VIVO panel: recording, closing with the X, closing by itself, sharing, saving, saying no, no answer, a clip that is gone, the list 🎬, AUTO. And the chat: always full, no message cut in half |
 | `fingers` | the button that slides to steer (it has to turn exactly as in version 179) and stays there whatever is chosen in the window CONTROLES, pedals, NITRO held and tapped, sliding from one to another, looking around, small buttons, windows on top of the pedals, the window CONTROLES and what it sends to the server, vibration, keyboard and gamepad |
-| `numbers` | the speed, the gear and the percent on NITRO change all the time: the one that shows always had time to be drawn (a phone shows an empty label right after its text changes, see `Ui.steady`), and it is right |
+| `numbers` | the speed, the gear and the percent on NITRO change all the time: the one that shows always had time to be drawn (phones seem to show a label empty right after its text changes, see `Ui.steady`), and it is right |
 | `places` | every device with every combination of options: nothing on top of anything else, nothing off the screen, everything big enough for a thumb, and the chat as big as it can be |
 | `flames` | while the nitro burns, the game's real camera shows the fire of every vehicle above the gauges, on every device and at any speed |
 | `sizes` | the plan alone on thousands of screen sizes, held either way, with every option: no overlaps, nothing squeezed |
