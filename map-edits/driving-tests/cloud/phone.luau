@@ -85,7 +85,8 @@ check(client.dash.line.Visible == false, "checkup line hidden at first")
 client.dash.checkup = true run(1.2)
 print("checkup line: " .. client.dash.line.Text)
 check(string.find(client.dash.line.Text, "error 0%.0") ~= nil and string.find(client.dash.line.Text, "propio") ~= nil, "checkup line has its numbers")
-check(string.find(client.dash.line.Text, "^v16 ") ~= nil, "it says which version of the driving this is")
+local version = string.match(SRC["src/place/StarterPlayer/StarterPlayerScripts/vehicle client.client.luau"], "Vehicle client (v%d+)")
+check(version ~= nil and string.find(client.dash.line.Text, "^" .. version .. " ") ~= nil, "it says which version of the driving this is")
 
 -- the window CONTROLES, all the way to the server and back
 local options = client.options
