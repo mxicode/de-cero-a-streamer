@@ -83,6 +83,8 @@ and everything else that is built works as for the other vehicles, and vehicles 
 - Ahead of the front tires a few rays look for steep ground; the nose starts to rise in time, as if a ramp led up to it.
 - On the slope the tires bite, low range carries part of the weight, all four wheels turn together and the car stays
   square to the slope. Stopped, it stays parked; downhill without gas the engine holds it back.
+- On uneven ground, where the springs are squeezed very differently or a tire hangs in the air, the wheels turn together
+  too and may spin. Otherwise traction control cuts the engine at every bump.
 - Gas on and still not moving: after a moment it digs in harder until it moves.
 
 | In `climb` | What it does |
@@ -94,6 +96,7 @@ and everything else that is built works as for the other vehicles, and vehicles 
 | `down` | speed it holds downhill without gas |
 | `ramp`, `rise`, `flat` | the ramp the nose follows: steepest (degrees), how fast it lifts the car (higher = harder knocks), flattest |
 | `follow`, `square`, `calm` | how fast the car takes the angle of the ground, and how firmly it stays square to it |
+| `lock`, `spin` | how firmly the four wheels turn together, and how much they may spin (1 = as on the road) |
 | `crawl`, `digPush`, `digHold` | under which speed it counts as stuck, and how hard it digs in then |
 
 After a change run `cloud/climb.luau` for that vehicle on all four hills, and `smoke.luau`. To let another vehicle climb,

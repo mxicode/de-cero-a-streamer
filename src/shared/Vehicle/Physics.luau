@@ -105,7 +105,7 @@ function Physics.new(spec, wheels)
 	-- the driver in a slide (only vehicles with a `slide` part in their sheet)
 	self.pilot = { mix = 0, feet = 0, want = 0, aim = 0, aimRate = 0, side = 0, loss = 0, loose = 0, speedAsked = 0, angle = 0, rim = 0, over = 0, yank = 0, held = false, donut = false, pulled = false, more = 0, spin = 1, dig = 0, foot = 0, brake = 0, melt = 0, late = 0, keep = 0 }
 	-- steep ground (only vehicles with a `climb` part in their sheet)
-	self.climb = { n = WORLD_UP, turn = ZERO, steep = 0, dig = 0, still = 0, bite = 0, hold = 0, extra = 0, away = 0, down = 0, normal = WORLD_UP, face = false }
+	self.climb = { n = WORLD_UP, turn = ZERO, steep = 0, dig = 0, still = 0, bite = 0, rough = 0, hold = 0, extra = 0, away = 0, down = 0, normal = WORLD_UP, face = false }
 	self.throttle, self.brake, self.hand, self.burn = 0, 0, 0, false
 	self.abs, self.tcs, self.esc = false, false, false
 	self.cut = 1               -- engine cut from traction / stability control
@@ -274,7 +274,7 @@ function Physics:reset()
 	local p = self.pilot
 	p.mix, p.feet, p.want, p.aim, p.aimRate, p.side, p.loss, p.angle, p.rim, p.over, p.yank, p.held, p.more, p.dig, p.foot, p.brake, p.melt, p.late, p.keep = 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, false, 0, 0, 0, 0, 0, 0, 0
 	local k = self.climb
-	k.n, k.turn, k.steep, k.dig, k.still, k.bite, k.hold, k.extra, k.away, k.down, k.face = self.up, ZERO, 0, 0, 0, 0, 0, 0, 0, 0, false
+	k.n, k.turn, k.steep, k.dig, k.still, k.bite, k.rough, k.hold, k.extra, k.away, k.down, k.face = self.up, ZERO, 0, 0, 0, 0, 0, 0, 0, 0, 0, false
 	self.fresh = true
 end
 
@@ -657,7 +657,8 @@ end
 --   lookAhead: a ledge taller than the tire is a wall to a wheel. The car looks for steep ground ahead and its nose
 --              starts to rise in time, as if a ramp led up to it.
 --   planClimb: on a steep slope the tires bite into the ground as if the car weighed as much on it as on flat ground, low
---              range pushes harder, the four wheels turn together and the car stays square to the slope.
+--              range pushes harder, the four wheels turn together and the car stays square to the slope. On uneven ground,
+--              with tires light or in the air one after the other, the wheels turn together too.
 ---------------------------------------------------------------------
 -- Once per frame, between `begin` and the wheels: how far does each corner have to rise to get over what is ahead?
 -- `ray(from, direction, length)` answers the distance to the ground in that direction, the kind of ground and whether it
@@ -741,7 +742,10 @@ local function planClimb(self, dt, gas, hand, speed)
 	local c, k, g = self.spec.climb, self.climb, self.spec.gravity
 	-- the plane under the car, from the four places the tires stand on (or would)
 	local f, b, l, r, wild, near, lifted = ZERO, ZERO, ZERO, ZERO, 0, 0, 0
+	local least, most = 1, 0
 	for _, w in ipairs(self.wheels) do
+		local squeezed = w.contact and clamp(w.s / w.travel, 0, 1) or 0
+		least, most = min(least, squeezed), max(most, squeezed)
 		local at
 		if w.bHit then
 			at = w.bP
@@ -777,6 +781,9 @@ local function planClimb(self, dt, gas, hand, speed)
 	k.still = stuck and k.still + dt or 0
 	k.dig = approach(k.dig, k.still > 0.25 and 1 or 0, dt * (stuck and 2 or hand > 0.1 and 4 or 0.3 + 2.5 * smooth(c.crawl, c.crawl * 2, speed)))
 	k.bite = max(k.steep, k.dig)
+	-- uneven ground at climbing speed: springs squeezed very differently, or a tire in the air
+	local uneven = (wild > 0 and gas > 0.05 and hand < 0.1) and smooth(0.1, 0.3, most - least) * (1 - smooth(c.pace * 0.7, c.pace * 1.1, speed)) or 0
+	k.rough = approach(k.rough, uneven, dt * (uneven > k.rough and 10 or hand > 0.1 and 6 or 1.5))
 	-- the tires bite: pulled onto the slope as hard as the slope takes weight off them
 	k.hold = g * (c.hold * (1 - clamp(k.n.y, 0, 1)) * k.steep + c.digHold * k.dig)
 	-- low range: carries the car's weight up the slope, up to climbing speed
@@ -884,6 +891,7 @@ function Physics:step(dt, input)
 	local bite = climb and climb.bite or 0
 	local pilot = spec.slide and planSlide(self, dt, clamp(input.steer or 0, -1, 1), gas, hand, forward, speed, grounded) or nil
 	if pilot then help *= 1 - pilot.mix end
+	local locked = climb and max(bite, climb.rough * (pilot and 1 - pilot.mix or 1)) or 0       -- all four wheels turn together
 
 	-- STEERING. At walking speed the wheel angle follows the stick. At speed the front tires are pointed so the
 	-- stick asks for grip: full stick = the tire's best slip angle, never far past it. Because the angle is
@@ -1175,7 +1183,7 @@ function Physics:step(dt, input)
 		-- limited-slip: some torque moves from the faster wheel to the slower one
 		local lsd = spec.lsd or 0.3
 		if sliding3 and spec.slide.axle then lsd += (spec.slide.axle - lsd) * pilot.feet end     -- both rear wheels turn together
-		if bite > 0 then lsd = max(lsd, spec.climb.lock * bite) end                              -- all four turn together
+		if locked > 0 then lsd = max(lsd, spec.climb.lock * locked) end
 		for _, w in ipairs(driven) do
 			local diff = wheelSpeed - w.omega * w.gearing
 			w.Td = axleT * w.sh * w.gearing / max(burnShare, 1e-6)
@@ -1333,7 +1341,7 @@ function Physics:step(dt, input)
 
 		-- traction control: ease the gas while the driven wheels spin
 		local spinLimit = (pilot and pilot.mix > 0.3) and pilot.spin or spec.tcsSlip
-		if bite > 0 then spinLimit += (spec.climb.spin - spinLimit) * bite end
+		if locked > 0 then spinLimit += (spec.climb.spin - spinLimit) * locked end
 		if (tcsOn or spinLimit ~= spec.tcsSlip) and not burn and worstSpin > spinLimit then
 			tcsActive = spinLimit == spec.tcsSlip
 			self.cut = max(0.12, self.cut - h * 16 * min(3, worstSpin - spinLimit + 0.2))
