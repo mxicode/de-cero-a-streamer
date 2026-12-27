@@ -74,6 +74,8 @@ cars push each other, how it feels) has to be tried in the game.
 | `rewards.luau` | which jumps and donuts the stream pays for |
 | `tricks.luau` | the motorcycle's tricks: on the back wheel down a road, how the rider holds on, the view over the handlebars (`WHAT=wheelie`); turning over off the ramps (`WHAT=flips ROUTES=Jump,BigRamp,Motocross`, `PRESS=always` = button held all the way); the button held over the dunes, the sierra and the Cerro (`WHAT=wild`). It prints what the stream said and paid |
 | `garage.luau` | puts garage upgrades on a vehicle with the garage's own code and returns the vehicle as a file, to look at it outside Roblox (how to: top of the file) |
+| `inplace.luau` (on its own) | the scripts inside a saved version of the place: every module loads, every vehicle gets prepared, no loose parts |
+| `recordings.luau` (on its own) | may the game play its recordings? Roblox's engine loads every one named in the modules and says why it refuses one; made-up ones have to be refused |
 | `rig_check.luau` (with `bundle.py`) | that putting wheels and arms on joints moves nothing |
 | `trace.luau` | one vehicle on one route, frame by frame, to find out why something happened |
 | `drive_map.luau` (with `bundle.py`) | the physics alone on the real map, without the game's scripts |
