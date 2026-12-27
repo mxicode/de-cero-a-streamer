@@ -1,12 +1,13 @@
 -- Pictures of the driving screen on many devices:   lune run looks.luau <repo> <out.json> [KEY=VALUE ...]
---   DEVICES=iphone16pro,ipad   STATE=drive,rest,nitro,bike,arrows,left,big,options,clip,clips,menu,mission,walk,store,first   BACK=<picture behind>
+--   DEVICES=iphone16pro,ipad   STATE=drive,rest,nitro,bike,tilt,left,big,small,pill,options,clip,clips,menu,mission,walk,store,first   BACK=<picture behind>
 -- then:   node draw.js <out.json> <folder> [scale] [font folder]
 local process = require("@lune/process")
 local Stage = require("./stage")
+local Vector3 = require("@lune/roblox").Vector3
 local Gui = Stage.Gui
 local OPT = {}
 for i = 3, #process.args do local k, v = string.match(process.args[i], "^(%w+)=(.*)$") OPT[k] = v end
-local CHOICE = { arrows = "direccion=flechas", left = "lado=derecha", leftclip = "lado=derecha", big = "tamano=grande", small = "tamano=chico" }
+local CHOICE = { tilt = "direccion=inclinar", left = "lado=derecha", leftclip = "lado=derecha", big = "tamano=grande", small = "tamano=chico" }
 local out, errors = {}, 0
 for name in string.gmatch(OPT.DEVICES or "iphone16pro", "[^,]+") do
 	for state in string.gmatch(OPT.STATE or "drive", "[^,]+") do
@@ -28,10 +29,12 @@ for name in string.gmatch(OPT.DEVICES or "iphone16pro", "[^,]+") do
 			Gui.run(2)
 			if state == "clips" then s:tapOn(s.playerGui.StreamHUD:FindFirstChild("Clips", true)) end
 		end
+		if state == "pill" then s:tapOn(s.playerGui.StreamHUD:FindFirstChild("Mini", true)) end
 		local r = s.controls.rects
 		if r.Steer and state ~= "rest" and state ~= "options" and state ~= "clips" and state ~= "menu" then
 			s:finger(r.Gas.x + r.Gas.w / 2, r.Gas.y + r.Gas.h * 0.4)
-			s:finger(r.Steer.x + r.Steer.w * 0.78, r.Steer.y + 40)
+			if state == "tilt" then local a = math.rad(14) s.gravity = Vector3.new(-math.cos(a) * 9.3, -3, math.sin(a) * 9.3)
+			else s:finger(r.Thumb.x + r.Thumb.w * 0.68, r.Steer.y + r.Steer.h / 2) end
 			Gui.run(0.4)
 		end
 		if state == "mission" then

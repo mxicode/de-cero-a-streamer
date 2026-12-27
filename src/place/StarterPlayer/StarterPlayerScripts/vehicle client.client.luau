@@ -1,29 +1,30 @@
 --[[
-  DE CERO A STREAMER - Vehicle client v15 - real driving
+  DE CERO A STREAMER - Vehicle client v16 - real driving
 
   WHERE IT GOES: StarterPlayer > StarterPlayerScripts > "vehicle client" (LocalScript).
   The driving itself is in ReplicatedStorage > Shared > Vehicle:
       Physics   suspension, tires, engine, gearbox, brakes (the simulation)   Specs    the design sheet of each vehicle
       Rig       joints of the wheels and suspension arms                      Drive    moves your vehicle
       Controls  phone, keyboard, gamepad                                      Camera   chase camera
-      Cockpit   how the wheel, pedals and buttons look   Ui  colors, layout   Options  the window CONTROLES
+      Cockpit   how the pedals and buttons look          Ui  colors, layout   Options  the window CONTROLES
       Dash      gauges                                   Haptics  vibration   Effects  engine, tires, smoke, skid marks
       Others    everybody else's vehicles                                     Setup    server side
   This script puts them together: getting on and off, nitro, garage extras, messages, MOTO / TROCA buttons.
 
   CONTROLS
   - Phone (appear only while driving)
-      bottom left  = steering wheel (a handlebar on the motorcycle and the quad): slide the thumb, further turns harder
+      bottom left  = a small button that slides from side to side: further turns harder. A thumb around it works too
       bottom right = ACELERAR and FRENO (hold FRENO when stopped to go in reverse; slide down on a pedal to ease it),
                      DERRAPE = handbrake for drifting (slide the thumb from the gas onto it), NITRO
-      above them   = camera, back on the road, and the gear: arrows or tilting instead of the wheel, how fast it
-                     turns, size, wheel on the right, vibration. vehicleServer keeps it for the next visit
+      above them   = camera, back on the road, and the gear: tilting the phone instead of the button, how fast it
+                     turns, size, steering on the right, vibration. vehicleServer keeps it for the next visit
       drag anywhere else = look around     BAJAR = get off
   - PC: W S A D or arrows, Space handbrake, F get off, Shift or N nitro, V camera, B look back, R / Q shift by hand,
         T back on the road, H L M garage extras, right mouse button looks around
   - Gamepad: triggers and left stick, A handbrake, X nitro, Y get off, RB / LB shift, right stick look, R3 camera
 
-  v15: new driving screen: a wheel that turns, pedals, drawn icons (the phone has no letters for some of the old ones),
+  v16: the steering is the sliding button again, much smaller, and the stream chat gets the room.
+  v15: new driving screen: pedals, drawn icons (the phone has no letters for some of the old ones),
        better gauges, vibration, and the window CONTROLES.
   v14: the motorcycle slides and climbs like the Razers.
   v13: the Razers climb any natural ground (see CLIMBING in Physics); the camera looks along the slope.
@@ -119,15 +120,21 @@ tpad.PaddingLeft, tpad.PaddingRight = UDim.new(0, 10), UDim.new(0, 10)
 tpad.PaddingTop, tpad.PaddingBottom = UDim.new(0, 4), UDim.new(0, 4)
 tpad.Parent = toastLabel
 toastLabel.Parent = gui
--- up in the sky, where it covers nothing; during a mission its text and clock are there, so under them
+-- up in the sky, where it covers nothing. During a mission its text and clock are there: then with the mission's messages
 local function placeToast()
 	local c = workspace.CurrentCamera
 	if not c then return end
 	local sky = Ui.sky(gui.AbsoluteSize.X > 50 and gui.AbsoluteSize.X or c.ViewportSize.X, c.ViewportSize)
 	local mission = playerGui:FindFirstChild("MissionHUD")
 	local status = mission and mission:FindFirstChild("Status")
-	toastLabel.Position = UDim2.new(0, sky.x, 0, sky.y + (status and status.Visible and 98 or 26))
-	toastLabel.Size = UDim2.new(0, sky.w, 0, 46)
+	local stack = playerGui:FindFirstChild("MissionMessages") and playerGui.MissionMessages:FindFirstChild("Toasts")
+	if status and status.Visible and stack then
+		toastLabel.AnchorPoint, toastLabel.Size = Vector2.zero, UDim2.new(1, 0, 0, 40)
+		toastLabel.LayoutOrder, toastLabel.Parent = -1, stack
+	else
+		toastLabel.AnchorPoint, toastLabel.Size = Vector2.new(0.5, 0), UDim2.fromOffset(sky.w, 46 * sky.k)
+		toastLabel.Position, toastLabel.Parent = UDim2.fromOffset(sky.x, sky.y + 26), gui
+	end
 end
 local toastId = 0
 local function toast(text, seconds)
@@ -186,15 +193,22 @@ local controls = Controls.new(screen, {
 })
 local dash = Dash.new(screen)
 
+local has = { nitro = false, mods = false } -- which buttons this vehicle needs; the chat and the messages use the room of the others
+local function needs(model)
+	local nitro = model:GetAttribute("NitroPower") ~= nil
+	local mods = model:GetAttribute("Corneta") == true or model:GetAttribute("Estrobos") == true or model:GetAttribute("Bocinas") == true
+	local new = nitro ~= has.nitro or mods ~= has.mods
+	has.nitro, has.mods = nitro, mods
+	return new
+end
 local function layout()
-	local size = screen.AbsoluteSize
+	local size, c = screen.AbsoluteSize, workspace.CurrentCamera
 	local W, H = size.X, size.Y
 	if W < 50 or H < 50 then
-		local c = workspace.CurrentCamera
 		if not c then return end
 		W, H = c.ViewportSize.X, c.ViewportSize.Y - GuiService:GetGuiInset().Y
 	end
-	local plan = controls:layout(W, H)
+	local plan = controls:layout(W, H, c and Ui.chat(c.ViewportSize), has)
 	dash:place(plan.Dash)
 	options:fit(W, H)
 	placeToast()
@@ -221,6 +235,7 @@ player:GetAttributeChangedSignal("Controles"):Connect(recall)
 recall()
 layout()
 screen:GetPropertyChangedSignal("AbsoluteSize"):Connect(layout)
+if workspace.CurrentCamera then workspace.CurrentCamera:GetPropertyChangedSignal("ViewportSize"):Connect(layout) end
 
 ---------------------------------------------------------------------
 -- Nitro and Chuy's extras
@@ -285,10 +300,10 @@ local function hints(model)
 	if UserInputService.TouchEnabled then
 		if not hinted.phone then
 			hinted.phone = true
-			toast((options.choice.direccion == "volante" and "Pulgar en el volante y deslízalo · " or "") .. "Del ACELERADOR a DERRAPE para derrapar", 6)
+			toast((options.choice.direccion == "boton" and "Desliza el botón para dar vuelta · " or "") .. "Del ACELERADOR a DERRAPE para derrapar", 6)
 		elseif not hinted.gear then
 			hinted.gear = true
-			toast("¿Prefieres flechas o inclinar el celular? Toca el engrane", 5)
+			toast("¿Prefieres dar vuelta inclinando el celular? Toca el engrane", 5)
 		end
 		return
 	end
@@ -336,7 +351,7 @@ local function getOn(seat)
 	end
 	driving, lastSeat = model, seat
 	lastGas = 0
-	controls:vehicle(car.spec.bike ~= nil or car.spec.handlebar == true)
+	needs(model)
 	screen.Enabled = true
 	controls:show(true)
 	layout()
@@ -467,7 +482,7 @@ local function checkup(dt)
 	local sim, wheels = car.sim, {}
 	for i, w in ipairs(sim.wheels) do wheels[i] = w.contact and tostring(math.floor(w.s / w.travel * 100 + 0.5)) or "-" end
 	local heard, sounds = fx:loaded()
-	dash:report(string.format("v15 %s · %d fps · física %.1f ms · error %.2f %.2f máx %.1f · llantas %s · %s · %s · sonidos %d/%d",
+	dash:report(string.format("v16 %s · %d fps · física %.1f ms · error %.2f %.2f máx %.1f · llantas %s · %s · %s · sonidos %d/%d",
 		car.spec.name, math.floor(check.fps + 0.5), check.step * 1000, check.off, check.twist, check.worst, table.concat(wheels, " "),
 		sim.wheels[#sim.wheels].surfaceName, car.chassis.ReceiveAge == 0 and "propio" or "ajeno", heard, sounds))
 	check.worst = 0
@@ -485,6 +500,7 @@ RunService.PreSimulation:Connect(function(dt)
 		else
 			local input = {}
 			if driving then
+				if needs(model) then layout() end
 				input = controls:read(dt, { speed = car.sim.forward or 0, nitro = nitroText(model), charge = nitroLeft(model), mods = {
 					Corneta = model:GetAttribute("Corneta") == true, Estrobos = model:GetAttribute("Estrobos") == true, Bocinas = model:GetAttribute("Bocinas") == true,
 				} })

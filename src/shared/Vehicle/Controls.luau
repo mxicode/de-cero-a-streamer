@@ -1,16 +1,16 @@
 --[[
-  DE CERO A STREAMER - Controls: phone, keyboard and gamepad, turned into pedals and a steering wheel (client)
+  DE CERO A STREAMER - Controls: phone, keyboard and gamepad, turned into pedals and steering (client)
 
     local c = Controls.new(screenGui, { exit = f, camera = f, reset = f, mod = f(name), options = f, feel = f(kind) })
     c:show(true / false)
-    c:layout(width, height)
+    c:layout(width, height, chat, has)     chat = how far to the right the stream chat goes; has = see Ui.plan
     c:choose(choice)                 the player's options: direccion, sensibilidad, tamano, lado (see Options). Lay out after
-    c:vehicle(true / false)          true = a handlebar instead of a steering wheel (motorcycle, quad)
     local input = c:read(dt, { speed, mods = { Corneta = bool, ... }, nitro = "text" or nil, charge = 0..1 })
     local look = c:takeLook()        how much the player dragged the camera: { yaw, pitch, zoom, back }
 
-  PHONE  steering: a wheel that follows the thumb. Put the thumb near its middle and slide: straight is where it landed.
-         Touch it far to one side and it turns right away, like a key. (Or two arrow keys, or tilting the phone: options.)
+  PHONE  steering: a button that slides from side to side: the further from the middle, the harder it turns; a tap on an
+         arrow turns all the way. What is drawn is small, so the chat has room; the place that answers to the thumb is much
+         bigger (`Thumb` in Ui.plan) and goes on to the edges of the screen. (Or tilting the phone: options.)
          pedals: ACELERAR, FRENO, DERRAPE (handbrake; slide onto it from the gas to keep the power on and drift), NITRO.
          A thumb can slide from one to the next. Sliding down on the gas or the brake eases it off. Their touch areas go
          on to the edges of the screen. Drag anywhere else to look around.
@@ -63,8 +63,9 @@ local function walkingControls(on)
 end
 
 ---------------------------------------------------------------------
--- Steering feel: a thumb or a key is on or off, a steering wheel is not. The faster you go the calmer it turns.
+-- Steering feel: a thumb or a key is on or off, the front wheels are not. The faster you go the calmer they turn.
 ---------------------------------------------------------------------
+local FULL = 0.56 -- how far the thumb slides for full lock, in half widths of its place (`Thumb` in Ui.plan)
 function Controls.shape(x, target, dt, speed, analog)
 	local rate = target == 0 and 7 or (6 - 2.5 * math.clamp(speed / 110, 0, 1))
 	if x * target < 0 then rate = 9 end
@@ -72,10 +73,9 @@ function Controls.shape(x, target, dt, speed, analog)
 	if x < target then return math.min(target, x + rate * dt) end
 	return math.max(target, x - rate * dt)
 end
--- how far the thumb slid (1 = half the width of the wheel) to steering: the middle is for small corrections, full lock
--- comes at `full`
+-- where the thumb is, -1 .. 1 from side to side, to steering: the middle is for small corrections, full lock comes at `full`
 function Controls.padToSteer(offset, full)
-	local x = math.clamp((math.abs(offset) - 0.05) / (full or 0.57), 0, 1)
+	local x = math.clamp((math.abs(offset) - 0.06) / (full or FULL), 0, 1)
 	return math.sign(offset) * x ^ 1.25
 end
 -- the gas and the brake: full from the first touch; sliding down from there eases off, to 30% at the bottom of the pedal
@@ -100,7 +100,6 @@ function Controls.stickToSteer(v)
 end
 
 ---------------------------------------------------------------------
-local FULL = { volante = 0.57, inclinar = 0.57, flechas = 0.36 } -- slide for full lock, in half widths
 local SENSE = { suave = 1.35, normal = 1, rapida = 0.75 }
 local TILT = 26 -- degrees of tilting for full lock
 
@@ -111,7 +110,7 @@ function Controls.new(gui, actions)
 	self.touches = {}
 	self.look = { yaw = 0, pitch = 0, zoom = 0 }
 	self.on = false
-	self.choice = { direccion = "volante", sensibilidad = "normal", tamano = "normal", lado = "izquierda" }
+	self.choice = { direccion = "boton", sensibilidad = "normal", tamano = "normal", lado = "izquierda" }
 
 	local pad = Instance.new("Frame")
 	pad.Name = "Pad"
@@ -188,9 +187,9 @@ function Controls:down(name, on)
 	if b and b.look then b.look:set(on) end
 end
 
-function Controls:layout(W, H)
+function Controls:layout(W, H, chat, has)
 	self.W, self.H = W, H
-	local r = Ui.plan(W, H, self.pad.Visible, self.choice)
+	local r = Ui.plan(W, H, self.pad.Visible, self.choice, chat, has)
 	self.rects = r
 	if r.Steer then
 		for name, b in pairs(self.buttons) do Ui.place(b.button, r[name]) end
@@ -210,20 +209,13 @@ function Controls:draw()
 	end
 	for name, b in pairs(self.small) do b.look = Cockpit.round(b.button, r[name].w, b.icon) end
 	for _, m in ipairs(self.mods) do m.look = Cockpit.round(m.button, r.Mod1.w, m.icon, m.accent, m.text) end
-	local s = r.Steer
-	if not r.Wheel then self.wheel = Cockpit.arrows(self.steerPad, s.w, s.h)
-	else self.wheel = (self.bike and Cockpit.handlebar or Cockpit.wheel)(self.steerPad, r.Wheel.x - s.x, r.Wheel.y - s.y, r.Wheel.r) end
-	self.wheel:set(self.steer, false)
+	self.slider = Cockpit.slider(self.steerPad, r.Steer.w, r.Steer.h)
+	self.slider:set(self.steer, false)
 end
 function Controls:choose(choice)
 	for k, v in pairs(choice) do self.choice[k] = v end
 	table.clear(self.touches)
 	self.level = nil
-end
-function Controls:vehicle(bike)
-	if self.bike == bike then return end
-	self.bike = bike
-	if self.rects and self.rects.Steer then self:draw() end
 end
 
 ---------------------------------------------------------------------
@@ -273,8 +265,8 @@ function Controls:connect()
 		local at = Vector2.new(touch.Position.X, touch.Position.Y)
 		if self:covered(at) then return end
 		local role
-		-- (a finger on another button counts for that button only: the zones around the wheel and the pedals give way)
-		if not self:holding("steer") and (self:within(self.rects.Steer, at) or (not processed and self:near(at))) then role = "steer"
+		-- (a finger on another button counts for that button only: the zones around the steering and the pedals give way)
+		if not self:holding("steer") and self:steers(at, processed) then role = "steer"
 		elseif self:pedalAt(at, processed) then role = "pedals"
 		elseif not processed then role = "look" end
 		if role then self.touches[touch] = { role = role, last = at } end
@@ -306,11 +298,15 @@ function Controls:within(q, at, l, t, r, b)
 	local x, y = at.X - o.X, at.Y - o.Y
 	return x >= q.x - (l or 0) and x <= q.x + q.w + (r or 0) and y >= q.y - (t or 0) and y <= q.y + q.h + (b or 0)
 end
--- around the wheel: a bit above it, and everything between it and the edge of the screen
-function Controls:near(at)
-	local q = self.rects.Steer
-	local m = self.rects.unit * 0.42
-	return self:within(q, at, m + 60, m, m, 60)
+-- the thumb has all of its place, a bit around it, and everything between it and the edges of the screen
+function Controls:steers(at, processed)
+	if self.choice.direccion == "inclinar" then return false end
+	if self:within(self.rects.Steer, at) then return true end
+	local q = self.rects.Thumb
+	local m = q.h * 0.35
+	local l, r = m, m
+	if q.x + q.w / 2 < self.W / 2 then l += 60 else r += 60 end
+	return not processed and self:within(q, at, l, m, r, 60)
 end
 function Controls:pedalAt(at, strict)
 	local best, bd
@@ -407,11 +403,8 @@ function Controls:read(dt, info)
 			else
 				local at = Vector2.new(touch.Position.X, touch.Position.Y)
 				if t.role == "steer" then
-					local q = self.rects.Steer
-					local x = (at.X - o.X - q.x - q.w / 2) / (q.w / 2)
-					-- on the wheel, a thumb that lands near the middle starts from "straight"
-					if not t.from then t.from = self.rects.Wheel and math.abs(x) < 0.32 and x or 0 end
-					thumb = math.clamp(x - t.from, -1, 1)
+					local q = self.rects.Thumb
+					thumb = math.clamp((at.X - o.X - q.x - q.w / 2) / (q.w / 2), -1, 1)
 				elseif t.role == "pedals" then
 					local name = self:pedalAt(at)
 					if name then
@@ -432,11 +425,10 @@ function Controls:read(dt, info)
 		if held.Hand then hand = 1 end
 		if held.Nitro then nitro = true end
 		for name in pairs(self.buttons) do self:press(name, held[name] ~= nil, held[name] or 0) end
-		local how = self.choice.direccion
 		if thumb then
-			local v = Controls.padToSteer(thumb, (FULL[how] or 0.57) * (SENSE[self.choice.sensibilidad] or 1))
+			local v = Controls.padToSteer(thumb, FULL * (SENSE[self.choice.sensibilidad] or 1))
 			if math.abs(v) > math.abs(steer) then steer, analog = v, math.abs(v) < 0.98 end
-		elseif how == "inclinar" then
+		elseif self.choice.direccion == "inclinar" then
 			local ok, g = pcall(UserInputService.GetDeviceGravity, UserInputService)
 			local roll
 			if ok and g then roll, self.level = Controls.roll(g.Position, self.level) end
@@ -458,8 +450,8 @@ function Controls:read(dt, info)
 	end
 
 	self.steer = Controls.shape(self.steer, math.clamp(steer, -1, 1), dt, math.abs(info.speed or 0), analog)
-	if self.pad.Visible and self.wheel then
-		self.wheel:set(self.steer, self.touching)
+	if self.pad.Visible and self.slider then
+		self.slider:set(self.steer, self.touching)
 		local n = self.buttons.Nitro
 		if n.button.Visible ~= (info.nitro ~= nil) then n.button.Visible = info.nitro ~= nil end
 		if info.nitro then

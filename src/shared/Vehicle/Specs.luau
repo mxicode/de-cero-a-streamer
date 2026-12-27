@@ -178,7 +178,7 @@ V.Arenero = merge(UTV, {
 	offroad = 1.45,
 })
 V.Cuatrimoto = merge(UTV, {
-	name = "Cuatrimoto", handlebar = true, length = 7.6, width = 5, height = 5, comHeight = 1.25, rollCenter = 0.55,
+	name = "Cuatrimoto", length = 7.6, width = 5, height = 5, comHeight = 1.25, rollCenter = 0.55,
 	front = { freq = 2.1, bump = 0.8, droop = 0.55 }, rear = { freq = 2.2, bump = 0.8, droop = 0.55 },
 	steering = { lock = 36, rate = 4.6 },
 })

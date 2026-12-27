@@ -1,4 +1,4 @@
--- Fingers on a phone: every button and the steering wheel, nitro and Chuy's extras, and the window CONTROLES from the
+-- Fingers on a phone: every button and the one that slides to steer, nitro and Chuy's extras, and the window CONTROLES from the
 -- buttons to what the server keeps.      pack.py phone.luau TOUCH=1 CAR=Pony
 local client = World.client()
 local function f(x, d) return string.format("%." .. (d or 2) .. "f", x) end
@@ -18,10 +18,13 @@ for name, b in controls.buttons do
 	check(p.X.Offset == r.x and p.Y.Offset == r.y and s.X.Offset == r.w and s.Y.Offset == r.h, name .. string.format(" at %d, %d, %d x %d", r.x, r.y, r.w, r.h))
 	check(b.look ~= nil and #b.button:GetChildren() > 0, name .. " is drawn")
 end
-check(controls.wheel ~= nil and (controls.steerPad.Turn:FindFirstChild("Grip") ~= nil) == (sim.spec.bike ~= nil or sim.spec.handlebar == true), sim.spec.bike and "it has a handlebar" or "it has a steering wheel")
+local knob = controls.steerPad:FindFirstChild("Knob")
+check(knob ~= nil and controls.slider.knob == knob and controls.steerPad:FindFirstChild("Turn") == nil, "steering is the button that slides from side to side, " .. controls.rects.Steer.w .. " x " .. controls.rects.Steer.h)
 local function nitroSays() return controls.buttons.Nitro.look.label.Text end
 local function middle(name, fx, fy)
-	local r = name == "Steer" and controls.rects.Steer or controls.rects[name]
+	local r = controls.rects[name]
+	-- steering: across the place that answers to the thumb, at the height of what is drawn
+	if name == "Steer" then r = { x = controls.rects.Thumb.x, w = controls.rects.Thumb.w, y = r.y, h = r.h } end
 	return Vector3.new(r.x + r.w * (fx or 0.5), r.y + r.h * (fy or 0.5), 0)
 end
 local fingers = 0
@@ -31,8 +34,10 @@ local function empty() local t = { Position = Vector3.new(controls.rects.Steer.x
 
 local gas = finger(middle("Gas")) run(1.5)
 check(sim.throttle > 0.95 and sim.forward > (sim.spec.bike and 24 or 30), "gas: throttle " .. f(sim.throttle) .. ", speed " .. f(sim.forward, 0))
-local right = finger(middle("Steer", 0.88)) run(0.35)
-check(controls.steer > 0.9, "thumb on the right side of the wheel: steering " .. f(controls.steer))
+local rest = knob.Position.X.Offset
+local right = finger(middle("Steer", 0.83)) run(0.35)
+check(controls.steer > 0.9, "thumb on the right arrow: steering " .. f(controls.steer))
+check(knob.Position.X.Offset > rest + 15, "the button slides there: " .. f(knob.Position.X.Offset - rest, 0) .. " points")
 right.Position = middle("Steer", 0.5) run(0.3)
 check(math.abs(controls.steer) < 0.02, "thumb slides to the middle: " .. f(controls.steer))
 right.Position = middle("Steer", 0.38) run(0.3)
@@ -40,10 +45,10 @@ check(controls.steer < -0.05 and controls.steer > -0.5, "a little to the left: "
 right.Position = middle("Steer", 0.05) run(0.35)
 check(controls.steer < -0.95, "all the way left: " .. f(controls.steer))
 lift(right) run(0.3)
-check(math.abs(controls.steer) < 0.02, "thumb lifted: " .. f(controls.steer))
+check(math.abs(controls.steer) < 0.02 and math.abs(knob.Position.X.Offset - rest) < 1, "thumb lifted: " .. f(controls.steer) .. ", the button is back in the middle")
 -- slide from the gas onto DERRAPE while steering: a drift
 run(0.4)
-local s2 = finger(middle("Steer", 0.9)) gas.Position = middle("Hand") run(0.9)
+local s2 = finger(middle("Steer", 0.83)) gas.Position = middle("Hand") run(0.9)
 check(sim.hand > 0.9 and sim.throttle > 0.9, "gas thumb slides onto DERRAPE: handbrake " .. f(sim.hand) .. " and gas " .. f(sim.throttle) .. ", sliding at " .. f(math.deg(math.abs(sim.beta)), 0) .. " degrees")
 check(math.abs(sim.beta) > (sim.spec.bike and 0.15 or 0.25), "it drifts") check(client.fx().squeal.level > 0.25 and client.fx().wheels[#sim.wheels].trail.Enabled, "tires scream (" .. f(client.fx().squeal.level) .. ") and leave marks")
 lift(s2) gas.Position = middle("Brake") run(0.5)
@@ -80,23 +85,29 @@ check(client.dash.line.Visible == false, "checkup line hidden at first")
 client.dash.checkup = true run(1.2)
 print("checkup line: " .. client.dash.line.Text)
 check(string.find(client.dash.line.Text, "error 0%.0") ~= nil and string.find(client.dash.line.Text, "propio") ~= nil, "checkup line has its numbers")
-check(string.find(client.dash.line.Text, "^v15 ") ~= nil, "it says which version of the driving this is")
+check(string.find(client.dash.line.Text, "^v16 ") ~= nil, "it says which version of the driving this is")
 
 -- the window CONTROLES, all the way to the server and back
 local options = client.options
 local function kept() return me:GetAttribute("Controles") end
 check(kept() == nil, "nothing kept for a new player")
-options:pick("direccion", "flechas") run(0.1)
-check(controls.rects.Wheel == nil and controls.choice.direccion == "flechas", "FLECHAS: arrows instead of the wheel")
-check(kept() == "direccion=flechas;sensibilidad=normal;tamano=normal;lado=izquierda;vibracion=si", "the server keeps: " .. tostring(kept()))
+local high = controls.rects.Steer.h
+options:pick("direccion", "inclinar") run(0.1)
+check(controls.rects.Steer.h < 15 and high > 20 and controls.choice.direccion == "inclinar", "INCLINAR: only a small mark is left of the button")
+run(0.3) local level = controls.steer
+MOCK.gravity = Vector3.new(-9.3 * math.cos(0.3), -3, 9.3 * math.sin(0.3)) run(0.5)
+local turned = controls.steer
+MOCK.gravity = nil run(0.5)
+check(math.abs(level) < 0.02 and turned > 0.4 and math.abs(controls.steer) < 0.02, "turning the phone like a wheel, 17 degrees to the right: " .. f(level) .. ", " .. f(turned) .. " and back to " .. f(controls.steer))
+check(kept() == "direccion=inclinar;sensibilidad=normal;tamano=normal;lado=izquierda;vibracion=si", "the server keeps: " .. tostring(kept()))
 options:pick("lado", "derecha") options:pick("vibracion", "no") run(0.1)
-check(controls.rects.Gas.x < controls.rects.Steer.x and client.haptics.on == false, "wheel on the right, no vibration")
+check(controls.rects.Gas.x < controls.rects.Steer.x and client.haptics.on == false, "steering on the right, no vibration")
 local good = kept()
 for _, wrong in { string.rep("a", 121), "direccion=<b>", "", 5, { 1 } } do MOCK.event:FireServer("controles", wrong) end
 MOCK.event:FireServer("controles")
 check(kept() == good, "the server refuses anything that is not a short plain text")
-options:pick("direccion", "volante") options:pick("lado", "izquierda") run(0.1)
-check(controls.rects.Wheel ~= nil, "back to the wheel")
+options:pick("direccion", "boton") options:pick("lado", "izquierda") run(0.1)
+check(controls.rects.Steer.h == high, "back to the button")
 good = kept()
 check(MOCK.writes == 0, "nothing is written while the player is still choosing")
 

@@ -1,10 +1,10 @@
 #!/bin/bash
 # All tests of the driving screen and the clips, side by side (a few seconds).
-#   LUNE=<path to lune> map-edits/driving-tests/screen/check.sh [letters] [clips] [fingers] [places]
+#   LUNE=<path to lune> map-edits/driving-tests/screen/check.sh [letters] [clips] [fingers] [places] [sizes]
 set -uo pipefail
 cd "$(dirname "$0")/../../.." || exit 1
 export LUNE=${LUNE:-lune} OUT=$(mktemp -d); trap 'rm -rf "$OUT"' EXIT
-for what in ${*:-letters clips fingers places}; do
+for what in ${*:-letters clips sizes fingers places}; do
   case $what in
     places) for i in 1 2 3 4 5 6 7 8; do echo "$what $i/8"; done;;
     fingers) for i in 1 2 3 4 5; do echo "$what $i/5"; done;;

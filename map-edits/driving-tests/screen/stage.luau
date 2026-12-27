@@ -19,6 +19,8 @@ Stage.DEVICES = {
 	{ name = "android-small", W = 640, H = 360, left = 24, right = 0, top = 58 },
 	{ name = "android-small-portrait", W = 360, H = 640, left = 0, right = 0, top = 58 },
 	{ name = "android-wide", W = 915, H = 412, left = 36, right = 0, top = 58 },
+	{ name = "fold", W = 837, H = 697, left = 0, right = 0, top = 58 },
+	{ name = "fold-portrait", W = 697, H = 837, left = 0, right = 0, top = 58 },
 	{ name = "ipad", W = 1024, H = 768, left = 0, right = 0, top = 58 },
 	{ name = "ipad-portrait", W = 768, H = 1024, left = 0, right = 0, top = 58 },
 	{ name = "pc", W = 1280, H = 720, left = 0, right = 0, top = 58, mouse = true },

@@ -79,8 +79,9 @@ local function placeStatus()
 	local cam = workspace.CurrentCamera
 	if not cam then return end
 	local sky = Ui.sky(gui.AbsoluteSize.X > 50 and gui.AbsoluteSize.X or cam.ViewportSize.X, cam.ViewportSize)
-	statusLabel.Position, statusLabel.Size = UDim2.fromOffset(sky.x, sky.y + 22), UDim2.fromOffset(math.min(sky.w, 360), 40)
-	timerLabel.Position = UDim2.fromOffset(sky.x, sky.y + 65)
+	local k = sky.k
+	statusLabel.Position, statusLabel.Size = UDim2.fromOffset(sky.x, sky.y + 22 * k), UDim2.fromOffset(math.min(sky.w, 360), 40 * k)
+	timerLabel.Position, timerLabel.Size, timerLabel.TextSize = UDim2.fromOffset(sky.x, sky.y + 65 * k), UDim2.fromOffset(110, 32 * k), 20 * k
 end
 placeStatus()
 gui:GetPropertyChangedSignal("AbsoluteSize"):Connect(placeStatus)
@@ -99,15 +100,18 @@ layout.Padding = UDim.new(0, 6)
 layout.SortOrder = Enum.SortOrder.LayoutOrder
 layout.Parent = toastHolder
 
--- while driving they go above the gauges, between the wheel and the pedals (see Ui.plan)
+-- while driving they go above the gauges, between the chat and the pedals (see Ui.plan); on foot, next to the chat
 local function placeToasts()
 	local drive = gui.Parent:FindFirstChild("DriveControls")
 	local spot = drive and drive.Enabled and drive:GetAttribute("Talk")
 	if spot then
 		toastHolder.Position, toastHolder.Size = UDim2.fromOffset(spot.X, spot.Z), UDim2.fromOffset(spot.Y, 220)
 	else
-		local W = messages.AbsoluteSize.X
-		toastHolder.Position, toastHolder.Size = UDim2.new(0.5, 0, 1, -110), UDim2.new(0, W > 50 and math.min(420, W - 24) or 420, 0, 220)
+		local W, cam = messages.AbsoluteSize.X, workspace.CurrentCamera
+		local x, w = W / 2, math.min(420, W - 24)
+		if cam and W > cam.ViewportSize.Y then x, w = Ui.between(W, Ui.chat(cam.ViewportSize) + 8, W - 12) end
+		if W <= 50 then x, w = W / 2, 420 end
+		toastHolder.Position, toastHolder.Size = UDim2.new(0, x, 1, -110), UDim2.fromOffset(w, 220)
 	end
 end
 
@@ -122,10 +126,13 @@ local function toast(text)
 	t.BackgroundTransparency = 0.1
 	t.TextColor3 = Color3.new(1, 1, 1)
 	t.Font = Enum.Font.GothamBold
-	t.TextSize = 17
+	t.TextScaled = true
 	t.TextWrapped = true
 	t.Text = text
 	corner(t)
+	local most, pad = Instance.new("UITextSizeConstraint"), Instance.new("UIPadding")
+	most.MaxTextSize, most.Parent = 17, t
+	pad.PaddingLeft, pad.PaddingRight, pad.Parent = UDim.new(0, 8), UDim.new(0, 8), t
 	t.Parent = toastHolder
 	task.delay(4, function() t:Destroy() end)
 end

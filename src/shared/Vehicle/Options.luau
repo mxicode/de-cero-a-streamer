@@ -4,9 +4,9 @@
     local o = Options.new(playerGui, { tilt = true, change = f(choice, text), feel = f(kind) })
     o:toggle()  o:close()  o:fit(width, height)
     o:load(text)                what the server kept from the last visit (no `change` call when nothing differs)
-    Options.write(choice)       "direccion=volante;lado=izquierda;..."      Options.read(text)  only known values pass
+    Options.write(choice)       "direccion=boton;lado=izquierda;..."        Options.read(text)  only known values pass
 
-  A change is applied while the window is open: the wheel and the pedals next to it move, and can be tried.
+  A change is applied while the window is open: the steering and the pedals next to it move, and can be tried.
 ]]
 
 local CollectionService = game:GetService("CollectionService")
@@ -18,20 +18,19 @@ Options.__index = Options
 
 -- the rows of the window, in this order. What a new player gets is in NORMAL
 local ROWS = {
-	{ key = "direccion", title = "DIRECCIÓN", { "volante", "VOLANTE" }, { "flechas", "FLECHAS" }, { "inclinar", "INCLINAR" } },
+	{ key = "direccion", title = "DIRECCIÓN", { "boton", "BOTÓN" }, { "inclinar", "INCLINAR" } },
 	{ key = "sensibilidad", title = "SENSIBILIDAD", { "suave", "SUAVE" }, { "normal", "NORMAL" }, { "rapida", "RÁPIDA" } },
 	{ key = "tamano", title = "TAMAÑO", { "chico", "CHICO" }, { "normal", "NORMAL" }, { "grande", "GRANDE" } },
-	{ key = "lado", title = "LADO DEL VOLANTE", { "izquierda", "IZQUIERDA" }, { "derecha", "DERECHA" } },
+	{ key = "lado", title = "LADO DEL BOTÓN", { "izquierda", "IZQUIERDA" }, { "derecha", "DERECHA" } },
 	{ key = "vibracion", title = "VIBRACIÓN", { "si", "SÍ" }, { "no", "NO" } },
 }
-local NORMAL = { direccion = "volante", sensibilidad = "normal", tamano = "normal", lado = "izquierda", vibracion = "si" }
+local NORMAL = { direccion = "boton", sensibilidad = "normal", tamano = "normal", lado = "izquierda", vibracion = "si" }
 local HELP = {
-	volante = "Pon el pulgar en el volante y deslízalo. Si lo sueltas, se endereza.",
-	flechas = "Dos botones: izquierda y derecha.",
-	inclinar = "Gira el celular como si fuera el volante. También puedes usar el pulgar.",
+	boton = "Desliza el pulgar de lado a lado. Toca una flecha para girar a fondo.",
+	inclinar = "Gira el celular como un volante. El chat queda más grande.",
+	derecha = "Con los pedales a la izquierda, el chat queda más chico.",
 }
-local W, H, LABEL = 480, 300, 142
-local ROW = 38
+local W, LABEL, ROW = 480, 142, 38 -- the window is 110 high plus its rows
 
 function Options.write(choice)
 	local out = {}
@@ -56,7 +55,15 @@ function Options.new(playerGui, actions)
 	gui.DisplayOrder = 29 -- above the driving screen and the MENÚ button
 	gui.ZIndexBehavior = Enum.ZIndexBehavior.Sibling
 	gui.Parent = playerGui
-	local self = setmetatable({ choice = table.clone(NORMAL), actions = actions, buttons = {} }, Options)
+	-- (a phone that cannot feel how it is held has nothing to choose in the first row, so it is left out)
+	local rows = {}
+	for _, r in ipairs(ROWS) do
+		local shown = {}
+		for _, o in ipairs(r) do if o[1] ~= "inclinar" or actions.tilt then table.insert(shown, o) end end
+		if #shown > 1 then table.insert(rows, { row = r, shown = shown }) end
+	end
+	local H = 110 + #rows * ROW
+	local self = setmetatable({ choice = table.clone(NORMAL), actions = actions, buttons = {}, H = H }, Options)
 	local f = Ui.frame(gui, "Opciones", Ui.WHITE, 0.04)
 	f.AnchorPoint = Vector2.new(0.5, 0.5)
 	f.Position = UDim2.fromScale(0.5, 0.5)
@@ -96,7 +103,8 @@ function Options.new(playerGui, actions)
 	Icons.new(disc, "close", 15, Ui.WHITE)
 
 	local y = 45
-	for _, r in ipairs(ROWS) do
+	for _, item in ipairs(rows) do
+		local r, shown = item.row, item.shown
 		local label = Ui.label(f, r.title, Enum.Font.GothamBold, UDim2.fromOffset(18, y), UDim2.fromOffset(LABEL - 8, ROW - 4), 13)
 		label.TextXAlignment = Enum.TextXAlignment.Left
 		label.TextTransparency = 0.15
@@ -105,8 +113,6 @@ function Options.new(playerGui, actions)
 		Ui.corner(track, 10)
 		Ui.stroke(track, Ui.WHITE, 0.86, 1)
 		local set = {}
-		local shown = {}
-		for _, o in ipairs(r) do if not (o[1] == "inclinar" and not actions.tilt) then table.insert(shown, o) end end
 		local wide = (W - LABEL - 36) / #shown
 		for i, o in ipairs(shown) do
 			-- the touch area fills the row, the drawn button sits inside it
@@ -142,14 +148,14 @@ end
 
 function Options:draw()
 	for _, r in ipairs(ROWS) do
-		for value, b in pairs(self.buttons[r.key]) do
+		for value, b in pairs(self.buttons[r.key] or {}) do
 			local on = self.choice[r.key] == value
 			b.look.BackgroundTransparency = on and 0 or 1
 			b.text.TextColor3 = on and Ui.INK or Ui.WHITE
 			b.text.TextTransparency = on and 0 or 0.3
 		end
 	end
-	self.help.Text = HELP[self.choice.direccion] or ""
+	self.help.Text = HELP[self.choice.lado] or HELP[self.choice.direccion] or ""
 end
 function Options:pick(key, value)
 	if self.choice[key] == value then return end
@@ -170,7 +176,7 @@ function Options:toggle() self.frame.Visible = not self.frame.Visible end
 function Options:close() self.frame.Visible = false end
 -- (clear of the bar that iPhones draw along the bottom edge)
 function Options:fit(width, height)
-	self.scale.Scale = math.clamp(math.min((width - 12) / W, (height - 28) / H), 0.5, 1.3)
+	self.scale.Scale = math.clamp(math.min((width - 12) / W, (height - 28) / self.H), 0.5, 1.3)
 	self.frame.Position = UDim2.new(0.5, 0, 0, math.floor((height - 18) / 2))
 end
 

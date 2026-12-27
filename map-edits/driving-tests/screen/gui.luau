@@ -132,7 +132,11 @@ function meta.__index(self, k)
 	if methods[k] then return methods[k] end
 	local c = CLASS[st.class]
 	if k == "AbsolutePosition" then local r = Gui.rect(self) return Vector2.new(r.x, r.y) end
-	if k == "AbsoluteSize" then local r = Gui.rect(self) return Vector2.new(r.w, r.h) end
+	if k == "AbsoluteSize" then
+		if CLASS[STATE[self].class].isa.GuiObject and not self.Visible then return Vector2.zero end -- (a game must not count on it)
+		local r = Gui.rect(self)
+		return Vector2.new(r.w, r.h)
+	end
 	if st.p[k] ~= nil then return st.p[k] end
 	if c.events[k] then st.p[k] = Signal() return st.p[k] end
 	if c.set[k] or c.read[k] then return default(st.class, k) end

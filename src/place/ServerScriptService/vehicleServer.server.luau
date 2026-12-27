@@ -11,7 +11,7 @@
     Lote de Trocas.
   How it drives: ReplicatedStorage > Shared > Vehicle > Specs (design sheet "Moto" and one per rental).
 
-  v5 CONTROLES: keeps how each player likes to drive on the phone (steering wheel, arrows or tilt, size, side, vibration)
+  v5 CONTROLES: keeps how each player likes to drive on the phone (sliding button or tilting, size, side, vibration)
   for the next visit. The window is ReplicatedStorage > Shared > Vehicle > Options.
 
   v4 REAL DRIVING: no hover movers any more. Setup (ReplicatedStorage > Shared > Vehicle) puts every wheel on its own
@@ -242,7 +242,7 @@ local function spawnFor(player)
 end
 
 ---------------------------------------------------------------------
--- The window CONTROLES: one short text per player ("direccion=volante;lado=izquierda;..."). The game sends it back in the
+-- The window CONTROLES: one short text per player ("direccion=boton;lado=izquierda;..."). The game sends it back in the
 -- attribute `Controles`; the client only takes values it knows.
 ---------------------------------------------------------------------
 local controlStore

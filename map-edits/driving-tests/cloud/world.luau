@@ -62,10 +62,11 @@ function MOCK.Players:GetPlayers() return self.list end
 function MOCK.Players:GetPlayerFromCharacter(c) for _, p in self.list do if p.Character == c then return p end end return nil end
 MOCK.keys = {}
 function MOCK.now() return World.clock end
-MOCK.UIS = { TouchEnabled = OPT.TOUCH == "1", MouseEnabled = OPT.TOUCH ~= "1", GamepadEnabled = false, MouseBehavior = Enum.MouseBehavior.Default,
+MOCK.UIS = { TouchEnabled = OPT.TOUCH == "1", GyroscopeEnabled = OPT.TOUCH == "1", MouseEnabled = OPT.TOUCH ~= "1", GamepadEnabled = false, MouseBehavior = Enum.MouseBehavior.Default,
 	InputBegan = Signal(), InputEnded = Signal(), InputChanged = Signal(), TouchStarted = Signal(), TouchEnded = Signal() }
 function MOCK.UIS:IsKeyDown(k) return MOCK.keys[k] == true end
 function MOCK.UIS:GetFocusedTextBox() return nil end
+function MOCK.UIS:GetDeviceGravity() return { Position = MOCK.gravity or Vector3.new(-9.81, 0, 0) } end -- held upright and level
 function MOCK.UIS:GetGamepadState() return MOCK.pad or {} end
 MOCK.Run = { PreSimulation = Signal(), Heartbeat = Signal(), RenderStepped = Signal(), Stepped = Signal() }
 function MOCK.Run:BindToRenderStep(_, _, f) MOCK.render = f end

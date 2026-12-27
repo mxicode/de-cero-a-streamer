@@ -54,7 +54,7 @@ local good = run("StreamHUDv2.client.luau", {
 	['ReplicatedStorage:WaitForChild("StreamRemote")'] = "MOCK.streamRemote",
 	['ReplicatedStorage:WaitForChild("FutbolRemote", 40)'] = "nil",
 	['pcall(function() CaptureService = game:GetService("CaptureService") end)'] = "CaptureService = MOCK.capture",
-	[LOOP] = "MOCK.hud = { clip = toggleClip, close = closeCard, card = card, clips = clips, share = shareClip, save = saveClip, tick = clipTimer, list = clipsPanel, panel = panel, draw = drawClips, donation = showDonation }\ndo return true end\n" .. LOOP,
+	[LOOP] = "MOCK.hud = { clip = toggleClip, close = closeCard, card = offer, clips = clips, share = shareClip, save = saveClip, tick = clipTimer, list = clipsPanel, panel = panel, draw = drawClips, donation = showDonation }\ndo return true end\n" .. LOOP,
 })
 for _, name in { "HudMenu", "CarPicker", "MissionHUD", "MissionWindows", "MissionMessages", "StreamHUD", "StreamHUDClips", "DriveControls", "ControlesOpciones", "VehicleHUD" } do
 	local g = gui:FindFirstChild(name)
@@ -65,17 +65,17 @@ if good then
 	local h = MOCK.hud
 	local function wait(seconds) World.clock += seconds h.tick(seconds) task.wait(0.05) end
 	h.clip() task.wait(0.05) wait(6) h.clip() task.wait(0.05)
-	check(h.card.Visible and #h.clips == 1 and math.abs(h.clips[1].long - 6) < 0.1, "a clip of 6 seconds opens the box")
+	check(h.card.Visible and #h.clips == 1 and math.abs(h.clips[1].long - 6) < 0.1, "a clip of 6 seconds shows in the panel")
 	h.close() check(not h.card.Visible and #h.clips == 1, "the X closes it and the clip stays")
 	h.draw() check(h.list.List:FindFirstChild("Clip1") ~= nil, "it waits in the list")
 	h.share(h.clips[1]) check(asked[1] and asked[1].kind == "share" and string.find(asked[1].launch, "777") ~= nil, "share: Roblox's window gets the clip and " .. tostring(asked[1] and asked[1].launch))
 	asked[1].yes() check(h.clips[1].shared == true, "shared")
 	h.save(h.clips[1]) check(asked[2] and asked[2].kind == "save", "save: Roblox's window gets the clip")
 	asked[2].done({ [film] = true }) check(h.clips[1].saved == true, "saved")
-	-- by itself at a hype spot, stopped by the time limit, and the box goes away on its own
+	-- by itself at a hype spot, stopped by the time limit, and it goes away on its own
 	wait(100) MOCK.streamRemote.OnClientEvent:Fire({ tipo = "grabar", motivo = "arrancones" }) task.wait(0.05)
 	MOCK.ready(Enum.VideoCaptureResult.TimeLimitReached, film)
-	check(h.card.Visible and #h.clips == 2, "a clip that started by itself opens the box")
+	check(h.card.Visible and #h.clips == 2, "a clip that started by itself shows in the panel")
 	wait(11) check(h.card.Visible, "still there after 11 seconds") wait(2) check(not h.card.Visible and #h.clips == 2, "gone after 13, the clip stays")
 	h.clip() task.wait(0.05) MOCK.ready(Enum.VideoCaptureResult.ScreenSizeChanged, nil) check(#h.clips == 2 and not h.card.Visible, "a recording that failed changes nothing")
 	for _, kind in { "salto", "choque", "tope", "victoria", "derrota" } do MOCK.streamRemote.OnClientEvent:Fire({ tipo = kind, seguidores = 5, aire = 1 }) end

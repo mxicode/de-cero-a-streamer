@@ -1,6 +1,7 @@
 --[[
   DE CERO A STREAMER - Look of the driving screen: colors, small builders and the plan of where everything goes (client)
-  Shared by Cockpit (wheel, pedals, buttons), Controls (what the fingers do), Options and Dash (gauges).
+  Shared by Cockpit (steering button, pedals, small buttons), Controls (what the fingers do), Options and Dash (gauges),
+  and by the stream panel with its chat: the game is about the chat, so everything here leaves it as much room as it can.
 ]]
 
 local Ui = {}
@@ -88,34 +89,52 @@ end
 ---------------------------------------------------------------------
 -- The top of the screen, shared by every script that puts something there
 ---------------------------------------------------------------------
--- the EN VIVO panel (StreamHUD): 256 x 98 at (10, 8). Returns the size of its texts and chat, and of the panel itself
-Ui.STREAM_W, Ui.STREAM_H = 256, 98
+-- the EN VIVO panel (StreamHUD): 256 x 86 at (10, 8). Returns the size of its texts and chat, and of the panel itself
+Ui.STREAM_W, Ui.STREAM_H = 256, 86
 function Ui.stream(viewport)
 	local k = math.clamp(math.min(viewport.X, viewport.Y) / 620, 0.62, 1)
 	return k, math.min(k * 1.35, (viewport.X - 160) / Ui.STREAM_W)
 end
--- the free sky between that panel and the buttons BAJAR and MENÚ: { x = its middle, w = width, y = where it starts }.
+-- how far to the right the chat goes: as wide as that panel (in portrait the mission texts need the place next to it)
+function Ui.chat(viewport)
+	local k, big = Ui.stream(viewport)
+	return 10 + (viewport.X > viewport.Y and Ui.STREAM_W * big or math.min(290 * k, viewport.X - 160))
+end
+-- a place for messages between two edges: in the middle of the screen, narrower or to one side when the chat is there.
+-- Returns its middle and its width
+function Ui.between(W, left, right)
+	local w = math.clamp(2 * math.min(W / 2 - left, right - W / 2), math.min(300, right - left), 420)
+	return math.max(left + w / 2, math.min(W / 2, right - w / 2)), w
+end
+-- the free sky between that panel and the buttons BAJAR and MENÚ: { x = its middle, w = width, y = where it starts, k = how
+-- tall texts can be there (1 = as designed; less where the gauges are close) }.
 -- On a small screen it is lower: next to the round buttons, or in portrait next to the chat. W = width of the ScreenGui
 function Ui.sky(W, viewport)
-	local k, big = Ui.stream(viewport)
+	local _, big = Ui.stream(viewport)
 	local landscape = viewport.X > viewport.Y
 	local left, right, y = 20 + Ui.STREAM_W * big, W - (landscape and 268 or 146), 0
 	if right - left < 190 then
-		if landscape then right, y = W - 168, 48 else left, right, y = 18 + 290 * k, W - 12, 98 end
+		if landscape and W - 168 - left >= 150 then right, y = W - 168, 48
+		else
+			right, y = W - 12, 98
+			if 8 + Ui.STREAM_H * big < y then left = 8 + Ui.chat(viewport) end
+		end
 	end
 	local w = math.min(right - left, 460)
-	return { x = math.clamp(W / 2, left + w / 2, right - w / 2), w = w, y = y }
+	return { x = math.max(left + w / 2, math.min(W / 2, right - w / 2)), w = w, y = y, k = y > 0 and viewport.Y < 480 and 0.8 or 1 }
 end
 
 ---------------------------------------------------------------------
 -- Where everything goes, from the size of the screen, so nothing overlaps in portrait or landscape.
--- Returns rectangles { x, y, w, h } by name, `Wheel` = { x, y, r } (its middle), `left` = how far down the left side is free
--- (the chat ends there), `talk` = Vector3(middle, width, bottom edge) of the free place for messages above the gauges.
--- `touch` = phone or tablet controls are showing. `choice` = the player's options (see Options).
+-- Returns rectangles { x, y, w, h } by name; `Steer` is what is drawn of the steering and `Thumb` the much bigger place where
+-- a thumb moves it; `left` = how far down the left side is free (the chat ends there), `talk` = Vector3(middle, width, bottom
+-- edge) of the free place for messages above the gauges.
+-- `touch` = phone or tablet controls are showing. `choice` = the player's options (see Options). `chat` = see Ui.chat.
+-- `has` = { nitro = , mods = }: does this vehicle have the button NITRO, and the ones from Chuy? The others leave their room.
 ---------------------------------------------------------------------
 Ui.SIZES = { chico = 0.86, normal = 1, grande = 1.14 }
-function Ui.plan(W, H, touch, choice)
-	choice = choice or {}
+function Ui.plan(W, H, touch, choice, chat, has)
+	choice, chat, has = choice or {}, chat or 0, has or { nitro = true, mods = true }
 	local short = math.min(W, H)
 	local landscape = W > H
 	local m = math.max(14, math.floor(short * 0.04))
@@ -126,24 +145,25 @@ function Ui.plan(W, H, touch, choice)
 		return { unit = math.floor(u), gap = math.floor(u * 0.16), left = H, talk = Vector3.new(W / 2, 420, H - m - dh - 8), Dash = { x = math.floor((W - dw) / 2), y = H - m - dh, w = dw, h = dh } }
 	end
 	u *= Ui.SIZES[choice.tamano] or 1
-	-- side by side: steering, extras (in landscape), brake, gas. One above the other: gas, nitro, small buttons, MENÚ
-	local function wide(v) return 2 * m + v * (2.4 + 1.02 + 0.86 + 0.16 * 2) + (landscape and v * 0.72 or 0) + 10 end
-	local function tall(v) return m + v * (1.5 + 0.62 + 0.16 * 3) + math.max(36, v * 0.5) + 54 end
+	-- side by side: steering, brake, gas; in landscape also the gauges and the extras. One above the other: gas, nitro, small
+	-- buttons, MENÚ; in portrait also the extras, two messages and what a mission says (see Ui.sky)
+	local function wide(v) return 2 * m + v * (2.35 + 1.02 + 0.86 + 0.16 * 2) + (landscape and v * (0.72 + 1.9 + 0.16 * 2) or 0) + 10 end
+	local function tall(v)
+		local s = math.max(36, v * 0.5)
+		return m + v * (1.5 + 0.62 + 0.16 * 3) + s + (landscape and 54 or v * 0.16 + s + math.min(300, H / 2))
+	end
 	while (wide(u) > W or tall(u) > H) and u > 40 do u -= 1 end
 	u = math.floor(u)
 	local g = math.floor(u * 0.16)
 	local bottom = H - m
 	local r = { unit = u, gap = g }
 
-	-- steering, bottom left. The wheel comes out of the bottom edge of the screen: big enough to turn with a thumb without
-	-- taking more room than the old pad. The arrows are two keys.
-	if choice.direccion == "flechas" then
-		r.Steer = { x = m, y = bottom - math.floor(u * 1.05), w = math.floor(u * 2.4), h = math.floor(u * 1.05) }
-	else
-		local R = math.floor(u * 1.2)
-		r.Wheel = { x = m + R, y = H - math.floor(u * 0.25), r = R }
-		r.Steer = { x = m, y = r.Wheel.y - R, w = 2 * R, h = H - (r.Wheel.y - R) }
-	end
+	-- steering, bottom left: a small track with a button that slides from side to side, low enough to leave the room to the
+	-- chat and high enough to stay off the edge where iPhones listen for swipes. When the phone itself steers (tilting),
+	-- only a mark of how far it is turned
+	r.Thumb = { x = m, y = bottom - math.floor(u * 1.05), w = math.floor(u * 2.35), h = math.floor(u * 1.05) }
+	local sw, sh = math.floor(u * 1.65), choice.direccion == "inclinar" and math.max(8, math.floor(u * 0.11)) or math.max(24, math.floor(u * 0.34))
+	r.Steer = { x = m + math.floor((r.Thumb.w - sw) / 2), y = r.Thumb.y + math.floor((r.Thumb.h - sh) / 2), w = sw, h = sh } -- (lower down there)
 	-- pedals, bottom right: gas outside and tall, brake next to it and wide, drift above the brake, nitro above the gas
 	local gw, bw = math.floor(u * 0.86), math.floor(u * 1.02)
 	local gh, bh, top = math.floor(u * 1.5), u, math.floor(u * 0.62)
@@ -151,51 +171,71 @@ function Ui.plan(W, H, touch, choice)
 	r.Brake = { x = r.Gas.x - g - bw, y = bottom - bh, w = bw, h = bh }
 	r.Hand = { x = r.Brake.x, y = r.Brake.y - g - top, w = bw, h = top }
 	r.Nitro = { x = r.Gas.x, y = r.Gas.y - g - top, w = gw, h = top }
-	-- garage extras: a column next to the brake, or on top of the small buttons when the screen is narrow
+	-- garage extras: a column next to the brake, or a row on top of the small buttons when the screen is narrow
 	local s = math.max(36, math.floor(u * 0.5))
 	local smallY = r.Nitro.y - g - s
 	local e = s + 2
 	if landscape then
 		for i = 1, 3 do r["Mod" .. i] = { x = r.Brake.x - g - e, y = bottom - e - (i - 1) * (e + 13) - 8, w = e, h = e } end
 	end
-	-- left-handed: wheel on the right, pedals on the left
+	-- left-handed: steering on the right, pedals on the left
 	if choice.lado == "derecha" then
-		for _, q in pairs(r) do if type(q) == "table" and q.w then q.x = W - q.x - q.w end end
-		if r.Wheel then r.Wheel.x = W - r.Wheel.x end
-		smallY = r.Steer.y - g - s
+		for _, q in pairs(r) do if type(q) == "table" then q.x = W - q.x - q.w end end
+		smallY = r.Thumb.y - g - s
 	end
 	-- small round ones: camera, "back on the road" and options, always on the right
 	for i, name in ipairs({ "Camera", "Reset", "Options" }) do
 		r[name] = { x = W - m - s - (i - 1) * (s + 8), y = smallY, w = s, h = s }
-		if not landscape then r["Mod" .. i] = { x = W - m - e, y = smallY - g - 8 - e - (i - 1) * (e + 13), w = e, h = e } end
+		if not landscape then r["Mod" .. i] = { x = r[name].x - 1, y = smallY - g - 8 - e, w = e, h = e } end
 	end
 	-- get off: next to the MENÚ button (top right corner); under it when the screen is narrow, because the EN VIVO panel is
 	-- on the other side
 	if landscape then r.Exit = { x = W - 146 - 112, y = 8, w = 112, h = 42 } else r.Exit = { x = W - 12 - 124, y = 56, w = 124, h = 42 } end
 
-	-- gauges in the middle between the thumbs, or above the left thumb when the screen is narrow. Clear of the bar that
-	-- iPhones draw along the bottom edge
-	local left, right = 0, W
-	for _, name in ipairs({ "Steer", "Gas", "Brake", "Mod1" }) do
+	-- what stands on the left (and how high) and on the right
+	local shown = { "Gas", "Brake", "Hand", "Camera", "Reset", "Options" }
+	if has.nitro then table.insert(shown, "Nitro") end
+	if has.mods then for i = 1, 3 do table.insert(shown, "Mod" .. i) end end
+	local same = r.Thumb.x < W / 2 -- the steering is on the side of the chat
+	local left, right, top = 0, W, H
+	if same then left, top = r.Thumb.x + r.Thumb.w, r.Steer.y else right = r.Thumb.x end
+	local dw, dh, least = math.floor(u * 2.6), math.floor(u * 0.8), u * 1.9 - 2
+	local low = H - math.max(m, 20) -- clear of the bar that iPhones draw along the bottom edge
+	for _, name in ipairs(shown) do
 		local q = r[name]
-		if q.x + q.w / 2 < W / 2 then left = math.max(left, q.x + q.w) else right = math.min(right, q.x) end
+		local beside = q.y + q.h > low - dh - g -- (what is higher up does not stand next to the gauges)
+		if q.x + q.w / 2 < W / 2 then
+			top = math.min(top, q.y)
+			if beside then left = math.max(left, q.x + q.w) end
+		elseif beside then right = math.min(right, q.x) end
 	end
 	left += g right -= g
-	local dw, dh = math.floor(u * 2.6), math.floor(u * 0.8)
-	local first = H
-	for _, name in ipairs({ "Steer", "Nitro", "Mod3" }) do if r[name].x + r[name].w / 2 < W / 2 then first = math.min(first, r[name].y) end end
-	if right - left >= u * 1.9 then
+	-- gauges in the middle between the thumbs, or above the left thumb when the screen is narrow
+	local between = right - left >= least
+	if between then
+		if landscape then r.Steer.y = low - sh end
+		-- to the right of the chat, which then goes on down to the steering
+		if same and right - chat - 8 >= least then left = math.max(left, chat + 8) end
 		dw = math.min(dw, right - left)
-		r.Dash = { x = math.floor(math.clamp((W - dw) / 2, left, right - dw)), y = H - math.max(m, 20) - dh, w = dw, h = dh }
-		local side = math.min(r.Hand.x + r.Hand.w / 2 < W / 2 and W - r.Hand.x - r.Hand.w or r.Hand.x, r.Steer.x + r.Steer.w / 2 < W / 2 and W - r.Steer.x - r.Steer.w or r.Steer.x) - g
-		r.talk = Vector3.new(W / 2, math.min(420, 2 * side - W), r.Dash.y - 8)
+		r.Dash = { x = math.floor(math.max(left, math.min((W - dw) / 2, right - dw))), y = low - dh, w = dw, h = dh }
 	else
-		dw = math.min(dw, W - 2 * m - 3 * s - 16 - g)
-		r.Dash = { x = m, y = first - g - dh, w = math.max(dw, math.floor(u * 1.9)), h = dh }
-		first = r.Dash.y
-		r.talk = Vector3.new(W / 2, math.min(420, W - 24), smallY - 8)
+		dw = math.max(math.min(dw, W - 2 * m - 3 * s - 16 - g), math.floor(least))
+		r.Dash = { x = m, y = top - g - dh, w = dw, h = dh }
 	end
-	r.left = first
+	-- the chat goes down to the first thing that is under it
+	table.insert(shown, "Steer") table.insert(shown, "Dash")
+	r.left = H
+	for _, name in ipairs(shown) do if r[name].x < chat + 4 then r.left = math.min(r.left, r[name].y) end end
+	-- messages: above the gauges, between the chat and the pedals. Without room there, next to the chat, above the small
+	-- buttons (and in portrait the extras)
+	local from, till, over = math.max(left, chat + 8), choice.lado == "derecha" and r.Options.x - 8 or right, r.Dash.y - 8
+	if not landscape or (till - from < 150 and smallY - 94 > 98) then
+		from, till, over = math.max(chat + 8, same and 0 or r.Hand.x + r.Hand.w + 8), W - 12, smallY - 8
+		if has.mods then over = math.min(over, r.Mod3.y - 8) end
+		if r.Dash.x + r.Dash.w > from and r.Dash.y < over then over = r.Dash.y - 8 end
+	end
+	local x, w = Ui.between(W, from, till)
+	r.talk = Vector3.new(x, w, over)
 	return r
 end
 
