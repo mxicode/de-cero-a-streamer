@@ -28,7 +28,7 @@ The API key is added by the proxy (Network Secret on `apis.roblox.com`). Never h
 | `inspect_file.py <file>` | Quick look: instance count, `workspace.Map`, `Map.Border`, LevelOfDetail. |
 | `upload.sh <placeId> <file> <Saved\|Published>` | Upload. Real place needs `ALLOW_REAL_PLACE=1`; Published needs `CONFIRM_PUBLISH=<placeId>`. |
 | `luau_run.sh <placeId> <version\|latest> <script>` | Run a Luau script with Luau Execution (nothing is saved) and print its logs. |
-| `compare.luau` / `compare.sh` | In-game comparison of the live place vs an uploaded version, every terrain voxel included (`TERRAIN` lines: one per block of 128 studs). Exit 0 = identical. |
+| `compare.luau` / `compare.sh` | In-game comparison of the live place vs an uploaded version, every terrain voxel (`TERRAIN` lines: one per block of 128 studs) and the collision groups (`GROUP` lines: which parts are in which group, per map folder) included. Exit 0 = identical. |
 
 ## One command: `deploy.sh`
 Runs the whole flow for all `src/` scripts (per `default.project.json`): fresh download, apply, filecheck,

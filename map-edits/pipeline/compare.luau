@@ -47,6 +47,32 @@ end
 table.sort(plines)
 local ph = 0 for _, s in plines do ph = h(ph, s) end
 print("BaseParts", #plines, "fingerprint", ph)
+-- Collision groups (what a vehicle bumps into): the rules, and which parts are in each group, folder by folder
+local rules = {}
+for _, g in game:GetService("PhysicsService"):GetRegisteredCollisionGroups() do table.insert(rules, "COLLISION " .. g.name .. " mask " .. g.mask) end
+table.sort(rules)
+for _, s in rules do print(s) end
+local folder, members = {}, {}
+for _, c in map:GetChildren() do
+	folder[c] = "Map." .. c.Name
+	for _, d in c:GetDescendants() do folder[d] = "Map." .. c.Name end
+end
+for _, d in all do
+	if d:IsA("BasePart") then
+		local k = (folder[d] or "elsewhere") .. " " .. d.CollisionGroup
+		members[k] = members[k] or {}
+		local p = d.Position
+		table.insert(members[k], d:GetFullName() .. "|" .. num("%.2f", p.X) .. "," .. num("%.2f", p.Y) .. "," .. num("%.2f", p.Z))
+	end
+end
+local gs = {}
+for k, list in members do
+	table.sort(list)
+	local x = 0 for _, s in list do x = h(x, s) end
+	table.insert(gs, string.format("GROUP %s %d %d", k, #list, x))
+end
+table.sort(gs)
+for _, s in gs do print(s) end
 for _, d in all do
 	if d:IsA("Sound") then
 		print(string.format("SOUND %s id=%s vol=%.3f rollmin=%.3f rollmax=%.3f mode=%s looped=%s", d:GetFullName(), d.SoundId, d.Volume, d.RollOffMinDistance, d.RollOffMaxDistance, d.RollOffMode.Name, tostring(d.Looped)))
