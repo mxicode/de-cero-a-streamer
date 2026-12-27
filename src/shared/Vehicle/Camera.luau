@@ -4,15 +4,16 @@
     local cam = Camera.new()
     cam:start(model, chassis)      takes the screen camera
     cam:update(dt, state, look)    every frame before drawing. state = { vel, up, forward, latAcc, longAcc, airTime,
-                                   nitro (0..1), offroad (0..1), hood (Vector3), bike }; look = Controls:takeLook()
+                                   nitro (0..1), offroad (0..1), hood (Vector3), bike, steep (0..1) and ground (the
+                                   normal) while climbing }; look = Controls:takeLook()
     cam:hit(size)                  shake: crashes and hard landings (size 0..1)
     cam:next()                     near -> far -> hood; returns the name of the view
     cam:stop()                     gives the camera back to Roblox
 
   Near / far: follows behind with a little delay, so you see the car turn; in a drift it looks where the car is
   going, not where the nose points; it widens and drops back as you go faster and pulls in under braking; it never
-  goes through walls or the ground. Dragging a finger (or the right mouse button) looks around, and it comes back by
-  itself when you drive on.
+  goes through walls or the ground. On a mountain it looks up or down the slope with the car. Dragging a finger (or the
+  right mouse button) looks around, and it comes back by itself when you drive on.
 ]]
 
 local Workspace = game:GetService("Workspace")
@@ -54,6 +55,7 @@ function Camera:start(model, chassis)
 	self.turn = 0
 	self.y = cf.Position.Y
 	self.slope, self.pull, self.wide, self.roll, self.air = 0, 0, 0, 0, 0
+	self.steep, self.hill = 0, 0
 	self.freeYaw, self.freePitch, self.idle = 0, 0, 10
 	self.shake, self.clock = 0, math.random() * 100
 	self.room = nil
@@ -102,6 +104,10 @@ function Camera:update(dt, s, look)
 	local flat = vel * Vector3.new(1, 0, 1)
 	local speed = flat.Magnitude
 	local upright = cf.UpVector.Y > 0.45
+	local heading = cf.LookVector
+	-- climbing: with the nose near straight up only the axles still tell which way it goes
+	local steep = s.steep or 0
+	if steep > 0.3 then upright, heading = true, heading * Vector3.new(1, 0, 1) + UP:Cross(cf.RightVector) end
 
 	-- looking around
 	self.idle += dt
@@ -118,7 +124,7 @@ function Camera:update(dt, s, look)
 	-- which way to look: with the nose, or part of the way toward where it is sliding
 	local want = self.yaw
 	if upright then
-		want = yawOf(cf.LookVector)
+		want = yawOf(heading)
 		if speed > 10 and s.forward > 4 then
 			local slide = wrap(yawOf(flat) - want)
 			local much = math.clamp((math.abs(slide) - 0.08) / 0.3, 0, 1) * math.clamp((speed - 10) / 14, 0, 1)
@@ -145,6 +151,12 @@ function Camera:update(dt, s, look)
 	if math.abs(self.y - pos.Y) > 9 then self.y = pos.Y + 9 * math.sign(self.y - pos.Y) end
 	local climb = (speed > 5 and s.forward > 0 and (s.airTime or 0) < 0.1) and math.clamp(vel.Y / speed, -0.4, 0.4) or 0
 	self.slope = ease(self.slope, climb, 3, dt)
+	-- on a mountain it tilts with the ground, uphill or downhill
+	self.steep = ease(self.steep, steep, 3, dt)
+	if steep > 0.05 then
+		local dir = Vector3.new(-math.sin(self.yaw), 0, -math.cos(self.yaw))
+		self.hill = ease(self.hill, math.atan2(-s.ground:Dot(dir), math.max(s.ground.Y, 0.1)), 4, dt)
+	end
 
 	-- speed: wider and further back
 	local fast = math.clamp(speed / 125, 0, 1.15)
@@ -170,8 +182,10 @@ function Camera:update(dt, s, look)
 	else
 		local far = self.view == 2 and 1.45 or 1
 		local distance = (self.half * 1.72 + 6.6) * far * self.zoom * (tallScreen and 1.14 or 1) + self.pull
-		local pitch = math.rad(13.5 + (self.view == 2 and 3 or 0) + (tallScreen and 2 or 0)) + self.freePitch - self.slope * 0.55
-		pitch = math.clamp(pitch, math.rad(-6), math.rad(75))
+		local along = self.hill * (self.hill > 0 and 0.7 or 1)
+		local tilt = self.slope * 0.55 * (1 - self.steep) + along * self.steep
+		local pitch = math.rad(13.5 + (self.view == 2 and 3 or 0) + (tallScreen and 2 or 0)) + self.freePitch - tilt
+		pitch = math.clamp(pitch, math.rad(-6) - math.max(along, 0) * self.steep, math.rad(75))
 		local yaw = self.yaw + self.freeYaw + (look.back and math.pi or 0)
 		local focus = Vector3.new(pos.X, self.y, pos.Z) + UP * (s.bike and 1.9 or self.tall)
 		local turn = CFrame.Angles(0, yaw, 0) * CFrame.Angles(-pitch, 0, 0)

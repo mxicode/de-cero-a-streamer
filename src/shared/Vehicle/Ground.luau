@@ -4,6 +4,7 @@
     Ground.refresh()                                       keeps the list of things wheels ignore up to date
     Ground.wheel(part, top, up, right, back, travel)       drops a wheel-shaped cylinder onto the ground
     Ground.ray(from, direction)                            a single ray with the same rules
+    Ground.feel(from, direction, length)                   how far to the ground that way (for climbers)
     Ground.surface(material)                               the kind of ground, for the physics and the effects
     Ground.water(position)                                 height of the water surface there, or nil
 
@@ -71,7 +72,8 @@ function Ground.newWheel(radius, width)
 end
 
 -- `top` = wheel center with the suspension fully squeezed. Returns how far down the center can go before the tire
--- touches, the contact point, the normal, the kind of ground and how fast that ground moves; or nil in the air.
+-- touches, the contact point, the normal, the kind of ground, how fast that ground moves and whether it is natural
+-- ground (terrain, not something built); or nil in the air.
 local ABOVE = 1
 local WALL = 0.35 -- steeper than about 70 degrees against the car is a wall, not something to stand on
 local shapes = true
@@ -96,11 +98,21 @@ function Ground.wheel(part, top, up, right, back, travel)
 	if not hit then return nil end
 	local inst, moving = hit.Instance, nil
 	if inst ~= workspace.Terrain and inst.AssemblyLinearVelocity.Magnitude > 0.05 then moving = inst:GetVelocityAtPosition(hit.Position) end
-	return distance, hit.Position, hit.Normal, SURFACE[hit.Material.Name] or "asphalt", moving
+	return distance, hit.Position, hit.Normal, SURFACE[hit.Material.Name] or "asphalt", moving, inst == workspace.Terrain
 end
 
 function Ground.ray(from, direction)
 	return workspace:Raycast(from, direction, params)
+end
+
+-- the first thing in that direction (a unit vector), if it is terrain or a floor: distance, kind of ground, and whether
+-- it is terrain. nil when there is nothing, or a wall, a car, a tree
+function Ground.feel(from, direction, length)
+	local hit = workspace:Raycast(from, direction * length, params)
+	if not hit then return nil end
+	local wild = hit.Instance == workspace.Terrain
+	if not wild and hit.Normal.Y < 0.8 then return nil end
+	return hit.Distance, SURFACE[hit.Material.Name] or "asphalt", wild
 end
 
 function Ground.water(position)

@@ -134,10 +134,12 @@ function Drive:frame(dt, input)
 	end
 
 	sim:begin(dt, pos, right, up, back, vc + spin:Cross(arm), spin)
+	if sim.spec.climb then sim:lookAhead(Ground.feel) end
 	for i, w in ipairs(sim.wheels) do
 		local top, u, r, b = sim:castPose(i)
-		local distance, point, normal, surface, moving = Ground.wheel(self.casters[i], top, u, r, b, w.travel)
-		sim:setGround(i, distance, point, normal, surface, moving)
+		local distance, point, normal, surface, moving, wild = Ground.wheel(self.casters[i], top, u, r, b, w.travel)
+		if sim.spec.climb then sim:feel(i, distance, point, normal, surface, moving, wild)
+		else sim:setGround(i, distance, point, normal, surface, moving, wild) end
 	end
 	if self.leaving then
 		local speed = vc.Magnitude
@@ -227,9 +229,11 @@ function Drive:help(dt, input)
 	end
 
 	t.water = under and t.water + dt or 0
-	t.flip = (up.Y < 0.35 and speed < 8) and t.flip + dt or 0
+	-- nose up on a steep slope with the tires on the ground is not upside down (vehicles that climb)
+	local steep = sim.climb.steep > 0.3 and wheelsDown > 0 and vector.dot(sim.up, sim.climb.n) > 0.6
+	t.flip = (up.Y < 0.35 and speed < 8 and not steep) and t.flip + dt or 0
 	local pushing = (input.gas or 0) > 0.3 or (input.brake or 0) > 0.3
-	t.stuck = (pushing and speed < 1.5 and wheelsDown <= #sim.wheels / 2 and up.Y >= 0.35) and t.stuck + dt or 0
+	t.stuck = (pushing and speed < 1.5 and wheelsDown <= #sim.wheels / 2 and up.Y >= 0.35) and t.stuck + dt * (steep and 0.5 or 1) or 0
 
 	local what
 	if t.water > 1.1 or pos.Y < -60 then what = water and "agua" or "fuera"

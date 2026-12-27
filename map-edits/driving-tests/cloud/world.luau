@@ -151,9 +151,11 @@ end
 local G = Vector3.new(0, workspace.Gravity, 0)
 World.walls = true
 
--- the shapes that touch things: the body box, and the balls at the wheels (the hard stop of the suspension)
+-- the shapes that touch things: the body box, the balls at the wheels (the hard stop of the suspension), and with
+-- World.withChassis = true the chassis too (on slopes and ledges the car can rest on it)
 local function touching(b, cf)
 	local list = {}
+	if World.withChassis and b.chassis.CanCollide then table.insert(list, { name = "chassis", cf = cf, box = b.chassis.Size }) end
 	if b.box then table.insert(list, { name = "body", cf = cf * b.rest, box = b.box.Size }) end
 	for _, w in b.supports do
 		table.insert(list, { name = "ball", cf = cf * w.C0, ball = w.Part1.Size.X / 2 })

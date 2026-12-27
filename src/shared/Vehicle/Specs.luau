@@ -162,8 +162,14 @@ local RAZER_SLIDE = {
 	from = 8, yank = 0.24, kickUp = 0.8, calm = 6, catch = 15, quick = 9, quickTurn = 9, lead = 0.6, swing = 22, follow = 4, firm = 10, most = 14, lift = 1.1, kick = 0.35,
 	hands = 7, lock = 38, guard = 14, guardMost = 4, keep = 0.6, ebb = 0.7,
 }
-V.RazerXP = merge(UTV, { name = "Razer XP", burnGrip = 1, burnPower = 1.9, slide = RAZER_SLIDE })
-V.Razer = merge(UTV, { name = "Razer", length = 10.8, burnGrip = 1, burnPower = 2.2, slide = RAZER_SLIDE })
+-- gets up any natural ground (see CLIMBING in Physics)
+local RAZER_CLIMB = {
+	from = 26, full = 42, fast = 45, hold = 1.3, push = 1, pace = 34, paceSteep = 20, lock = 4, spin = 12,
+	crawl = 6, digPush = 0.8, digHold = 0.4,
+	ramp = 58, rise = 13, flat = 0.3, tall = 5, follow = 10, lean = 0.12, square = 120, calm = 12, down = 20,
+}
+V.RazerXP = merge(UTV, { name = "Razer XP", burnGrip = 1, burnPower = 1.9, slide = RAZER_SLIDE, climb = RAZER_CLIMB })
+V.Razer = merge(UTV, { name = "Razer", length = 10.8, burnGrip = 1, burnPower = 2.2, slide = RAZER_SLIDE, climb = RAZER_CLIMB })
 V.Canam = merge(UTV, { name = "Canam", length = 11.7, width = 7 })
 V.Arenero = merge(UTV, {
 	name = "Arenero", drive = "RWD", frontTorque = 0, length = 11.3, width = 7.2, frontWeight = 0.4, comHeight = 1.6,

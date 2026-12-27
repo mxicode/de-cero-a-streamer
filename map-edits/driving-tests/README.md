@@ -32,6 +32,7 @@ cars push each other, how it feels) has to be tried in the game.
 |---|---|
 | `smoke.luau` | the whole life of a vehicle: get on, launch, brake, reverse, hit a wall, on its roof, in the river, under the map, on a pole, get off while rolling, back on, park |
 | `routes.luau` | every vehicle over the streets of both cities, the oval, the drag strip and its return lane, ramps and motocross (`ROUTES=McAllen,Strip`). The slingshot, the rental Razer and others get stuck at the motocross landing wall (x -724): known, not a driving problem |
+| `climb.luau` | the climbers over the mountains: the Cerro from twelve sides, the sierra from the front and from behind, the dunes, or any line (`CARS=RazerXP HILL=Sierra`, `LINE=232,225,160,225`; all options are at the top of the file). `PROPS=1` leaves cactuses and lamp posts as they are in the place. Known: from 180 it meets the river railing, from 270 a building, the sierra at x -260 the stands |
 | `phone.luau` | fingers on a phone (`TOUCH=1 CAR=Pony`): pedals, steering pad, sliding onto DERRAPE and NITRO, looking around, extras, BAJAR |
 | `extras.luau` | camera views, gauges, garage upgrades, the garage lift with you in the car, rentals on display |
 | `view.luau` | what another player sees and hears of your car |
@@ -72,3 +73,28 @@ Vehicles without that table never run that code. The numbers worth changing:
 
 After a change run `slides.luau` for that vehicle, stock and `full`: the slide should hold within a few degrees with
 `help 0%`, and mashing the buttons should not end in spins.
+
+## Climbing
+
+Vehicles with a `climb` table in their sheet (both Razers) get up any natural ground: slopes of 45 degrees and more, and
+the near-vertical ledges at the foot of the mountains (CLIMBING in `Physics`). Only terrain counts: ramps, curbs, walls
+and everything else that is built works as for the other vehicles, and vehicles without the table never run that code.
+
+- Ahead of the front tires a few rays look for steep ground; the nose starts to rise in time, as if a ramp led up to it.
+- On the slope the tires bite, low range carries part of the weight, all four wheels turn together and the car stays
+  square to the slope. Stopped, it stays parked; downhill without gas the engine holds it back.
+- Gas on and still not moving: after a moment it digs in harder until it moves.
+
+| In `climb` | What it does |
+|---|---|
+| `from`, `full` | slope where the help starts, and where all of it is there (degrees) |
+| `fast` | speed from which the help fades (gone 25 above it) |
+| `hold` | how hard the tires are pulled onto the slope |
+| `push`, `pace`, `paceSteep` | low range: part of the weight it carries, and up to which speed, on 45 and on 80 degrees |
+| `down` | speed it holds downhill without gas |
+| `ramp`, `rise`, `flat` | the ramp the nose follows: steepest (degrees), how fast it lifts the car (higher = harder knocks), flattest |
+| `follow`, `square`, `calm` | how fast the car takes the angle of the ground, and how firmly it stays square to it |
+| `crawl`, `digPush`, `digHold` | under which speed it counts as stuck, and how hard it digs in then |
+
+After a change run `cloud/climb.luau` for that vehicle on all four hills, and `smoke.luau`. To let another vehicle climb,
+give it a `climb` table and run the same.
