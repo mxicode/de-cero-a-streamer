@@ -100,12 +100,14 @@ function Physics.new(spec, wheels)
 	self.twist = 0             -- how far the clutch and shafts are wound up, rad
 	self.steer = 0             -- current road wheel angle (before left/right difference)
 	self.lean, self.bikeTurn = 0, 0   -- motorcycles: how far the rider leans (+ = right) and the turn rate that gives
+	self.level = WORLD_UP             -- and what they balance against: straight up, on a wall the wall itself
+	self.upright, self.beside = 1, 0
 	self.reverseHold, self.stopping = 0, false
 	self.nitro, self.drift, self.airTime, self.fresh = 0, 0, 0, true
 	-- the driver in a slide (only vehicles with a `slide` part in their sheet)
 	self.pilot = { mix = 0, feet = 0, want = 0, aim = 0, aimRate = 0, side = 0, loss = 0, loose = 0, speedAsked = 0, angle = 0, rim = 0, over = 0, yank = 0, held = false, donut = false, pulled = false, more = 0, spin = 1, dig = 0, foot = 0, brake = 0, melt = 0, late = 0, keep = 0 }
 	-- steep ground (only vehicles with a `climb` part in their sheet)
-	self.climb = { n = WORLD_UP, turn = ZERO, steep = 0, dig = 0, still = 0, bite = 0, rough = 0, hold = 0, extra = 0, away = 0, down = 0, normal = WORLD_UP, face = false }
+	self.climb = { n = WORLD_UP, turn = ZERO, steep = 0, dig = 0, still = 0, wall = 0, bite = 0, rough = 0, hold = 0, extra = 0, away = 0, down = 0, normal = WORLD_UP, face = false }
 	self.throttle, self.brake, self.hand, self.burn = 0, 0, 0, false
 	self.abs, self.tcs, self.esc = false, false, false
 	self.cut = 1               -- engine cut from traction / stability control
@@ -271,10 +273,11 @@ function Physics:reset()
 	self.engine = min(self.engine, self.redline)
 	self.gear, self.shiftLeft, self.sinceShift, self.twist = 1, 0, 1, 0
 	self.steer, self.lean, self.drift, self.airTime, self.cut = 0, 0, 0, 0, 1
+	self.level, self.upright = WORLD_UP, 1
 	local p = self.pilot
 	p.mix, p.feet, p.want, p.aim, p.aimRate, p.side, p.loss, p.angle, p.rim, p.over, p.yank, p.held, p.more, p.dig, p.foot, p.brake, p.melt, p.late, p.keep = 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, false, 0, 0, 0, 0, 0, 0, 0
 	local k = self.climb
-	k.n, k.turn, k.steep, k.dig, k.still, k.bite, k.rough, k.hold, k.extra, k.away, k.down, k.face = self.up, ZERO, 0, 0, 0, 0, 0, 0, 0, 0, 0, false
+	k.n, k.turn, k.steep, k.dig, k.still, k.wall, k.bite, k.rough, k.hold, k.extra, k.away, k.down, k.face = self.up, ZERO, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, false
 	self.fresh = true
 end
 
@@ -418,6 +421,8 @@ local function chooseGear(self, dt, forward, input)
 		local want = self.redline * (0.42 + 0.53 * self.throttle)
 		if self.nitro > 0 then want = self.redline * 0.96 end
 		local v = max(abs(forward), 2) / (1 + self.nitro * ((self.nitroPower or 1) - 1))
+		-- (in a slide the belt may follow the spinning wheel, so there is power left to keep it spinning)
+		if p.mix > 0 and spec.slide.rev then v = clamp(self.driven[1].omega * R, v, v * (1 + spec.slide.rev * p.mix)) end
 		local r = clamp(want * R / v, self.cvtHigh, self.cvtLow)
 		self.cvt += (r - self.cvt) * min(1, dt * 9)
 		return
@@ -503,7 +508,7 @@ local function planSlide(self, dt, steerIn, gas, hand, forward, speed, grounded)
 	-- let go of DERRAPE with the stick still in the turn (see slideHands)
 	p.keep = hand > 0.3 and 0 or smooth(0.1, 0.5, steerIn * sign(p.aim))
 
-	local able = grounded >= 2 and self.gear > 0 and forward > 0 and self.climb.steep < 0.3
+	local able = grounded >= min(2, #self.wheels - 1) and self.gear > 0 and forward > 0 and self.climb.steep < 0.3
 	local out = abs(p.angle)
 	local slow = smooth(sl.from, sl.from + 8, speed)
 	-- also catches a slide nobody asked for
@@ -552,6 +557,13 @@ end
 local function slideHands(self, p, h, gripTarget, right, up, back, vel, ang, force)
 	local sl, W, com = self.spec.slide, self.wheels, self.com
 	local a, b = com.z - self.zf, self.zr - com.z
+	local swing = 0
+	if self.spec.bike then
+		-- a leaning bike is measured along the ground. Leaning over swings its tires out to the side
+		local flat = normalize(cross(self.level, back))
+		swing = -self.comHeight * dot(cross(ang, up), flat)
+		up, right = self.level, flat
+	end
 	local vx, vy, r = -dot(vel, back), dot(vel, right), -dot(ang, up)
 	local speed = sqrt(vx * vx + vy * vy)
 	local D = atan2(r * b - vy, max(vx, 0.5))
@@ -586,13 +598,17 @@ local function slideHands(self, p, h, gripTarget, right, up, back, vel, ang, for
 			peak += w.peakNow or w.alphaPeak n += 1
 		else rear += w.Fy end
 	end
-	local need = (self.Iy * turn + b * rear) / a
+	-- what turns it besides the front tires. A leaning bike is also pushed beside its center of mass (see `beside`)
+	local others = self.spec.bike and self.beside or -b * rear
+	local need = (self.Iy * turn - others) / a
 	local u = clamp(need / max(front, 1), -0.98, 0.98)
 	-- the front tires alone can't bring the tail out: the feet help with more spin
 	p.more = approach(p.more, sl.kickUp * smooth(0.75, 0.95, u * s) * clamp((-p.over - 0.02) / 0.12, 0, 1), h * 5)
 	local slip = atan(tan(peak / n) * u / (1 + sqrt(1 - u * u)))
-	local travel = atan2(vy + r * a, max(vx, 0.5))
+	local travel = atan2(vy + swing + r * a, max(vx, 0.5))
 	local lock = math.rad(sl.lock)
+	local upright = self.upright
+	if self.spec.bike then lock = min(lock, atan(tan(self.maxSteer) / upright)) end
 	local m = p.mix
 	local target = clamp(gripTarget + (travel + slip - gripTarget) * m, -lock, lock)
 	self.steer = approach(self.steer, target, h * (self.spec.steering.rate + (sl.hands - self.spec.steering.rate) * m))
@@ -600,9 +616,10 @@ local function slideHands(self, p, h, gripTarget, right, up, back, vel, ang, for
 	for _, w in ipairs(W) do
 		if w.steered then
 			-- gripping: each wheel follows its own circle; sliding: each follows the way it really travels
-			local own = atan2(vy + r * a, max(vx - r * w.x, 0.5)) - travel
+			local own = atan2(vy + swing + r * a, max(vx - r * w.x, 0.5)) - travel
 			local even = atan(L * t / (L - w.x * t))
 			w.angle = even + (self.steer + clamp(own, -0.2, 0.2) - even) * m
+			if upright < 1 then w.angle = atan(tan(w.angle) * upright) end
 		end
 	end
 end
@@ -661,8 +678,8 @@ end
 --              with tires light or in the air one after the other, the wheels turn together too.
 ---------------------------------------------------------------------
 -- Once per frame, between `begin` and the wheels: how far does each corner have to rise to get over what is ahead?
--- `ray(from, direction, length)` answers the distance to the ground in that direction, the kind of ground and whether it
--- is natural ground (nil = nothing there, or something that is not ground is in the way).
+-- `ray(from, direction, length)` answers the distance to the ground in that direction, the kind of ground, whether it is
+-- natural ground and which way it faces (nil = nothing there, or something that is not ground is in the way).
 local FAN = { math.rad(10), math.rad(-12), math.rad(32), math.rad(54), math.rad(-35) }      -- up or down from straight ahead
 local STEP = { math.rad(22), math.rad(22), math.rad(22), math.rad(20), math.rad(23) }       -- to the next one above
 function Physics:lookAhead(ray)
@@ -670,6 +687,7 @@ function Physics:lookAhead(ray)
 	local up, back = self.pu, self.pb
 	local ahead = self.gear == -1 and back or -back
 	local v = max(dot(self.vel, ahead), 0)
+	local bike = self.spec.bike
 	-- the ramp the tires follow: steep at walking pace, longer and flatter at speed, so there is time to lift the nose
 	local slope = clamp(c.rise / max(v, 1), c.flat, tan(math.rad(c.ramp)))
 	local cosA = 1 / sqrt(1 + slope * slope)
@@ -683,10 +701,16 @@ function Physics:lookAhead(ray)
 		-- how much higher the hub has to be to pass over the ground in that direction on such a ramp
 		local function look(a)
 			local ca, sa = cos(a), sin(a)
-			local t, kind, wild = ray(hub, ahead * ca + up * sa, reach / ca)
+			local t, kind, wild, wall = ray(hub, ahead * ca + up * sa, reach / ca)
 			if not t or not (wild or floorToo) then return -huge end
 			local x, y = t * ca, min(t * sa, most)
 			if wild and x < R + 0.7 and a > -0.3 then k.face = true end
+			if bike and wall and wall.y < 0.7 then
+				-- a car has a second wheel out there; a bike meets a wall at an angle with one, so the distance that
+				-- counts is the one square to the wall
+				local flat = sqrt((wall.x * wall.x + wall.z * wall.z) * (ahead.x * ahead.x + ahead.z * ahead.z))
+				x *= clamp(-(wall.x * ahead.x + wall.z * ahead.z) / max(flat, 1e-3), 0.7, 1)
+			end
 			return y - (x < R * sinA and -sqrt(R * R - x * x) or -R / cosA + x * slope), kind
 		end
 		local near = -huge
@@ -741,7 +765,7 @@ end
 local function planClimb(self, dt, gas, hand, speed)
 	local c, k, g = self.spec.climb, self.climb, self.spec.gravity
 	-- the plane under the car, from the four places the tires stand on (or would)
-	local f, b, l, r, wild, near, lifted = ZERO, ZERO, ZERO, ZERO, 0, 0, 0
+	local f, b, l, r, lies, wild, near, lifted = ZERO, ZERO, ZERO, ZERO, ZERO, 0, 0, 0
 	local least, most = 1, 0
 	for _, w in ipairs(self.wheels) do
 		local squeezed = w.contact and clamp(w.s / w.travel, 0, 1) or 0
@@ -749,6 +773,7 @@ local function planClimb(self, dt, gas, hand, speed)
 		local at
 		if w.bHit then
 			at = w.bP
+			lies += w.bN
 			near += 1
 			if w.wild then wild += 1 end
 			lifted = max(lifted, w.lift or 0)
@@ -759,7 +784,14 @@ local function planClimb(self, dt, gas, hand, speed)
 		if w.x < 0 then l += at else r += at end
 	end
 	if near > 0 then
-		local n, was = normalize(cross(r - l, f - b)), k.n
+		local n, was = nil, k.n
+		if self.spec.bike then
+			-- two tires in line: along them it is as steep as they stand, sideways as the ground lies
+			local along = normalize(f - b)
+			n = normalize(lies - along * dot(lies, along))
+		else
+			n = normalize(cross(r - l, f - b))
+		end
 		if k.away > 0.35 then was = n end                              -- just landed: a new place
 		k.n = normalize(was + (n - was) * min(1, dt * c.follow))
 		k.turn += (cross(was, k.n) / dt - k.turn) * min(1, dt * 20)     -- how fast that plane is turning
@@ -781,6 +813,8 @@ local function planClimb(self, dt, gas, hand, speed)
 	k.still = stuck and k.still + dt or 0
 	k.dig = approach(k.dig, k.still > 0.25 and 1 or 0, dt * (stuck and 2 or hand > 0.1 and 4 or 0.3 + 2.5 * smooth(c.crawl, c.crawl * 2, speed)))
 	k.bite = max(k.steep, k.dig)
+	-- slowly against a wall, on the gas
+	k.wall = approach(k.wall, (k.face and gas > 0.3 and speed < c.crawl * 2) and 1 or 0, dt * 5)
 	-- uneven ground at climbing speed: springs squeezed very differently, or a tire in the air
 	local uneven = (wild > 0 and gas > 0.05 and hand < 0.1) and smooth(0.1, 0.3, most - least) * (1 - smooth(c.pace * 0.7, c.pace * 1.1, speed)) or 0
 	k.rough = approach(k.rough, uneven, dt * (uneven > k.rough and 10 or hand > 0.1 and 6 or 1.5))
@@ -879,7 +913,7 @@ function Physics:step(dt, input)
 	local sliding = abs(beta) > 0.16
 	self.drift = approach(self.drift, 0, dt * ((sliding and gas > 0.3) and 0.6 or 1.4))
 	local help = assist * (1 - 0.9 * self.drift)
-	self.burn = handbrake > 0.3 and gas > 0.3 and self.gear > 0 and (not spec.bike or speed < 14)
+	self.burn = handbrake > 0.3 and gas > 0.3 and self.gear > 0
 	local climb = spec.climb and self.climb or nil
 	if climb then
 		planClimb(self, dt, gas, hand, speed)
@@ -889,6 +923,12 @@ function Physics:step(dt, input)
 	end
 	local steep = climb and climb.steep or 0
 	local bite = climb and climb.bite or 0
+	if spec.bike then
+		local wall = steep * (1 - smooth(0.17, 0.7, self.climb.n.y))       -- from 45 to 80 degrees
+		self.level = wall > 0 and normalize(WORLD_UP * (1 - wall) + self.climb.n * wall) or WORLD_UP
+		-- leaning over, the same turn of the bars points the tire further round on the ground
+		self.upright = clamp(dot(up, self.level), 0.5, 1)
+	end
 	local pilot = spec.slide and planSlide(self, dt, clamp(input.steer or 0, -1, 1), gas, hand, forward, speed, grounded) or nil
 	if pilot then help *= 1 - pilot.mix end
 	local locked = climb and max(bite, climb.rough * (pilot and 1 - pilot.mix or 1)) or 0       -- all four wheels turn together
@@ -912,13 +952,20 @@ function Physics:step(dt, input)
 		local b = spec.bike
 		local most = math.rad(b.maxLean)
 		local sp = max(abs(forward), 1)
-		local tight = atan(sp * sp * tan(self.maxSteer) / self.wheelbase / b.gravity)   -- lean of the tightest turn
-		local want = steerIn * min(most, tight) * (grounded > 0 and 1 or 0.3)
+		local tight = atan(max(sp * sp, 20) * tan(self.maxSteer) / self.wheelbase / b.gravity)   -- lean of the tightest turn
+		-- on the gas the rear tire needs grip to push: at low speed the rider stands it up a little, so it pulls out of the turn
+		local room = atan(tan(most) * (1 - b.rise * throttle * (1 - smooth(16, 40, forward))))
+		local want = steerIn * min(room, tight) * (grounded > 0 and 1 or 0.3)
+		if pilot and pilot.mix > 0 then
+			-- in a slide the rider throws it over to the side the tail is meant to come out for, as far as the tires push it
+			local push = max(abs(pilot.side), self.gripAccel * 0.45) * clamp(pilot.aim / math.rad(b.throw), -1, 1)
+			want += (clamp(atan(push / b.gravity), -most, most) - want) * pilot.mix
+		end
 		self.lean = approach(self.lean, self.lean + (want - self.lean) * min(1, dt * b.quick), dt * b.rate)
 		local side = b.gravity * tan(self.lean)
 		local wish = side / max(sp, 5)
 		self.bikeTurn = wish
-		target = atan(self.wheelbase * side / max(sp * sp, 20)) + clamp(wish - yawRate, -1, 1) * b.trim
+		target = atan(self.wheelbase * side / max(sp * sp, 20)) + clamp(wish - yawRate / self.upright, -1, 1) * b.trim
 		if forward < 0 then target = steerIn * self.maxSteer * 0.6 end
 		target = clamp(target, -self.maxSteer, self.maxSteer)
 	end
@@ -932,6 +979,7 @@ function Physics:step(dt, input)
 	for _, w in ipairs(W) do
 		if w.steered then
 			w.angle = atan(L * t / (L - w.x * t))
+			if self.upright < 1 then w.angle = atan(t * self.upright) end
 		else
 			w.angle = 0
 		end
@@ -980,12 +1028,10 @@ function Physics:step(dt, input)
 	end
 
 	if spec.bike and grounded > 0 and speed > 6 then
-		-- the rider keeps the tail from coming around; with DERRAPE the tail is let out on purpose, up to an angle
-		local out = min(1, self.drift * 1.5) * smooth(10, 20, forward)
-		local course = clamp(self.latAcc or 0, -self.gripAccel, self.gripAccel) / max(speed, 10)
-		driftHelp = (beta + steerIn * math.rad(spec.bike.slide) * out) * 40 + (self.bikeTurn + (course - self.bikeTurn) * out) * 9
-		driftDamp = 9
-		if handbrake > 0.3 and speed >= 14 then throttle *= spec.bike.slideGas end   -- the rider feathers the gas against the brake
+		-- the rider keeps the tail from coming around (not in a slide: there it is out on purpose, see SLIDING)
+		local firm = pilot and 1 - pilot.mix or 1
+		driftHelp = (beta * 40 + self.bikeTurn * self.upright * 9) * firm
+		driftDamp = 9 * firm
 	end
 
 	-- which way is "level" for a car in the air: square to its flight path
@@ -1031,7 +1077,9 @@ function Physics:step(dt, input)
 				if pilot.pulled then handCut = 1 - pilot.mix * clamp((pilot.over + 0.05) / 0.2, 0, 1) end
 			else
 				local b = self.zr - com.z
-				pilot.angle = speed > 4 and atan2(-dot(ang, up) * b - dot(vel, right), max(-dot(vel, back), 0.5)) or 0
+				local u, r = up, right
+				if isBike then u = self.level r = normalize(cross(u, back)) end
+				pilot.angle = speed > 4 and atan2(-dot(ang, u) * b - dot(vel, r), max(-dot(vel, back), 0.5)) or 0
 			end
 		end
 
@@ -1193,6 +1241,17 @@ function Physics:step(dt, input)
 				w.Td += clamp(lock, -capT, capT)
 			end
 		end
+		if isBike and climb then
+			-- on a climb the front wheel pulls too: it gets its share of the power, and a shaft makes the two turn together,
+			-- so a wheel in the air doesn't take it all
+			local f, r = W[1], W[2]
+			if not f.front then f, r = r, f end
+			local most = r.N0 * r.radius * spec.climb.shaft
+			local shaft = clamp((r.omega - f.omega * f.radius / r.radius) * r.J * 120, -most, most)
+			local pull = (r.Td * spec.climb.both + shaft) * locked
+			r.Td -= pull
+			f.Td = pull * f.radius / r.radius
+		end
 
 		-- 3. tires
 		local worstSpin = 0
@@ -1214,6 +1273,8 @@ function Physics:step(dt, input)
 				local qc = w.q - up * (s + R)
 				local hx = w.angle ~= 0 and (back * -cos(w.angle) + right * sin(w.angle)) or -back
 				local tl = normalize(hx - n3 * dot(hx, n3))
+				-- (a leaning wheel rolls along the line where its disc cuts the ground)
+				if isBike then tl = normalize(cross(n3, right * cos(w.angle) + back * sin(w.angle))) end
 				local ts = cross(tl, n3)
 				local vc = vel + cross(ang, qc) - w.gv
 				local Vx, Vy = dot(vc, tl), dot(vc, ts)
@@ -1408,6 +1469,13 @@ function Physics:step(dt, input)
 			torque -= up * (m * self.Iy)
 		end
 		if isBike then
+			-- the front gets light: the rider moves forward, but not at a wall, where it has to come up
+			local front, rear = 0, 0
+			for _, w in ipairs(W) do if w.front then front += w.N / w.N0 else rear += w.N / w.N0 end end
+			if rear > 0.1 and front < 0.7 then torque -= right * (g * isBike.shift * (1 - front / 0.7) * (1 - (climb and climb.wall or 0))) end
+			local pull = 0
+			for _, w in ipairs(W) do if w.front then pull += w.Fy end end
+			self.beside = -dot(torque, self.level) - pull * (com.z - self.zf)       -- turning it right, without the front tire
 			-- the rider decides the lean; the tires only turn and push the bike
 			torque += back * (self:balance(up, right, ang, back) * self.Iz - dot(torque, back))
 		end
@@ -1440,8 +1508,8 @@ end
 
 -- two wheels: roll acceleration (about `back`) that holds the lean the rider wants
 function Physics:balance(up, right, ang, back)
-	local b = self.spec.bike
-	local lean = atan2(-dot(right, WORLD_UP), dot(up, WORLD_UP))    -- + = leaning right
+	local b, level = self.spec.bike, self.level
+	local lean = atan2(-dot(right, level), dot(up, level))    -- + = leaning right
 	local rate = -dot(ang, back)
 	return rate * b.damp - (self.lean - lean) * b.stiff
 end

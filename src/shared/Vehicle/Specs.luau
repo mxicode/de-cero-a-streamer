@@ -186,21 +186,27 @@ V.Cuatrimoto = merge(UTV, {
 -- Moto: two wheels, leans into turns
 V.Moto = {
 	name = "Moto",
-	drive = "RWD", lsd = 0, gearbox = "CVT", firstGear = 0.4, launch = 1.1, power = 1.7,
+	drive = "RWD", lsd = 0, gearbox = "CVT", firstGear = 0.4, launch = 1.1, power = 1.9,
 	engine = { idle = 1500, redline = 9000, launch = 3600, torque = TWIN, sound = "MOTO", cylinders = 1 },
 	length = 6.4, width = 2.2, height = 4.4, inertia = 0.9, rollInertia = 1.6,
-	frontWeight = 0.46, comHeight = 1.45, rollCenter = 0,
-	front = { freq = 2.2, bumpDamp = 0.35, reboundDamp = 0.6, bump = 0.5, droop = 0.35, antiRoll = 0 },
-	rear = { freq = 2.3, bumpDamp = 0.35, reboundDamp = 0.6, bump = 0.5, droop = 0.35, antiRoll = 0 },
+	frontWeight = 0.5, comHeight = 1.1, rollCenter = 0,
+	front = { freq = 1.95, bumpDamp = 0.4, reboundDamp = 0.65, bump = 0.8, droop = 0.55, antiRoll = 0 },
+	rear = { freq = 2.05, bumpDamp = 0.4, reboundDamp = 0.65, bump = 0.8, droop = 0.55, antiRoll = 0 },
 	unsprung = 0.05,
 	tire = { mu = 1.5, front = 1.05, rear = 1.0, alphaF = 9, alphaR = 7.5, kappa = 0.12 },
-	brakes = { power = 1.6, front = 0.55, hand = 0.4 },
+	brakes = { power = 1.6, front = 0.55 },
 	steering = { lock = 38, rate = 5, bite = 1 },
 	air = { level = 24, damp = 8 },
-	offroad = 1,
-	-- lean: `gravity` sets how much it leans for a given turn, `quick` / `rate` how fast the rider moves
-	-- `slide` = how far the tail comes out with DERRAPE, `slideGas` = how much of the gas gets through meanwhile
-	bike = { maxLean = 43, gravity = 66, quick = 9, rate = 3.4, trim = 0.12, stiff = 260, damp = 28, slide = 22, slideGas = 0.6 },
+	offroad = 1.4, burnGrip = 0.85, burnPower = 1.6,
+	-- the rider: `gravity` sets how much it leans for a given turn, `quick` / `rate` how fast they move, `throw` how far out
+	-- the tail is (degrees) when they lean all the way into a slide, `shift` how hard they go forward when the front gets light,
+	-- `rise` = part of the lean they give up on the gas at low speed
+	bike = { maxLean = 43, gravity = 64, quick = 9, rate = 3.4, trim = 0.12, stiff = 260, damp = 28, throw = 12, shift = 0.6, rise = 0.35 },
+	-- slides and climbs like the Razers, on two wheels. `rev` = how much faster than the road the belt lets the engine turn the
+	-- sliding wheel. On a climb: `both` = the front wheel's share of the power, `shaft` = how hard the two wheels hold each
+	-- other to the same speed (times what a tire carries)
+	slide = merge(RAZER_SLIDE, { front = 0, axle = 0, rev = 0.3, follow = 6, firm = 24, most = 34, lift = 0.7, kick = 0, kickUp = 0.3, lock = 45 }),
+	climb = merge(RAZER_CLIMB, { both = 0.4, shaft = 1.5 }),
 }
 
 -- where the hood camera sits, from the chassis center: just above the hood, in front of the windshield

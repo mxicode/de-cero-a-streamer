@@ -105,14 +105,15 @@ function Ground.ray(from, direction)
 	return workspace:Raycast(from, direction, params)
 end
 
--- the first thing in that direction (a unit vector), if it is terrain or a floor: distance, kind of ground, and whether
--- it is terrain. nil when there is nothing, or a wall, a car, a tree
+-- the first thing in that direction (a unit vector), if it is terrain or a floor: distance, kind of ground, whether it is
+-- terrain, and which way it faces. nil when there is nothing, or a wall, a car, a tree
 function Ground.feel(from, direction, length)
 	local hit = workspace:Raycast(from, direction * length, params)
 	if not hit then return nil end
 	local wild = hit.Instance == workspace.Terrain
-	if not wild and hit.Normal.Y < 0.8 then return nil end
-	return hit.Distance, SURFACE[hit.Material.Name] or "asphalt", wild
+	local normal = hit.Normal
+	if not wild and normal.Y < 0.8 then return nil end
+	return hit.Distance, SURFACE[hit.Material.Name] or "asphalt", wild, normal
 end
 
 function Ground.water(position)

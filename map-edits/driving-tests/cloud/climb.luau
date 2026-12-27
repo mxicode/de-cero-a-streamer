@@ -52,7 +52,7 @@ for _, kind in string.split(OPT.CARS or "RazerXP", ",") do
 		for _ = 1, 45 do World.step(1 / 60) end
 		local chassis = model.Chassis
 		local high, at, minUp, result, t, slow, crash, steep, moved = -99, nil, 1, nil, 0, 0, 0, 0, chassis.Position
-		local topSpeed, best, bestT, air, room, jolt, lastV = 0, 0, 0, 0, 99, 0, chassis.AssemblyLinearVelocity
+		local topSpeed, best, up, bestT, air, room, jolt, lastV = 0, 0, chassis.Position.Y, 0, 0, 99, 0, chassis.AssemblyLinearVelocity
 		-- what it hits hard on the way
 		World.onHit = OPT.KNOCKS == "1" and function(m, b, hit, j, v, shape)
 			if m ~= model or j < 5 then return end
@@ -97,6 +97,7 @@ for _, kind in string.split(OPT.CARS or "RazerXP", ",") do
 			moved = pos
 			local along = (Vector3.new(pos.X, 0, pos.Z) - start):Dot(dir)
 			if along > best + 1 then best, bestT = along, t end
+			if pos.Y > up + 1 then up, bestT = pos.Y, t end      -- straight up a wall is getting on too
 			if along > run.far then result = "over" break end
 			if t - bestT > 5 then result = "STUCK" break end
 		end

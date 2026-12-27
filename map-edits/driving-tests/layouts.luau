@@ -30,7 +30,7 @@ L.Razer = { attr = { RentalKind = "Razer", MaxSpeed = 62, Accel = 30, RideHeight
 	wheels = four(2.7, -0.7, -3.5, 1.6, 1.1, 2.7, -0.7, 3.5, 1.6, 1.1), boxes = { box(0, 0, 0, 4.2, 0.6, 8.1) } }
 L.Cuatrimoto = { attr = { RentalKind = "Cuatrimoto", MaxSpeed = 56, Accel = 30, RideHeight = 1.8 },
 	wheels = four(1.8, -0.55, -2.1, 1.25, 1, 1.8, -0.55, 2.1, 1.25, 1), boxes = { box(0, 0, 0, 2.4, 0.6, 4.7) } }
-L.Moto = { attr = {}, wheels = { { x = 0, y = -0.15, z = -2.1, radius = 1.2, width = 0.5, front = true }, { x = 0, y = -0.15, z = 2.1, radius = 1.2, width = 0.5, front = false } },
+L.Moto = { attr = { MaxSpeed = 48, Accel = 26 }, wheels = { { x = 0, y = -0.15, z = -2.1, radius = 1.2, width = 0.5, front = true }, { x = 0, y = -0.15, z = 2.1, radius = 1.2, width = 0.5, front = false } },
 	boxes = { box(0, 0, 0, 1.6, 0.4, 4.6) } }
 L.order = { "Toro", "Pony", "Resortera", "Raptor", "MamalonaUsada", "RazerXP", "Razer", "Canam", "Arenero", "Cuatrimoto", "Moto" }
 return L

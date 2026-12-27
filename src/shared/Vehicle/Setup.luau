@@ -92,6 +92,7 @@ end
 
 -- the box that hits walls and other cars. Dealer cars have one; it is lowered to bumper height so low walls stop
 -- the bumper and not something behind it. Rentals and the moto had none.
+local WHEEL = { Llanta = true, Rin = true, Rayo = true, Tire = true, Rim = true }   -- the tires reach further than the body
 local function body(model, chassis, plan)
 	local box = model:FindFirstChild("CuerpoColision")
 	local ground = 0
@@ -110,7 +111,7 @@ local function body(model, chassis, plan)
 	else
 		local minZ, maxZ, top = 0, 0, 1
 		for _, d in ipairs(model:GetDescendants()) do
-			if d:IsA("BasePart") and d.Transparency < 0.9 and not string.find(d.Name, "atigo", 1, true) and d.Name ~= "Llanta" and d.Name ~= "Rin" and d.Name ~= "Rayo" then
+			if d:IsA("BasePart") and d.Transparency < 0.9 and not string.find(d.Name, "atigo", 1, true) and not WHEEL[d.Name] then
 				local c, h = chassis.CFrame:ToObjectSpace(d.CFrame), d.Size / 2
 				local reach = math.abs(c.RightVector.Z) * h.X + math.abs(c.UpVector.Z) * h.Y + math.abs(c.LookVector.Z) * h.Z
 				minZ, maxZ = math.min(minZ, c.Z - reach), math.max(maxZ, c.Z + reach)

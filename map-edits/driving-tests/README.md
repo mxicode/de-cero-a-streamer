@@ -31,8 +31,8 @@ cars push each other, how it feels) has to be tried in the game.
 | Test | What it checks |
 |---|---|
 | `smoke.luau` | the whole life of a vehicle: get on, launch, brake, reverse, hit a wall, on its roof, in the river, under the map, on a pole, get off while rolling, back on, park |
-| `routes.luau` | every vehicle over the streets of both cities, the oval, the drag strip and its return lane, ramps and motocross (`ROUTES=McAllen,Strip`). The slingshot, the rental Razer and others get stuck at the motocross landing wall (x -724): known, not a driving problem |
-| `climb.luau` | the climbers over the mountains: the Cerro from twelve sides, the sierra from the front and from behind, the dunes, or any line (`CARS=RazerXP HILL=Sierra`, `LINE=232,225,160,225`; all options are at the top of the file). `PROPS=1` leaves cactuses and lamp posts as they are in the place. Known: from 180 it meets the river railing, from 270 a building, the sierra at x -260 the stands |
+| `routes.luau` | every vehicle over the streets of both cities, the oval, the drag strip and its return lane, ramps and motocross (`ROUTES=McAllen,Strip`). The slingshot, the rental Razer, the motorcycle and others get stuck at the motocross landing wall (x -724): known, not a driving problem. That first gap needs about 47 studs/s at the lip |
+| `climb.luau` | the climbers over the mountains: the Cerro from twelve sides, the sierra from the front and from behind, the dunes, or any line (`CARS=RazerXP HILL=Sierra`, `LINE=232,225,160,225`; all options are at the top of the file). `PROPS=1` leaves cactuses and lamp posts as they are in the place. Known: from 180 it meets the river railing, from 270 a building; the sierra at x -380 a pool, at -300 and -260 a fence and the stands, at -100 posts |
 | `phone.luau` | fingers on a phone (`TOUCH=1 CAR=Pony`): pedals, steering pad, sliding onto DERRAPE and NITRO, looking around, extras, BAJAR |
 | `extras.luau` | camera views, gauges, garage upgrades, the garage lift with you in the car, rentals on display |
 | `view.luau` | what another player sees and hears of your car |
@@ -57,8 +57,8 @@ else's vehicles). `vehicle client` puts them together; `TrucaControl` and `vehic
 
 ## Sliding
 
-Vehicles with a `slide` table in their sheet (the slingshot and both Razers) have a driver who holds the slide the stick
-asks for: his hands counter-steer and his feet work the gas, at every step of the simulation (SLIDING in `Physics`).
+Vehicles with a `slide` table in their sheet (the slingshot, both Razers and the motorcycle) have a driver who holds the
+slide the stick asks for: their hands counter-steer and their feet work the gas, at every step of the simulation (SLIDING in `Physics`).
 Vehicles without that table never run that code. The numbers worth changing:
 
 | In `slide` | What it does |
@@ -70,19 +70,25 @@ Vehicles without that table never run that code. The numbers worth changing:
 | `quick`, `swing`, `follow` | how fast the tail follows the stick |
 | `power`, `spin` | how far the tail steps out on loose ground with the gas alone |
 | `guard`, `guardMost` | the hidden push that stops a spin: from how many degrees past the wanted angle, and how strong at most |
+| `rev` | belt drives: how much faster than the road the engine may turn the sliding wheels (without it a small engine runs out of revs) |
+
+The motorcycle also leans: its rider throws it over to the side the tail comes out for (`throw` in its `bike` table),
+moves forward when the front wheel gets light (`shift`; not at a wall, where it has to come up) and on the gas at low speed
+stands it up a little, so the rear tire can push it out of the corner (`rise`).
 
 After a change run `slides.luau` for that vehicle, stock and `full`: the slide should hold within a few degrees with
 `help 0%`, and mashing the buttons should not end in spins.
 
 ## Climbing
 
-Vehicles with a `climb` table in their sheet (both Razers) get up any natural ground: slopes of 45 degrees and more, and
-the near-vertical ledges at the foot of the mountains (CLIMBING in `Physics`). Only terrain counts: ramps, curbs, walls
-and everything else that is built works as for the other vehicles, and vehicles without the table never run that code.
+Vehicles with a `climb` table in their sheet (both Razers and the motorcycle) get up any natural ground: slopes of 45
+degrees and more, and the near-vertical ledges at the foot of the mountains (CLIMBING in `Physics`). Only terrain counts:
+ramps, curbs, walls and everything else that is built works as for the other vehicles, and vehicles without the table never
+run that code.
 
 - Ahead of the front tires a few rays look for steep ground; the nose starts to rise in time, as if a ramp led up to it.
-- On the slope the tires bite, low range carries part of the weight, all four wheels turn together and the car stays
-  square to the slope. Stopped, it stays parked; downhill without gas the engine holds it back.
+- On the slope the tires bite, low range carries part of the weight, all four wheels turn together (the motorcycle's front
+  wheel pulls too) and the car stays square to the slope. Stopped, it stays parked; downhill without gas the engine holds it back.
 - On uneven ground, where the springs are squeezed very differently or a tire hangs in the air, the wheels turn together
   too and may spin. Otherwise traction control cuts the engine at every bump.
 - Gas on and still not moving: after a moment it digs in harder until it moves.
@@ -97,6 +103,7 @@ and everything else that is built works as for the other vehicles, and vehicles 
 | `ramp`, `rise`, `flat` | the ramp the nose follows: steepest (degrees), how fast it lifts the car (higher = harder knocks), flattest |
 | `follow`, `square`, `calm` | how fast the car takes the angle of the ground, and how firmly it stays square to it |
 | `lock`, `spin` | how firmly the four wheels turn together, and how much they may spin (1 = as on the road) |
+| `both`, `shaft` | the motorcycle: its front wheel's share of the power, and how hard the two wheels hold each other to the same speed (without it a rear wheel in the air takes all the power) |
 | `crawl`, `digPush`, `digHold` | under which speed it counts as stuck, and how hard it digs in then |
 
 After a change run `cloud/climb.luau` for that vehicle on all four hills, and `smoke.luau`. To let another vehicle climb,

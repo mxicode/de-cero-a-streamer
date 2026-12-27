@@ -26,17 +26,23 @@ local function shaper()
 		return x
 	end
 end
+-- a leaning motorcycle is measured along the ground
+local function axes(v)
+	if not v.spec.bike then return v.right, v.up end
+	return vector.normalize(vector.cross(vector.create(0, 1, 0), v.back)), vector.create(0, 1, 0)
+end
 -- how far the tail is out: angle between where the car points and where its rear axle goes, + = sliding through a right
 -- turn (0 for a car that just rolls around a corner). `at` = place along the car: nil = rear axle, else the center of mass
 local function slide(v, at)
 	local s = v.sim
-	local off = v.up * (s.com.y) + v.back * (at and s.com.z or s.zr)
+	local right, up = axes(v)
+	local off = up * (s.com.y) + v.back * (at and s.com.z or s.zr)
 	local vc = v.vel + vector.cross(v.ang, off)
-	local f, r = -dot(vc, v.back), dot(vc, v.right)
+	local f, r = -dot(vc, v.back), dot(vc, right)
 	if magnitude(vc) < 4 or f < -2 then return 0 end
 	return deg(math.atan2(-r, f))
 end
-local function yawRate(v) return -dot(v.ang, v.up) end
+local function yawRate(v) return -dot(v.ang, select(2, axes(v))) end
 -- what the garage can do to it (SpeedingVibesGarage)
 local LIFT = { Resortera = 0.5, RazerXP = 0.6, Razer = 0.6 }
 local attr, nitro = nil, false
