@@ -11,7 +11,7 @@ for _, m in folder:GetChildren() do
 		for id in string.gmatch(m.Source, "rbxassetid://(%d+)") do
 			if not from[id] then from[id] = m.Name table.insert(ids, id) end
 		end
-		for id in string.gmatch(m.Source, "[^%d%.](%d%d%d%d%d%d%d%d%d%d+)[^%d%.]") do
+		for id in string.gmatch(m.Source, "[^%d%.]([1-9]%d%d%d%d%d%d%d%d%d+)[^%d%.]") do -- (no number of a sound starts with 0)
 			if not from[id] then from[id] = m.Name table.insert(ids, id) end
 		end
 	end
