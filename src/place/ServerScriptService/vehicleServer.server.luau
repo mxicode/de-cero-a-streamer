@@ -11,6 +11,9 @@
     Lote de Trocas.
   How it drives: ReplicatedStorage > Shared > Vehicle > Specs (design sheet "Moto" and one per rental).
 
+  v5 CONTROLES: keeps how each player likes to drive on the phone (steering wheel, arrows or tilt, size, side, vibration)
+  for the next visit. The window is ReplicatedStorage > Shared > Vehicle > Options.
+
   v4 REAL DRIVING: no hover movers any more. Setup (ReplicatedStorage > Shared > Vehicle) puts every wheel on its own
   joint, the driver's device runs the simulation, and startRelay passes steering, engine and skids to the players
   nearby. The wheels of the rentals were lying flat; now they stand, also on the ones parked at the stand.
@@ -238,17 +241,53 @@ local function spawnFor(player)
 	end)
 end
 
-event.OnServerEvent:Connect(function(player, action)
+---------------------------------------------------------------------
+-- The window CONTROLES: one short text per player ("direccion=volante;lado=izquierda;..."). The game sends it back in the
+-- attribute `Controles`; the client only takes values it knows.
+---------------------------------------------------------------------
+local controlStore
+pcall(function() controlStore = game:GetService("DataStoreService"):GetDataStore("DeCeroAStreamer_Controles_v1") end)
+local unsaved = {} -- [player] = text not written yet
+local function saveControls(player)
+	local text = unsaved[player]
+	unsaved[player] = nil
+	if text and controlStore then
+		local ok, err = pcall(function() controlStore:SetAsync("p_" .. player.UserId, text) end)
+		if not ok then warn("[Controles] save failed: " .. tostring(err)) end
+	end
+end
+local function validControls(text) return type(text) == "string" and #text <= 120 and string.match(text, "^[%w=;]+$") ~= nil end
+local function keepControls(player, text)
+	if not validControls(text) or player:GetAttribute("Controles") == text then return end
+	player:SetAttribute("Controles", text)
+	local waiting = unsaved[player] ~= nil
+	unsaved[player] = text
+	-- written once things have settled, not on every tap (and always when the player leaves)
+	if not waiting then task.delay(15, function() if player.Parent then saveControls(player) end end) end
+end
+local function loadControls(player)
+	if not controlStore then return end
+	local ok, text = pcall(function() return controlStore:GetAsync("p_" .. player.UserId) end)
+	if ok and validControls(text) and player:GetAttribute("Controles") == nil then player:SetAttribute("Controles", text) end
+end
+Players.PlayerAdded:Connect(loadControls)
+for _, p in ipairs(Players:GetPlayers()) do task.spawn(loadControls, p) end
+game:BindToClose(function() for _, p in ipairs(Players:GetPlayers()) do saveControls(p) end end)
+
+event.OnServerEvent:Connect(function(player, action, text)
 	if action == "spawn" then
 		spawnFor(player)
 	elseif action == "despawn" then
 		despawn(player)
+	elseif action == "controles" then
+		keepControls(player, text)
 	end
 end)
 
 Players.PlayerRemoving:Connect(function(player)
 	despawn(player)
 	lastSpawn[player] = nil
+	saveControls(player)
 end)
 
 ---------------------------------------------------------------------
@@ -368,4 +407,4 @@ for _, m in ipairs(workspace:GetDescendants()) do
 	if m:IsA("Model") and m:GetAttribute("IsRentalDisplay") then Setup.stand(m) end
 end
 
-print("[DeCero] Starter moped + off-road rentals ready (v4)")
+print("[DeCero] Starter moped + off-road rentals ready (v5)")

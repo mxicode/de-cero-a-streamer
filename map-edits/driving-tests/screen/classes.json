@@ -1,0 +1,254 @@
+{
+"BillboardGui": {
+"base": "LayerCollector",
+"set": "Active Adornee AlwaysOnTop Brightness ClipsDescendants DistanceLowerLimit DistanceStep DistanceUpperLimit ExtentsOffset ExtentsOffsetWorldSpace LightInfluence MaxDistance PlayerToHideFrom Size SizeOffset StudsOffset StudsOffsetWorldSpace",
+"read": "CurrentDistance",
+"events": ""
+},
+"CanvasGroup": {
+"base": "GuiObject",
+"set": "GroupColor3 GroupTransparency",
+"read": "",
+"events": ""
+},
+"Folder": {
+"base": "Instance",
+"set": "ExplorerIconContent IconTint",
+"read": "",
+"events": ""
+},
+"Frame": {
+"base": "GuiObject",
+"set": "Style",
+"read": "",
+"events": ""
+},
+"GuiBase": {
+"base": "Instance",
+"set": "",
+"read": "",
+"events": ""
+},
+"GuiBase2d": {
+"base": "GuiBase",
+"set": "AutoLocalize Localize RootLocalizationTable SelectionBehaviorDown SelectionBehaviorLeft SelectionBehaviorRight SelectionBehaviorUp SelectionGroup",
+"read": "AbsolutePosition AbsoluteRotation AbsoluteSize",
+"events": "SelectionChanged"
+},
+"GuiButton": {
+"base": "GuiObject",
+"set": "AutoButtonColor HoverHapticEffect Modal PressHapticEffect Selected Style",
+"read": "",
+"events": "Activated MouseButton1Click MouseButton1Down MouseButton1Up MouseButton2Click MouseButton2Down MouseButton2Up SecondaryActivated"
+},
+"GuiLabel": {
+"base": "GuiObject",
+"set": "",
+"read": "",
+"events": ""
+},
+"GuiObject": {
+"base": "GuiBase2d",
+"set": "Active AnchorPoint AutomaticSize BackgroundColor BackgroundColor3 BackgroundTransparency BorderColor BorderColor3 BorderMode BorderSizePixel ClipsDescendants Draggable InputSink Interactable LayoutOrder NextSelectionDown NextSelectionLeft NextSelectionRight NextSelectionUp Position Rotation Selectable SelectionImageObject SelectionOrder Size SizeConstraint Transparency Visible ZIndex",
+"read": "GuiState",
+"events": "DragBegin DragStopped InputBegan InputChanged InputEnded MouseEnter MouseLeave MouseMoved MouseWheelBackward MouseWheelForward SelectionGained SelectionLost TouchLongPress TouchPan TouchPinch TouchRotate TouchSwipe TouchTap"
+},
+"HapticEffect": {
+"base": "Instance",
+"set": "Looped Position Radius Type",
+"read": "",
+"events": "Ended"
+},
+"ImageButton": {
+"base": "GuiButton",
+"set": "HoverImage HoverImageContent Image ImageColor3 ImageContent ImageRectOffset ImageRectSize ImageTransparency PressedImage PressedImageContent ResampleMode ScaleType SliceCenter SliceScale TileSize",
+"read": "IsLoaded",
+"events": ""
+},
+"ImageLabel": {
+"base": "GuiLabel",
+"set": "Image ImageColor3 ImageContent ImageRectOffset ImageRectSize ImageTransparency ResampleMode ScaleType SliceCenter SliceScale TileSize",
+"read": "IsLoaded",
+"events": ""
+},
+"Instance": {
+"base": "RBXObject",
+"set": "Archivable Capabilities Name Parent Sandboxed",
+"read": "",
+"events": "AncestryChanged AttributeChanged ChildAdded ChildRemoved DescendantAdded DescendantRemoving Destroying StyledPropertiesChanged"
+},
+"LayerCollector": {
+"base": "GuiBase2d",
+"set": "Enabled InputSinkEnabled ResetOnSpawn ZIndexBehavior",
+"read": "",
+"events": ""
+},
+"LuaSourceContainer": {
+"base": "Instance",
+"set": "",
+"read": "",
+"events": ""
+},
+"ModuleScript": {
+"base": "LuaSourceContainer",
+"set": "LinkedSource Source",
+"read": "",
+"events": ""
+},
+"Path2D": {
+"base": "GuiBase",
+"set": "Closed Color3 Thickness Visible ZIndex",
+"read": "",
+"events": "ControlPointChanged"
+},
+"RBXObject": {
+"base": null,
+"set": "",
+"read": "ClassName Changed",
+"events": ""
+},
+"ScreenGui": {
+"base": "LayerCollector",
+"set": "ClipToDeviceSafeArea DisplayOrder IgnoreGuiInset SafeAreaCompatibility ScreenInsets",
+"read": "",
+"events": ""
+},
+"ScrollingFrame": {
+"base": "GuiObject",
+"set": "AutomaticCanvasSize BottomImage BottomImageContent CanvasPosition CanvasSize ElasticBehavior HorizontalScrollBarInset MidImage MidImageContent ScrollBarImageColor3 ScrollBarImageTransparency ScrollBarThickness ScrollingDirection ScrollingEnabled TopImage TopImageContent VerticalScrollBarInset VerticalScrollBarPosition",
+"read": "AbsoluteCanvasSize AbsoluteWindowSize",
+"events": ""
+},
+"Sound": {
+"base": "Instance",
+"set": "AcousticSimulationEnabled AudioContent EmitterSize LoopRegion Looped MaxDistance MinDistance Pitch PlayOnRemove PlaybackRegion PlaybackRegionsEnabled PlaybackSpeed Playing RollOffMaxDistance RollOffMinDistance RollOffMode SoundGroup SoundId TimePosition Volume",
+"read": "IsLoaded IsPaused IsPlaying PlaybackLoudness TimeLength",
+"events": "DidLoop Ended Loaded Paused Played Resumed Stopped"
+},
+"TextBox": {
+"base": "GuiObject",
+"set": "ClearTextOnFocus CursorPosition Font FontFace FontSize LineHeight MaxVisibleGraphemes MultiLine OpenTypeFeatures PlaceholderColor3 PlaceholderText RichText SelectionStart ShowNativeInput Text TextColor TextColor3 TextDirection TextEditable TextScaled TextSize TextStrokeColor3 TextStrokeTransparency TextTransparency TextTruncate TextWrap TextWrapped TextXAlignment TextYAlignment",
+"read": "ContentText OpenTypeFeaturesError TextBounds TextFits",
+"events": "FocusLost Focused ReturnPressedFromOnScreenKeyboard"
+},
+"TextButton": {
+"base": "GuiButton",
+"set": "Font FontFace FontSize LineHeight MaxVisibleGraphemes OpenTypeFeatures RichText Text TextColor TextColor3 TextDirection TextScaled TextSize TextStrokeColor3 TextStrokeTransparency TextTransparency TextTruncate TextWrap TextWrapped TextXAlignment TextYAlignment",
+"read": "ContentText LocalizedText OpenTypeFeaturesError TextBounds TextFits",
+"events": ""
+},
+"TextLabel": {
+"base": "GuiLabel",
+"set": "Font FontFace FontSize LineHeight MaxVisibleGraphemes OpenTypeFeatures RichText Text TextColor TextColor3 TextDirection TextScaled TextSize TextStrokeColor3 TextStrokeTransparency TextTransparency TextTruncate TextWrap TextWrapped TextXAlignment TextYAlignment",
+"read": "ContentText LocalizedText OpenTypeFeaturesError TextBounds TextFits",
+"events": ""
+},
+"UIAspectRatioConstraint": {
+"base": "UIConstraint",
+"set": "AspectRatio AspectType DominantAxis",
+"read": "",
+"events": ""
+},
+"UIBase": {
+"base": "Instance",
+"set": "",
+"read": "",
+"events": ""
+},
+"UIComponent": {
+"base": "UIBase",
+"set": "",
+"read": "",
+"events": ""
+},
+"UIConstraint": {
+"base": "UIComponent",
+"set": "",
+"read": "",
+"events": ""
+},
+"UICorner": {
+"base": "UIComponent",
+"set": "BottomLeftRadius BottomRightRadius CornerRadius TopLeftRadius TopRightRadius",
+"read": "",
+"events": ""
+},
+"UIFlexItem": {
+"base": "UIComponent",
+"set": "FlexMode GrowRatio ItemLineAlignment ShrinkRatio",
+"read": "",
+"events": ""
+},
+"UIGradient": {
+"base": "UIComponent",
+"set": "Color Enabled Offset Rotation Scale TileMode Transparency Type",
+"read": "",
+"events": ""
+},
+"UIGridLayout": {
+"base": "UIGridStyleLayout",
+"set": "CellPadding CellSize FillDirectionMaxCells StartCorner",
+"read": "AbsoluteCellCount AbsoluteCellSize",
+"events": ""
+},
+"UIGridStyleLayout": {
+"base": "UILayout",
+"set": "FillDirection HorizontalAlignment SortOrder VerticalAlignment",
+"read": "AbsoluteContentSize",
+"events": ""
+},
+"UILayout": {
+"base": "UIComponent",
+"set": "",
+"read": "",
+"events": ""
+},
+"UIListLayout": {
+"base": "UIGridStyleLayout",
+"set": "HorizontalFlex ItemLineAlignment Padding VerticalFlex Wraps",
+"read": "",
+"events": ""
+},
+"UIPadding": {
+"base": "UIComponent",
+"set": "PaddingBottom PaddingLeft PaddingRight PaddingTop",
+"read": "",
+"events": ""
+},
+"UIScale": {
+"base": "UIComponent",
+"set": "Scale",
+"read": "",
+"events": ""
+},
+"UIShadow": {
+"base": "UIComponent",
+"set": "BlurRadius Color Enabled Inset Mode Offset ShowBehindParent Spread Transparency ZIndex",
+"read": "",
+"events": ""
+},
+"UISizeConstraint": {
+"base": "UIConstraint",
+"set": "MaxSize MinSize",
+"read": "",
+"events": ""
+},
+"UIStroke": {
+"base": "UIComponent",
+"set": "ApplyStrokeMode BorderOffset BorderStrokePosition Color Enabled LineJoinMode StrokeSizingMode Thickness Transparency ZIndex",
+"read": "",
+"events": ""
+},
+"UITextSizeConstraint": {
+"base": "UIConstraint",
+"set": "MaxTextSize MinTextSize",
+"read": "",
+"events": ""
+},
+"VideoFrame": {
+"base": "GuiObject",
+"set": "InternalVideoUsage InternalVideoUsageLabel Looped MaximumResolution Playing RollOffMaxDistance RollOffMinDistance RollOffMode TimePosition Video VideoContent Volume",
+"read": "IsLoaded Resolution TimeLength",
+"events": "DidLoop Ended Loaded Paused Played SubtitlesChanged"
+}
+}

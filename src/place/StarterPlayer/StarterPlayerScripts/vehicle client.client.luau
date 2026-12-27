@@ -1,25 +1,30 @@
 --[[
-  DE CERO A STREAMER - Vehicle client v14 - real driving
+  DE CERO A STREAMER - Vehicle client v15 - real driving
 
   WHERE IT GOES: StarterPlayer > StarterPlayerScripts > "vehicle client" (LocalScript).
   The driving itself is in ReplicatedStorage > Shared > Vehicle:
       Physics   suspension, tires, engine, gearbox, brakes (the simulation)   Specs    the design sheet of each vehicle
       Rig       joints of the wheels and suspension arms                      Drive    moves your vehicle
       Controls  phone, keyboard, gamepad                                      Camera   chase camera
-      Dash      gauges                                                        Effects  engine, tires, smoke, skid marks
+      Cockpit   how the wheel, pedals and buttons look   Ui  colors, layout   Options  the window CONTROLES
+      Dash      gauges                                   Haptics  vibration   Effects  engine, tires, smoke, skid marks
       Others    everybody else's vehicles                                     Setup    server side
   This script puts them together: getting on and off, nitro, garage extras, messages, MOTO / TROCA buttons.
 
   CONTROLS
   - Phone (appear only while driving)
-      bottom left  = steering: tap ◀ ▶ or slide the thumb, further out turns harder
-      bottom right = ACELERAR and FRENO (hold FRENO when stopped to go in reverse), DERRAPE = handbrake for
-                     drifting (slide the thumb from the gas onto it), NITRO, camera, ↺ = back on the road
+      bottom left  = steering wheel (a handlebar on the motorcycle and the quad): slide the thumb, further turns harder
+      bottom right = ACELERAR and FRENO (hold FRENO when stopped to go in reverse; slide down on a pedal to ease it),
+                     DERRAPE = handbrake for drifting (slide the thumb from the gas onto it), NITRO
+      above them   = camera, back on the road, and the gear: arrows or tilting instead of the wheel, how fast it
+                     turns, size, wheel on the right, vibration. vehicleServer keeps it for the next visit
       drag anywhere else = look around     BAJAR = get off
   - PC: W S A D or arrows, Space handbrake, F get off, Shift or N nitro, V camera, B look back, R / Q shift by hand,
         T back on the road, H L M garage extras, right mouse button looks around
   - Gamepad: triggers and left stick, A handbrake, X nitro, Y get off, RB / LB shift, right stick look, R3 camera
 
+  v15: new driving screen: a wheel that turns, pedals, drawn icons (the phone has no letters for some of the old ones),
+       better gauges, vibration, and the window CONTROLES.
   v14: the motorcycle slides and climbs like the Razers.
   v13: the Razers climb any natural ground (see CLIMBING in Physics); the camera looks along the slope.
   v12: the slingshot and the Razers slide the way the stick asks (see SLIDING in Physics).
@@ -46,6 +51,9 @@ local Drive = require(Vehicle:WaitForChild("Drive"))
 local Controls = require(Vehicle:WaitForChild("Controls"))
 local Camera = require(Vehicle:WaitForChild("Camera"))
 local Dash = require(Vehicle:WaitForChild("Dash"))
+local Options = require(Vehicle:WaitForChild("Options"))
+local Haptics = require(Vehicle:WaitForChild("Haptics"))
+local Ui = require(Vehicle:WaitForChild("Ui"))
 local Effects = require(Vehicle:WaitForChild("Effects"))
 local Others = require(Vehicle:WaitForChild("Others"))
 local Ground = require(Vehicle:WaitForChild("Ground"))
@@ -62,6 +70,7 @@ end
 local gui = Instance.new("ScreenGui")
 gui.Name = "VehicleHUD"
 gui.ResetOnSpawn = false
+gui.DisplayOrder = 22 -- messages are on top of the chat and the driving screen
 gui.Parent = playerGui
 
 local function vehicleButton(name, y, text, color, attribute, take, store)
@@ -94,7 +103,7 @@ local toastLabel = Instance.new("TextLabel")
 toastLabel.Name = "Toast"
 toastLabel.AnchorPoint = Vector2.new(0.5, 0)
 toastLabel.Position = UDim2.new(0.5, 0, 0, 70)
-toastLabel.Size = UDim2.new(0.6, 0, 0, 40)
+toastLabel.Size = UDim2.new(0.6, 0, 0, 44)
 toastLabel.BackgroundColor3 = Color3.fromRGB(18, 20, 26)
 toastLabel.BackgroundTransparency = 0.15
 toastLabel.TextColor3 = Color3.new(1, 1, 1)
@@ -103,13 +112,28 @@ toastLabel.TextScaled = true
 toastLabel.Visible = false
 corner(toastLabel, 10)
 local tsc = Instance.new("UITextSizeConstraint")
-tsc.MaxTextSize = 20
+tsc.MaxTextSize = 18
 tsc.Parent = toastLabel
+local tpad = Instance.new("UIPadding")
+tpad.PaddingLeft, tpad.PaddingRight = UDim.new(0, 10), UDim.new(0, 10)
+tpad.PaddingTop, tpad.PaddingBottom = UDim.new(0, 4), UDim.new(0, 4)
+tpad.Parent = toastLabel
 toastLabel.Parent = gui
+-- up in the sky, where it covers nothing; during a mission its text and clock are there, so under them
+local function placeToast()
+	local c = workspace.CurrentCamera
+	if not c then return end
+	local sky = Ui.sky(gui.AbsoluteSize.X > 50 and gui.AbsoluteSize.X or c.ViewportSize.X, c.ViewportSize)
+	local mission = playerGui:FindFirstChild("MissionHUD")
+	local status = mission and mission:FindFirstChild("Status")
+	toastLabel.Position = UDim2.new(0, sky.x, 0, sky.y + (status and status.Visible and 98 or 26))
+	toastLabel.Size = UDim2.new(0, sky.w, 0, 46)
+end
 local toastId = 0
 local function toast(text, seconds)
 	toastId += 1
 	local my = toastId
+	placeToast()
 	toastLabel.Text = text
 	toastLabel.Visible = true
 	task.delay(seconds or 4, function() if toastId == my then toastLabel.Visible = false end end)
@@ -144,6 +168,9 @@ local function getOff()
 	local humanoid = char and char:FindFirstChildOfClass("Humanoid")
 	if humanoid then humanoid.Sit = false end
 end
+local haptics = Haptics.new(workspace) -- vibration of phones and gamepads
+local function feel(kind) haptics:play(kind) end
+local options
 local controls = Controls.new(screen, {
 	exit = getOff,
 	camera = function() toast("Cámara: " .. cam:next(), 1.2) end,
@@ -154,6 +181,8 @@ local controls = Controls.new(screen, {
 		end
 	end,
 	mod = function(name) if driving then event:FireServer(name) end end,
+	options = function() options:toggle() end,
+	feel = feel,
 })
 local dash = Dash.new(screen)
 
@@ -165,22 +194,33 @@ local function layout()
 		if not c then return end
 		W, H = c.ViewportSize.X, c.ViewportSize.Y - GuiService:GetGuiInset().Y
 	end
-	dash:place(controls:layout(W, H).Dash)
+	local plan = controls:layout(W, H)
+	dash:place(plan.Dash)
+	options:fit(W, H)
+	placeToast()
+	screen:SetAttribute("Left", plan.left) -- the stream chat ends there
+	screen:SetAttribute("Talk", plan.talk) -- and the mission messages go there
 end
-screen:GetPropertyChangedSignal("AbsoluteSize"):Connect(layout)
 
----------------------------------------------------------------------
--- Vibration (phones and gamepads)
----------------------------------------------------------------------
-local bump
-pcall(function()
-	bump = Instance.new("HapticEffect")
-	bump.Type = Enum.HapticEffectType.GameplayCollision
-	bump.Parent = workspace
-end)
-local function buzz()
-	if bump then pcall(function() bump:Play() end) end
+-- the player's own way to drive (the window CONTROLES). vehicleServer keeps it and gives it back in the attribute
+options = Options.new(playerGui, {
+	tilt = UserInputService.GyroscopeEnabled,
+	feel = feel,
+	change = function(choice, text)
+		haptics.on = choice.vibracion ~= "no"
+		controls:choose(choice)
+		layout()
+		if text then event:FireServer("controles", text) end
+	end,
+})
+local function recall()
+	local text = player:GetAttribute("Controles")
+	if text then options:load(text) end
 end
+player:GetAttributeChangedSignal("Controles"):Connect(recall)
+recall()
+layout()
+screen:GetPropertyChangedSignal("AbsoluteSize"):Connect(layout)
 
 ---------------------------------------------------------------------
 -- Nitro and Chuy's extras
@@ -211,6 +251,7 @@ local function extras(model, input, dt)
 		if boost <= 0 and input.nitro and charge >= 1 and input.gas > 0 then
 			boost, charge = model:GetAttribute("NitroTime") or 3, 0
 			setNitroFx(true)
+			feel("nitro")
 		end
 		if boost > 0 then
 			boost -= dt
@@ -233,6 +274,8 @@ local function nitroText(model)
 	if model:GetAttribute("NitroPower") == nil then return nil end
 	return boost > 0 and "¡NITRO!" or (charge >= 1 and "NITRO" or math.floor(charge * 100) .. "%")
 end
+-- how full the bottle is, 0..1
+local function nitroLeft(model) return boost > 0 and boost / (model:GetAttribute("NitroTime") or 3) or charge end
 
 ---------------------------------------------------------------------
 -- Getting on and off
@@ -242,7 +285,10 @@ local function hints(model)
 	if UserInputService.TouchEnabled then
 		if not hinted.phone then
 			hinted.phone = true
-			toast("Desliza el dedo en ◀ ▶ · Del ACELERADOR a DERRAPE para derrapar", 6)
+			toast((options.choice.direccion == "volante" and "Pulgar en el volante y deslízalo · " or "") .. "Del ACELERADOR a DERRAPE para derrapar", 6)
+		elseif not hinted.gear then
+			hinted.gear = true
+			toast("¿Prefieres flechas o inclinar el celular? Toca el engrane", 5)
 		end
 		return
 	end
@@ -290,6 +336,7 @@ local function getOn(seat)
 	end
 	driving, lastSeat = model, seat
 	lastGas = 0
+	controls:vehicle(car.spec.bike ~= nil or car.spec.handlebar == true)
 	screen.Enabled = true
 	controls:show(true)
 	layout()
@@ -333,6 +380,7 @@ local function getDown()
 	driving = nil
 	stopNitro()
 	controls:show(false)
+	options:close()
 	screen.Enabled = false
 	cam:stop()
 	if car and car.rig:alive() then
@@ -347,7 +395,7 @@ end
 -- Every frame, right before the physics
 ---------------------------------------------------------------------
 local ground = {} -- one entry per wheel for the effects
-local helpClock, lastCrash, falling, wasAir = 0, 0, 0, 0
+local helpClock, lastCrash, falling, wasAir, shifts = 0, 0, 0, 0, 0
 local MESSAGES = {
 	agua = "¡Al agua! Te regresamos a la calle",
 	fuera = "Te saliste del mapa, te regresamos a la calle",
@@ -364,8 +412,13 @@ local function happenings()
 		local size = math.clamp((car.crash - 4) / 44, 0, 1)
 		fx:crash(size)
 		cam:hit(0.25 + 0.75 * size)
-		buzz()
+		feel("hit")
 	end
+	if (sim.shifted or 0) ~= shifts then
+		shifts = sim.shifted or 0
+		if math.abs(sim.forward or 0) > 6 then feel("gear") end
+	end
+	if sim.abs then feel("abs") end
 	-- landing after a jump
 	if sim.grounded == 0 then
 		falling, wasAir = -car.chassis.AssemblyLinearVelocity.Y, sim.airTime
@@ -374,7 +427,7 @@ local function happenings()
 			local size = math.clamp((falling - 10) / 55, 0, 1)
 			fx:land(size)
 			cam:hit(0.15 + 0.5 * size)
-			buzz()
+			feel("hit")
 		end
 		wasAir = 0
 	end
@@ -414,7 +467,7 @@ local function checkup(dt)
 	local sim, wheels = car.sim, {}
 	for i, w in ipairs(sim.wheels) do wheels[i] = w.contact and tostring(math.floor(w.s / w.travel * 100 + 0.5)) or "-" end
 	local heard, sounds = fx:loaded()
-	dash:report(string.format("v14 %s · %d fps · física %.1f ms · error %.2f %.2f máx %.1f · llantas %s · %s · %s · sonidos %d/%d",
+	dash:report(string.format("v15 %s · %d fps · física %.1f ms · error %.2f %.2f máx %.1f · llantas %s · %s · %s · sonidos %d/%d",
 		car.spec.name, math.floor(check.fps + 0.5), check.step * 1000, check.off, check.twist, check.worst, table.concat(wheels, " "),
 		sim.wheels[#sim.wheels].surfaceName, car.chassis.ReceiveAge == 0 and "propio" or "ajeno", heard, sounds))
 	check.worst = 0
@@ -432,7 +485,7 @@ RunService.PreSimulation:Connect(function(dt)
 		else
 			local input = {}
 			if driving then
-				input = controls:read(dt, { speed = car.sim.forward or 0, nitro = nitroText(model), mods = {
+				input = controls:read(dt, { speed = car.sim.forward or 0, nitro = nitroText(model), charge = nitroLeft(model), mods = {
 					Corneta = model:GetAttribute("Corneta") == true, Estrobos = model:GetAttribute("Estrobos") == true, Bocinas = model:GetAttribute("Bocinas") == true,
 				} })
 				extras(model, input, dt)
@@ -470,10 +523,7 @@ RunService:BindToRenderStep("ManejoCamara", Enum.RenderPriority.Camera.Value + 1
 		airTime = sim.airTime, nitro = sim.nitro, offroad = loose, hood = spec.hood, bike = spec.bike ~= nil,
 		steep = sim.climb.steep, ground = sim.climb.n,
 	}, controls:takeLook())
-	local nitro
-	if driving:GetAttribute("NitroPower") ~= nil then
-		nitro = boost > 0 and boost / (driving:GetAttribute("NitroTime") or 3) or charge
-	end
+	local nitro = driving:GetAttribute("NitroPower") ~= nil and nitroLeft(driving) or nil
 	dash:update({
 		-- 1 stud/second is about 1 km/h with Roblox's standard character scale
 		speed = sim.forward or 0, mph = (player:GetAttribute("Origin") or "") == "McAllen",

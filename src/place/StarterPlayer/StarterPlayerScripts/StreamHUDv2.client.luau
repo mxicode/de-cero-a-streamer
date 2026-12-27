@@ -1,5 +1,5 @@
 --[[
-  DE CERO A STREAMER - Stream HUD (LocalScript) v2.2  -  LIVE CHAT THAT FEELS REAL
+  DE CERO A STREAMER - Stream HUD (LocalScript) v2.3  -  LIVE CHAT THAT FEELS REAL
   WHERE IT GOES: StarterPlayer > StarterPlayerScripts, replace the "StreamHUD" LocalScript with this.
   Talks to the Streaming server Script (ReplicatedStorage > StreamRemote).
 
@@ -7,11 +7,16 @@
   and the "De Cero a Streamer · @you" watermark, so every clip people post advertises the game.
 
   CONTROLS
-   📹 CLIP  (or key C)  record up to 30 s, tap again to stop. Then COMPARTIR or GUARDAR.
+   📹 CLIP  (or key C)  record up to 30 s, tap again to stop. A small box under the panel offers COMPARTIR and GUARDAR.
+                        Nobody has to do either: the X closes it, and it closes by itself after CARD_SECONDS.
+   🎬                   the last clips of this visit, to share or save them later (it appears with the first clip).
    AUTO                 starts a clip by itself at hype spots (ramps, burnout pit, drag strip, missions).
    💬                   chat on/off
    —                    shrink the stream panel to a small pill
 
+  v2.3: the clip box can be closed and no longer sits on the road, closed clips wait in 🎬, saving and sharing the same
+        clip both work, bigger buttons, icons drawn with shapes (the X showed up as an empty box on phones), and the
+        chat ends above the driving controls.
   v2.2: EN VIVO panel 35% bigger, chat runs top-down (newest on top), messages stay until pushed out,
         chat never goes quiet (new message every 1-3.5 s).
   v2.1: chat is bigger: wider, larger text, up to 12 messages, fills the left side above the steering.
@@ -30,6 +35,7 @@ local Players = game:GetService("Players")
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
 local UserInputService = game:GetService("UserInputService")
 local TweenService = game:GetService("TweenService")
+local CollectionService = game:GetService("CollectionService")
 local HttpService = game:GetService("HttpService")
 local CaptureService = nil
 pcall(function() CaptureService = game:GetService("CaptureService") end)
@@ -37,6 +43,12 @@ pcall(function() CaptureService = game:GetService("CaptureService") end)
 local player = Players.LocalPlayer
 local playerGui = player:WaitForChild("PlayerGui")
 local remote = ReplicatedStorage:WaitForChild("StreamRemote")
+local Shared = ReplicatedStorage:WaitForChild("Shared")
+local Icons = require(Shared:WaitForChild("Icons"))
+local Ui = require(Shared:WaitForChild("Vehicle"):WaitForChild("Ui")) -- (sizes and places at the top of the screen)
+
+local CARD_SECONDS = 12 -- the clip box goes away by itself after this long
+local KEEP_CLIPS = 5    -- how many clips wait in 🎬
 
 local LEVELS = {
 	{ 0, "Cero" }, { 100, "Nuevo" }, { 500, "Chiquito" }, { 2000, "Emergente" }, { 7500, "Conocido" },
@@ -83,32 +95,52 @@ local mark = new("TextLabel", {
 }, gui)
 
 -- main panel
-local panel = new("Frame", { Position = UDim2.fromOffset(10, 8), Size = UDim2.fromOffset(236, 92), BackgroundColor3 = BG, BackgroundTransparency = 0.3 }, gui)
+local PANEL_W, PANEL_H = Ui.STREAM_W, Ui.STREAM_H
+local panel = new("Frame", { Position = UDim2.fromOffset(10, 8), Size = UDim2.fromOffset(PANEL_W, PANEL_H), BackgroundColor3 = BG, BackgroundTransparency = 0.3 }, gui)
 corner(panel, 10)
 local live = new("TextLabel", { Position = UDim2.fromOffset(8, 7), Size = UDim2.fromOffset(84, 22), BackgroundColor3 = RED, Font = Enum.Font.GothamBlack, TextSize = 13, TextColor3 = WHITE, Text = "● EN VIVO" }, panel)
 corner(live, 6)
 local viewersLbl = new("TextLabel", { Position = UDim2.fromOffset(98, 7), Size = UDim2.fromOffset(80, 22), BackgroundTransparency = 1, Font = Enum.Font.GothamBlack, TextSize = 16, TextColor3 = WHITE, TextXAlignment = Enum.TextXAlignment.Left, Text = "👁 0" }, panel)
-local hypeBg = new("Frame", { Position = UDim2.fromOffset(180, 15), Size = UDim2.fromOffset(48, 6), BackgroundColor3 = Color3.fromRGB(50, 50, 58), BorderSizePixel = 0 }, panel)
+local hypeBg = new("Frame", { Position = UDim2.fromOffset(200, 15), Size = UDim2.fromOffset(48, 6), BackgroundColor3 = Color3.fromRGB(50, 50, 58), BorderSizePixel = 0 }, panel)
 corner(hypeBg, 3)
 local hypeFill = new("Frame", { Size = UDim2.new(0, 0, 1, 0), BackgroundColor3 = Color3.fromRGB(255, 120, 40), BorderSizePixel = 0 }, hypeBg)
 corner(hypeFill, 3)
-new("TextLabel", { Position = UDim2.fromOffset(180, 2), Size = UDim2.fromOffset(48, 12), BackgroundTransparency = 1, Font = Enum.Font.GothamBold, TextSize = 9, TextColor3 = GREY, Text = "HYPE" }, panel)
+new("TextLabel", { Position = UDim2.fromOffset(200, 2), Size = UDim2.fromOffset(48, 12), BackgroundTransparency = 1, Font = Enum.Font.GothamBold, TextSize = 9, TextColor3 = GREY, Text = "HYPE" }, panel)
 local levelLbl = new("TextLabel", { Position = UDim2.fromOffset(8, 33), Size = UDim2.fromOffset(150, 18), BackgroundTransparency = 1, Font = Enum.Font.GothamBold, TextSize = 13, TextColor3 = GOLD, TextXAlignment = Enum.TextXAlignment.Left, Text = "Nivel 1 · Cero" }, panel)
-local folLbl = new("TextLabel", { Position = UDim2.fromOffset(130, 33), Size = UDim2.fromOffset(98, 18), BackgroundTransparency = 1, Font = Enum.Font.GothamBold, TextSize = 13, TextColor3 = WHITE, TextXAlignment = Enum.TextXAlignment.Right, Text = "0 seg." }, panel)
-local barBg = new("Frame", { Position = UDim2.fromOffset(8, 52), Size = UDim2.fromOffset(220, 5), BackgroundColor3 = Color3.fromRGB(50, 50, 58), BorderSizePixel = 0 }, panel)
+local folLbl = new("TextLabel", { Position = UDim2.fromOffset(150, 33), Size = UDim2.fromOffset(98, 18), BackgroundTransparency = 1, Font = Enum.Font.GothamBold, TextSize = 13, TextColor3 = WHITE, TextXAlignment = Enum.TextXAlignment.Right, Text = "0 seg." }, panel)
+local barBg = new("Frame", { Position = UDim2.fromOffset(8, 52), Size = UDim2.fromOffset(240, 5), BackgroundColor3 = Color3.fromRGB(50, 50, 58), BorderSizePixel = 0 }, panel)
 corner(barBg, 3)
 local barFill = new("Frame", { Size = UDim2.new(0, 0, 1, 0), BackgroundColor3 = GOLD, BorderSizePixel = 0 }, barBg)
 corner(barFill, 3)
 
-local function button(text, x, w, col)
-	local b = new("TextButton", { Position = UDim2.fromOffset(x, 62), Size = UDim2.fromOffset(w, 24), BackgroundColor3 = col or Color3.fromRGB(40, 40, 50), AutoButtonColor = true, Font = Enum.Font.GothamBlack, TextSize = 12, TextColor3 = WHITE, Text = text }, panel)
-	corner(b, 6)
-	return b
+-- the row of buttons. Each one reaches a little past what is drawn, so a thumb does not miss it
+local DARK, DARKER = Color3.fromRGB(40, 40, 50), Color3.fromRGB(25, 25, 30)
+local row = new("Frame", { Name = "Row", Position = UDim2.fromOffset(8, 58), Size = UDim2.new(1, -16, 0, 46), BackgroundTransparency = 1 }, panel)
+new("UIListLayout", { FillDirection = Enum.FillDirection.Horizontal, SortOrder = Enum.SortOrder.LayoutOrder, Padding = UDim.new(0, 4) }, row)
+local function button(name, order, w, col)
+	local b = new("TextButton", { Name = name, LayoutOrder = order, Size = UDim2.new(0, w, 1, 0), BackgroundTransparency = 1, Text = "" }, row)
+	local look = new("TextLabel", { Name = "Look", Position = UDim2.fromOffset(0, 4), Size = UDim2.new(1, 0, 0, 30), BackgroundColor3 = col or DARK, BorderSizePixel = 0, Font = Enum.Font.GothamBlack, TextSize = 12, TextColor3 = WHITE, Text = "" }, b)
+	corner(look, 7)
+	return b, look
 end
-local clipBtn = button("📹 CLIP", 8, 78, RED)
-local autoBtn = button("AUTO ✓", 90, 62)
-local chatBtn = button("💬", 156, 34)
-local miniBtn = button("—", 194, 34)
+local CLIP_WIDE, CLIP_SHORT = 112, 68 -- it makes room for 🎬
+local clipBtn, clipLook = button("Clip", 1, CLIP_WIDE, RED)
+clipLook.Text = "📹 CLIP"
+local stopIcon = Icons.new(clipLook, "stop", 12, WHITE)
+stopIcon.Position = UDim2.new(0.5, -18, 0.5, 0)
+stopIcon.Visible = false
+local clipsBtn, clipsLook = button("Clips", 2, 40)
+clipsBtn.Visible = false
+local autoBtn, autoLook = button("Auto", 3, 54)
+autoLook.Text = "AUTO"
+autoLook.TextXAlignment = Enum.TextXAlignment.Left
+new("UIPadding", { PaddingLeft = UDim.new(0, 6) }, autoLook)
+local lamp = new("Frame", { Name = "Lamp", AnchorPoint = Vector2.new(0.5, 0.5), Position = UDim2.new(1, -8, 0.5, 0), Size = UDim2.fromOffset(8, 8), BackgroundColor3 = GREEN, BorderSizePixel = 0 }, autoLook)
+corner(lamp, 4)
+local chatBtn, chatLook = button("Chat", 4, 30)
+chatLook.Text = "💬"
+local miniBtn, miniLook = button("Mini", 5, 30)
+Icons.new(miniLook, "minus", 14, WHITE)
 
 -- mini pill (when the panel is shrunk)
 local pill = new("TextButton", { Position = UDim2.fromOffset(10, 8), Size = UDim2.fromOffset(110, 26), BackgroundColor3 = RED, Font = Enum.Font.GothamBlack, TextSize = 13, TextColor3 = WHITE, Text = "● 0", Visible = false }, gui)
@@ -132,39 +164,100 @@ local big = new("TextLabel", {
 }, gui)
 corner(big, 12)
 
--- clip ready card
-local card = new("Frame", { AnchorPoint = Vector2.new(0.5, 0.5), Position = UDim2.fromScale(0.5, 0.55), Size = UDim2.fromOffset(300, 112), BackgroundColor3 = BG, BackgroundTransparency = 0.1, Visible = false }, gui)
-corner(card, 12)
-new("TextLabel", { Position = UDim2.fromOffset(12, 8), Size = UDim2.fromOffset(276, 24), BackgroundTransparency = 1, Font = Enum.Font.GothamBlack, TextSize = 17, TextColor3 = WHITE, Text = "🎬 ¡Clip listo!" }, card)
-new("TextLabel", { Position = UDim2.fromOffset(12, 32), Size = UDim2.fromOffset(276, 30), BackgroundTransparency = 1, Font = Enum.Font.Gotham, TextSize = 12, TextColor3 = GREY, TextWrapped = true, Text = "Súbelo a TikTok: quien entre al juego con tu link cuenta como TU referido." }, card)
-local shareBtn = new("TextButton", { Position = UDim2.fromOffset(12, 70), Size = UDim2.fromOffset(130, 32), BackgroundColor3 = RED, Font = Enum.Font.GothamBlack, TextSize = 14, TextColor3 = WHITE, Text = "📤 COMPARTIR" }, card)
-corner(shareBtn, 8)
-local saveBtn = new("TextButton", { Position = UDim2.fromOffset(148, 70), Size = UDim2.fromOffset(100, 32), BackgroundColor3 = Color3.fromRGB(40, 40, 50), Font = Enum.Font.GothamBlack, TextSize = 14, TextColor3 = WHITE, Text = "💾 GUARDAR" }, card)
-corner(saveBtn, 8)
-local closeBtn = new("TextButton", { Position = UDim2.fromOffset(254, 70), Size = UDim2.fromOffset(34, 32), BackgroundColor3 = Color3.fromRGB(40, 40, 50), Font = Enum.Font.GothamBlack, TextSize = 14, TextColor3 = WHITE, Text = "✕" }, card)
-corner(closeBtn, 8)
+-- clip ready box: right under the EN VIVO panel, or next to it when there is no room (never on the road or the controls)
+local CARD_H = 106
+local card = new("Frame", { Name = "ClipListo", Size = UDim2.fromOffset(PANEL_W, CARD_H), BackgroundColor3 = BG, BackgroundTransparency = 0.12, Visible = false, Active = true }, gui)
+corner(card, 10)
+new("UIStroke", { Color = WHITE, Transparency = 0.75, Thickness = 1 }, card)
+local cardTitle = new("TextLabel", { Position = UDim2.fromOffset(10, 7), Size = UDim2.fromOffset(190, 20), BackgroundTransparency = 1, Font = Enum.Font.GothamBlack, TextSize = 15, TextColor3 = WHITE, TextXAlignment = Enum.TextXAlignment.Left, Text = "🎬 ¡Clip listo!" }, card)
+local cardNote = new("TextLabel", { Position = UDim2.fromOffset(10, 27), Size = UDim2.fromOffset(200, 16), BackgroundTransparency = 1, Font = Enum.Font.GothamBold, TextSize = 10, TextColor3 = GREY, TextXAlignment = Enum.TextXAlignment.Left, Text = "Quien entre con tu link es TU referido" }, card)
+local function big3(name, x, w, col, text)
+	local b = new("TextButton", { Name = name, Position = UDim2.fromOffset(x, 49), Size = UDim2.fromOffset(w, 44), BackgroundColor3 = col, BorderSizePixel = 0, Font = Enum.Font.GothamBlack, TextSize = 14, TextColor3 = WHITE, Text = text }, card)
+	corner(b, 8)
+	return b
+end
+local shareBtn = big3("Compartir", 8, 124, RED, "📤 COMPARTIR")
+local saveBtn = big3("Guardar", 138, 110, DARK, "💾 GUARDAR")
+-- the X: its touch area is much bigger than what is drawn and goes past the corner of the box
+local closeBtn = new("TextButton", { Name = "Cerrar", AnchorPoint = Vector2.new(1, 0), Position = UDim2.new(1, 8, 0, -4), Size = UDim2.fromOffset(56, 50), BackgroundTransparency = 1, Text = "" }, card)
+local closeLook = new("Frame", { AnchorPoint = Vector2.new(0.5, 0.5), Position = UDim2.new(0.5, 0, 0.5, 0), Size = UDim2.fromOffset(30, 30), BackgroundColor3 = Color3.fromRGB(70, 72, 84), BorderSizePixel = 0 }, closeBtn)
+corner(closeLook, 15)
+Icons.new(closeLook, "close", 13, WHITE)
+-- how long until it closes by itself
+local timerBg = new("Frame", { Position = UDim2.fromOffset(8, 98), Size = UDim2.new(1, -16, 0, 3), BackgroundColor3 = WHITE, BackgroundTransparency = 0.8, BorderSizePixel = 0 }, card)
+corner(timerBg, 2)
+local timerFill = new("Frame", { Size = UDim2.new(1, 0, 1, 0), BackgroundColor3 = GOLD, BorderSizePixel = 0 }, timerBg)
+corner(timerFill, 2)
 
--- smaller on phones (the EN VIVO panel stays bigger: PANEL_BIG)
-local PANEL_BIG = 1.35
-local scaled = { mark, panel, pill, chat, don, big, card }
+-- the clips of this visit (button 🎬), on top of the driving screen. (The soccer game hides every screen whose name does
+-- not start with "StreamHUD")
+local clipsGui = new("ScreenGui", { Name = "StreamHUDClips", ResetOnSpawn = false, DisplayOrder = 29, ZIndexBehavior = Enum.ZIndexBehavior.Sibling }, playerGui)
+local ROW_H = 54
+local clipsPanel = new("Frame", { Name = "MisClips", AnchorPoint = Vector2.new(0.5, 0.5), Position = UDim2.fromScale(0.5, 0.5), Size = UDim2.fromOffset(410, 100), BackgroundColor3 = BG, BackgroundTransparency = 0.06, Visible = false, Active = true }, clipsGui)
+corner(clipsPanel, 12)
+CollectionService:AddTag(clipsPanel, "SobreManejo") -- fingers on it do not steer (see Controls)
+CollectionService:AddTag(card, "SobreManejo")
+new("UIStroke", { Color = WHITE, Transparency = 0.75, Thickness = 1 }, clipsPanel)
+new("TextLabel", { Position = UDim2.fromOffset(14, 10), Size = UDim2.fromOffset(280, 26), BackgroundTransparency = 1, Font = Enum.Font.GothamBlack, TextSize = 18, TextColor3 = WHITE, TextXAlignment = Enum.TextXAlignment.Left, Text = "🎬 MIS CLIPS" }, clipsPanel)
+local clipsClose = new("TextButton", { Name = "Cerrar", AnchorPoint = Vector2.new(1, 0), Position = UDim2.new(1, 6, 0, -6), Size = UDim2.fromOffset(60, 56), BackgroundTransparency = 1, Text = "" }, clipsPanel)
+local clipsCloseLook = new("Frame", { AnchorPoint = Vector2.new(0.5, 0.5), Position = UDim2.new(0.5, 0, 0.5, 0), Size = UDim2.fromOffset(34, 34), BackgroundColor3 = Color3.fromRGB(70, 72, 84), BorderSizePixel = 0 }, clipsClose)
+corner(clipsCloseLook, 17)
+Icons.new(clipsCloseLook, "close", 15, WHITE)
+local clipsList = new("Frame", { Name = "List", Position = UDim2.fromOffset(12, 46), Size = UDim2.new(1, -24, 1, -72), BackgroundTransparency = 1 }, clipsPanel)
+new("TextLabel", { AnchorPoint = Vector2.new(0, 1), Position = UDim2.new(0, 14, 1, -7), Size = UDim2.new(1, -28, 0, 16), BackgroundTransparency = 1, Font = Enum.Font.GothamBold, TextSize = 11, TextColor3 = GREY, TextXAlignment = Enum.TextXAlignment.Left, Text = "Guarda los que te gusten antes de salir del juego." }, clipsPanel)
+
+-- smaller on phones (the EN VIVO panel stays bigger: see Ui.stream)
+local scaled = { mark, panel, pill, chat, don, big, card, clipsPanel }
 local scales = {}
 for _, o in ipairs(scaled) do scales[o] = new("UIScale", { Scale = 1 }, o) end
+local K, BIG = 1, 1.35
+-- one under the other on the left: panel (or its pill), the clip box, the chat down to the driving controls
+local function arrange()
+	local cam = workspace.CurrentCamera
+	if not cam then return end
+	local y = 8 + (panel.Visible and PANEL_H or 26) * BIG + 6
+	-- on foot the chat stops where the thumb of the walking stick goes, about 70% of the screen
+	local floor = cam.ViewportSize.Y * 0.70 - 36
+	local drive = playerGui:FindFirstChild("DriveControls")
+	if drive and drive.Enabled then floor = (drive:GetAttribute("Left") or floor) - 6 end
+	if card.Visible then
+		if floor - y >= CARD_H * BIG then
+			card.Position = UDim2.fromOffset(10, math.floor(y))
+			y += CARD_H * BIG + 6
+		else
+			local x, W = math.floor(10 + (panel.Visible and PANEL_W or 110) * BIG + 6), gui.AbsoluteSize.X
+			card.Position = UDim2.fromOffset(x, x + PANEL_W * BIG <= W - 268 and 8 or 56) -- (under BAJAR on a small phone)
+		end
+	end
+	chat.Position = UDim2.fromOffset(10, math.floor(y))
+	chat.Size = UDim2.fromOffset(290, math.max(0, math.floor((floor - y) / K)))
+end
 local function rescale()
 	local cam = workspace.CurrentCamera
 	if not cam then return end
-	local k = math.clamp(math.min(cam.ViewportSize.X, cam.ViewportSize.Y) / 620, 0.62, 1)
-	for _, sc in pairs(scales) do sc.Scale = k end
-	scales[panel].Scale = k * PANEL_BIG
-	scales[pill].Scale = k * PANEL_BIG
-	local top = math.floor(8 + 98 * k * PANEL_BIG)
-	chat.Position = UDim2.fromOffset(10, top)
-	-- the chat takes the left side down to just above the steering buttons (about 70% of the screen)
-	local h = math.max(120, cam.ViewportSize.Y * 0.70 - top - 36)
-	chat.Size = UDim2.fromOffset(290, math.floor(h / k))
-	don.Position = UDim2.new(0.5, 0, 0, math.floor(118 * k))
+	local W, H = cam.ViewportSize.X, cam.ViewportSize.Y
+	K, BIG = Ui.stream(cam.ViewportSize)
+	for _, sc in pairs(scales) do sc.Scale = K end
+	for _, o in ipairs({ panel, pill, card }) do scales[o].Scale = BIG end
+	-- with all its rows it has to fit under Roblox's top bar and above the iPhone's bottom bar
+	scales[clipsPanel].Scale = math.clamp(math.min((W - 24) / 410, (H - 58 - 30) / (74 + KEEP_CLIPS * 54)), 0.6, 1.2)
+	-- the watermark and the banners go in the free sky next to the panel
+	local sky = Ui.sky(gui.AbsoluteSize.X > 50 and gui.AbsoluteSize.X or W, cam.ViewportSize)
+	mark.Position = UDim2.fromOffset(sky.x, sky.y + 4)
+	scales[mark].Scale = math.min(K, sky.w / 300)
+	don.Position = UDim2.fromOffset(sky.x, sky.y + 98)
+	arrange()
 end
 rescale()
 if workspace.CurrentCamera then workspace.CurrentCamera:GetPropertyChangedSignal("ViewportSize"):Connect(rescale) end
+gui:GetPropertyChangedSignal("AbsoluteSize"):Connect(rescale)
+task.spawn(function()
+	local drive = playerGui:WaitForChild("DriveControls", 120)
+	if not drive then return end
+	drive:GetPropertyChangedSignal("Enabled"):Connect(arrange)
+	drive:GetAttributeChangedSignal("Left"):Connect(arrange)
+	arrange()
+end)
 
 ---------------------------------------------------------------------
 -- CHAT ENGINE v2
@@ -363,25 +456,128 @@ end
 ---------------------------------------------------------------------
 -- Clips
 ---------------------------------------------------------------------
-local recording, recStart, lastCapture = false, 0, nil
+local recording, recStart, recWhy = false, 0, nil
 local auto = true
 local lastAuto = -999
+local clips = {}     -- newest first: { capture, why, at, long, saved, shared }
+local current        -- the one in the box
+local cardLeft = 0   -- seconds until the box closes by itself
+local asking         -- when Roblox's own share or save window was opened (nil = closed): the box waits for the answer...
+local function asked(seconds) return asking ~= nil and os.clock() - asking < seconds end -- ...but not forever
+
 local function setClipButton()
-	if recording then
-		clipBtn.Text = string.format("⏹ 0:%02d", math.max(0, 30 - math.floor(os.clock() - recStart)))
-		clipBtn.BackgroundColor3 = Color3.fromRGB(120, 20, 30)
-	else
-		clipBtn.Text = "📹 CLIP"
-		clipBtn.BackgroundColor3 = RED
+	stopIcon.Visible = recording
+	clipLook.Text = recording and string.format("     0:%02d", math.max(0, 30 - math.floor(os.clock() - recStart))) or "📹 CLIP"
+	clipLook.BackgroundColor3 = recording and Color3.fromRGB(120, 20, 30) or RED
+end
+local function clock(seconds) return string.format("%d:%02d", math.floor(seconds / 60), math.floor(seconds % 60)) end
+local drawClips -- (below)
+local WHY = { ["rampa"] = "RAMPA", ["burnout pit"] = "BURNOUT", ["arrancones"] = "ARRANCONES", ["misión"] = "MISIÓN" }
+
+local function markSaved(b, clip)
+	b.Text = clip.saved and "✓ GUARDADO" or "💾 GUARDAR"
+	b.BackgroundColor3 = clip.saved and Color3.fromRGB(30, 130, 75) or DARK
+end
+local function drawCard()
+	if not current then return end
+	cardTitle.Text = "🎬 ¡Clip listo!  " .. clock(current.long)
+	markSaved(saveBtn, current)
+end
+local function closeCard()
+	if not card.Visible then return end
+	card.Visible = false
+	arrange()
+	-- show where it went
+	clipsLook.BackgroundColor3 = DARK
+	TweenService:Create(clipsLook, TweenInfo.new(0.15, Enum.EasingStyle.Quad, Enum.EasingDirection.Out, 2, true), { BackgroundColor3 = GOLD }):Play()
+end
+local function openCard(clip)
+	current, cardLeft, asking = clip, CARD_SECONDS, nil
+	drawCard()
+	timerFill.Size = UDim2.new(1, 0, 1, 0)
+	card.Visible = true
+	arrange()
+end
+
+local function lost(clip)
+	local i = table.find(clips, clip)
+	if i then table.remove(clips, i) end
+	addChat("SISTEMA", "Ese clip ya no está disponible.", GREY, true)
+	if current == clip then closeCard() end
+	drawClips()
+end
+local function shareClip(clip)
+	if asked(2) or not CaptureService then return end
+	asking = os.clock()
+	local launch = HttpService:JSONEncode({ ref = player.UserId })
+	local ok = pcall(function()
+		CaptureService:PromptShareCapture(Content.fromObject(clip.capture), launch, function()
+			asking, clip.shared = nil, true
+			cardLeft = math.min(cardLeft, 4)
+			drawClips()
+			addChat("SISTEMA", "¡Gracias por compartir! Cada jugador nuevo que entre con tu link es tu referido.", GREEN, true)
+		end, function() asking = nil end)
+	end)
+	if not ok then asking = nil lost(clip) end
+end
+local function saveClip(clip)
+	if asked(2) or clip.saved or not CaptureService then return end
+	asking = os.clock()
+	local ok = pcall(function()
+		CaptureService:PromptSaveCapturesToGallery({ clip.capture }, function(results)
+			asking = nil
+			local yes = false
+			for _, v in pairs(type(results) == "table" and results or {}) do yes = yes or v == true end
+			if yes then
+				clip.saved = true
+				cardLeft = math.min(cardLeft, 6) -- a moment to share it too
+				drawCard()
+				drawClips()
+			end
+		end)
+	end)
+	if not ok then asking = nil lost(clip) end
+end
+
+drawClips = function()
+	clipsBtn.Visible = #clips > 0
+	clipBtn.Size = UDim2.new(0, #clips > 0 and CLIP_SHORT or CLIP_WIDE, 1, 0)
+	clipsLook.Text = "🎬 " .. #clips
+	for _, c in ipairs(clipsList:GetChildren()) do c:Destroy() end
+	if #clips == 0 then clipsPanel.Visible = false end
+	clipsPanel.Size = UDim2.fromOffset(410, 74 + math.max(1, #clips) * ROW_H)
+	for i, clip in ipairs(clips) do
+		local r = new("Frame", { Name = "Clip" .. i, Position = UDim2.fromOffset(0, (i - 1) * ROW_H), Size = UDim2.new(1, 0, 0, ROW_H - 6), BackgroundColor3 = Color3.fromRGB(28, 29, 36), BorderSizePixel = 0 }, clipsList)
+		corner(r, 8)
+		local ago = math.floor((os.clock() - clip.at) / 60)
+		new("TextLabel", { Position = UDim2.fromOffset(10, 6), Size = UDim2.fromOffset(130, 18), BackgroundTransparency = 1, Font = Enum.Font.GothamBlack, TextSize = 13, TextColor3 = WHITE, TextXAlignment = Enum.TextXAlignment.Left,
+			Text = (WHY[clip.why] or "CLIP") .. " · " .. clock(clip.long) }, r)
+		new("TextLabel", { Position = UDim2.fromOffset(10, 25), Size = UDim2.fromOffset(130, 16), BackgroundTransparency = 1, Font = Enum.Font.GothamBold, TextSize = 11, TextColor3 = GREY, TextXAlignment = Enum.TextXAlignment.Left,
+			Text = (ago < 1 and "hace un momento" or "hace " .. ago .. " min") .. (clip.shared and " · compartido" or "") }, r)
+		local share = new("TextButton", { Name = "Compartir", Position = UDim2.fromOffset(150, 4), Size = UDim2.fromOffset(120, 40), BackgroundColor3 = RED, BorderSizePixel = 0, Font = Enum.Font.GothamBlack, TextSize = 13, TextColor3 = WHITE, Text = "📤 COMPARTIR" }, r)
+		corner(share, 7)
+		local save = new("TextButton", { Name = "Guardar", Position = UDim2.fromOffset(275, 4), Size = UDim2.fromOffset(107, 40), BorderSizePixel = 0, Font = Enum.Font.GothamBlack, TextSize = 13, TextColor3 = WHITE }, r)
+		corner(save, 7)
+		markSaved(save, clip)
+		share.Activated:Connect(function() shareClip(clip) end)
+		save.Activated:Connect(function() saveClip(clip) end)
 	end
 end
+
 local function onCaptureReady(result, capture)
 	recording = false
 	setClipButton()
-	if capture then
-		lastCapture = capture
-		card.Visible = true
+	if not capture then
+		addChat("SISTEMA", result == Enum.VideoCaptureResult.ScreenSizeChanged and "El clip se cortó porque giraste la pantalla." or "Ese clip no se pudo guardar.", GREY, true)
+		return
 	end
+	local long = os.clock() - recStart
+	pcall(function() if capture.TimeLength > 0 then long = capture.TimeLength end end)
+	local clip = { capture = capture, why = recWhy, at = os.clock(), long = math.min(long, 30) }
+	table.insert(clips, 1, clip)
+	while #clips > KEEP_CLIPS do table.remove(clips) end
+	drawClips()
+	openCard(clip)
 end
 local function startClip(why)
 	if recording or not CaptureService then
@@ -389,7 +585,7 @@ local function startClip(why)
 		return
 	end
 	recording = true
-	recStart = os.clock()
+	recStart, recWhy = os.clock(), why
 	setClipButton()
 	task.spawn(function()
 		local ok, res = pcall(function() return CaptureService:StartVideoCaptureAsync(onCaptureReady, {}) end)
@@ -406,40 +602,47 @@ local function stopClip()
 	if recording and CaptureService then pcall(function() CaptureService:StopVideoCapture() end) end
 end
 local function toggleClip() if recording then stopClip() else startClip(nil) end end
+-- every quarter of a second, from the loop at the end
+local function clipTimer(dt)
+	if recording then setClipButton() end
+	if not card.Visible or asked(60) then return end
+	cardLeft -= dt
+	TweenService:Create(timerFill, TweenInfo.new(dt, Enum.EasingStyle.Linear), { Size = UDim2.new(math.clamp(cardLeft / CARD_SECONDS, 0, 1), 0, 1, 0) }):Play()
+	if cardLeft <= 0 then closeCard() end
+end
 
 clipBtn.Activated:Connect(toggleClip)
+clipsBtn.Activated:Connect(function()
+	local on = not clipsPanel.Visible
+	if on then
+		drawClips()
+		if card.Visible then card.Visible = false arrange() end
+	end
+	clipsPanel.Visible = on
+end)
+clipsClose.Activated:Connect(function() clipsPanel.Visible = false end)
 autoBtn.Activated:Connect(function()
 	auto = not auto
-	autoBtn.Text = auto and "AUTO ✓" or "AUTO ✕"
-	autoBtn.BackgroundColor3 = auto and Color3.fromRGB(40, 40, 50) or Color3.fromRGB(25, 25, 30)
+	lamp.BackgroundColor3 = auto and GREEN or Color3.fromRGB(95, 97, 106)
+	autoLook.BackgroundColor3 = auto and DARK or DARKER
+	autoLook.TextColor3 = auto and WHITE or GREY
 end)
 chatBtn.Activated:Connect(function()
 	chatOn = not chatOn
 	chat.Visible = chatOn
-	chatBtn.BackgroundColor3 = chatOn and Color3.fromRGB(40, 40, 50) or Color3.fromRGB(25, 25, 30)
+	chatLook.BackgroundColor3 = chatOn and DARK or DARKER
+	chatLook.TextTransparency = chatOn and 0 or 0.5
 end)
 local function setMini(on)
 	panel.Visible = not on
 	pill.Visible = on
+	arrange()
 end
 miniBtn.Activated:Connect(function() setMini(true) end)
 pill.Activated:Connect(function() setMini(false) end)
-shareBtn.Activated:Connect(function()
-	if not lastCapture or not CaptureService then return end
-	local launch = HttpService:JSONEncode({ ref = player.UserId })
-	pcall(function()
-		CaptureService:PromptShareCapture(Content.fromObject(lastCapture), launch, function()
-			addChat("SISTEMA", "¡Gracias por compartir! Cada jugador nuevo que entre con tu link es tu referido.", GREEN, true)
-		end, function() end)
-	end)
-	card.Visible = false
-end)
-saveBtn.Activated:Connect(function()
-	if not lastCapture or not CaptureService then return end
-	pcall(function() CaptureService:PromptSaveCapturesToGallery({ lastCapture }, function() end) end)
-	card.Visible = false
-end)
-closeBtn.Activated:Connect(function() card.Visible = false end)
+shareBtn.Activated:Connect(function() if current then shareClip(current) end end)
+saveBtn.Activated:Connect(function() if current then saveClip(current) end end)
+closeBtn.Activated:Connect(closeCard)
 UserInputService.InputBegan:Connect(function(input, gp)
 	if gp then return end
 	if input.KeyCode == Enum.KeyCode.C then toggleClip() end
@@ -558,7 +761,7 @@ end
 while true do
 	task.wait(0.25)
 	live.BackgroundTransparency = (math.floor(os.clock() * 1.2) % 2 == 0) and 0 or 0.35
-	if recording then setClipButton() end
+	clipTimer(0.25)
 	if os.clock() >= nextChat then
 		local v = player:GetAttribute("StreamViewers") or 1
 		local hype = player:GetAttribute("StreamHype") or 0

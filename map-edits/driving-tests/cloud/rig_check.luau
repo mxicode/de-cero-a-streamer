@@ -31,6 +31,7 @@ for _, e in vehicles do
 	end
 	for _, j in folder:GetChildren() do if j:IsA("Weld") then held[j.Part1] = held[j.Part0] * j.C0 end end
 	for part, at in held do
+		if not before[part] then continue end -- (the rig adds balls of its own to some)
 		local d = (at.Position - before[part].Position).Magnitude
 		if d > worst then worst, name = d, part.Name end
 	end
@@ -55,6 +56,7 @@ for _, e in vehicles do
 			for _, j in folder:GetChildren() do if j:IsA("Motor6D") then now[j.Part1] = place(j) end end
 			for _, j in folder:GetChildren() do if j:IsA("Weld") then now[j.Part1] = now[j.Part0] * j.C0 end end
 			for part, at in now do
+				if not before[part] then continue end
 				local b = before[part].Position
 				local c = { at:GetComponents() }
 				for k, x in c do c[k] = num(x) end

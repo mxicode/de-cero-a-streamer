@@ -1,11 +1,15 @@
 --[[
-  DE CERO A STREAMER - Car picker (LocalScript) v1
+  DE CERO A STREAMER - Car picker (LocalScript) v1.1
   Made by DeCeroAStreamer_CarSetup (StarterPlayer > StarterPlayerScripts > "CarPicker").
   The TROCA button (or /carro in chat) opens this menu. Tap a vehicle to bring it.
+
+  v1.1: the X is drawn (phones showed an empty box) and easier to hit; the window is on top of the driving screen.
 ]]
 
 local Players = game:GetService("Players")
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
+local CollectionService = game:GetService("CollectionService")
+local Icons = require(ReplicatedStorage:WaitForChild("Shared"):WaitForChild("Icons"))
 
 local player = Players.LocalPlayer
 local event = ReplicatedStorage:WaitForChild("VehicleEvent")
@@ -30,9 +34,10 @@ local function money(n)
 	return "$" .. s
 end
 
-local gui = new("ScreenGui", { Name = "CarPicker", ResetOnSpawn = false, DisplayOrder = 8, Enabled = false }, player:WaitForChild("PlayerGui"))
-local panel = new("Frame", { AnchorPoint = Vector2.new(0.5, 0.5), Position = UDim2.fromScale(0.5, 0.5), Size = UDim2.fromOffset(560, 330), BackgroundColor3 = BG, BackgroundTransparency = 0.05 }, gui)
+local gui = new("ScreenGui", { Name = "CarPicker", ResetOnSpawn = false, DisplayOrder = 28, Enabled = false }, player:WaitForChild("PlayerGui"))
+local panel = new("Frame", { AnchorPoint = Vector2.new(0.5, 0.5), Position = UDim2.fromScale(0.5, 0.5), Size = UDim2.fromOffset(560, 330), BackgroundColor3 = BG, BackgroundTransparency = 0.05, Active = true }, gui)
 corner(panel, 14)
+CollectionService:AddTag(panel, "SobreManejo")
 local scale = new("UIScale", {}, panel)
 local function rescale()
 	local cam = workspace.CurrentCamera
@@ -43,8 +48,10 @@ if workspace.CurrentCamera then workspace.CurrentCamera:GetPropertyChangedSignal
 
 new("TextLabel", { Position = UDim2.fromOffset(18, 10), Size = UDim2.fromOffset(400, 34), BackgroundTransparency = 1, Font = Enum.Font.GothamBlack, TextSize = 24, TextColor3 = WHITE, TextXAlignment = Enum.TextXAlignment.Left, Text = "ELIGE TU CARRO" }, panel)
 local sub = new("TextLabel", { Position = UDim2.fromOffset(18, 40), Size = UDim2.fromOffset(420, 18), BackgroundTransparency = 1, Font = Enum.Font.GothamBold, TextSize = 13, TextColor3 = GREEN, TextXAlignment = Enum.TextXAlignment.Left, Text = "" }, panel)
-local close = new("TextButton", { Position = UDim2.new(1, -52, 0, 12), Size = UDim2.fromOffset(38, 38), BackgroundColor3 = CARD, Font = Enum.Font.GothamBlack, TextSize = 18, TextColor3 = WHITE, Text = "✕" }, panel)
-corner(close, 8)
+local close = new("TextButton", { Name = "Cerrar", Position = UDim2.new(1, -62, 0, 0), Size = UDim2.fromOffset(66, 62), BackgroundTransparency = 1, Text = "" }, panel)
+local closeLook = new("Frame", { AnchorPoint = Vector2.new(0.5, 0.5), Position = UDim2.fromScale(0.5, 0.5), Size = UDim2.fromOffset(40, 40), BackgroundColor3 = Color3.fromRGB(70, 72, 84), BorderSizePixel = 0 }, close)
+corner(closeLook, 20)
+Icons.new(closeLook, "close", 17, WHITE)
 close.Activated:Connect(function() gui.Enabled = false end)
 
 local grid = new("ScrollingFrame", { Position = UDim2.fromOffset(14, 68), Size = UDim2.new(1, -28, 1, -82), BackgroundTransparency = 1, BorderSizePixel = 0, ScrollBarThickness = 6, CanvasSize = UDim2.new(), AutomaticCanvasSize = Enum.AutomaticSize.Y }, panel)

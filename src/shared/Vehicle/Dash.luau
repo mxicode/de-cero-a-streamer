@@ -16,45 +16,55 @@ local Ui = require(script.Parent.Ui)
 
 local Dash = {}
 Dash.__index = Dash
-local LIGHTS = 20
+local LIGHTS = 24
+local OFF = Color3.fromRGB(120, 126, 140)
+
+local function text(parent, name, value, font, align)
+	local l = Instance.new("TextLabel")
+	l.Name = name
+	l.BackgroundTransparency = 1
+	l.BorderSizePixel = 0
+	l.Font = font
+	l.Text = value
+	l.TextColor3 = Ui.WHITE
+	l.TextXAlignment = align or Enum.TextXAlignment.Center
+	l.Parent = parent
+	return l
+end
 
 function Dash.new(gui)
 	local self = setmetatable({ shown = {} }, Dash)
-	local f = Ui.frame(gui, "Dash", Ui.PANEL, 0.2)
-	f:SetAttribute("Round", 0.2)
+	local f = Ui.frame(gui, "Dash", Ui.WHITE, 0.14)
 	Ui.corner(f, 14)
-	Ui.stroke(f, Ui.WHITE, 0.8, 1.5)
+	Ui.fade(f, 90, Color3.fromRGB(44, 48, 59), Color3.fromRGB(17, 19, 25), Color3.fromRGB(12, 14, 18))
+	Ui.fade(Ui.stroke(f, Ui.WHITE, 0.45, 1.5), 90, 0, 0.7)
 	self.frame = f
 
 	self.lights = {}
 	for i = 1, LIGHTS do
 		local l = Ui.frame(f, "L" .. i, Ui.WHITE, 0.86)
-		l.Position = UDim2.new(0.04 + 0.92 * (i - 1) / LIGHTS, 1, 0.1, 0)
-		l.Size = UDim2.new(0.92 / LIGHTS, -2, 0.15, 0)
 		Ui.corner(l, 2)
 		self.lights[i] = l
 	end
 
-	local box = Ui.frame(f, "Gear", Ui.WHITE, 0.88)
-	box.Position = UDim2.new(0.04, 0, 0.34, 0)
-	box.Size = UDim2.new(0.19, 0, 0.54, 0)
+	local box = Ui.frame(f, "Gear", Ui.INK, 0.25)
 	Ui.corner(box, 8)
-	self.gear = Ui.label(box, "N", Enum.Font.GothamBlack, UDim2.new(0.08, 0, 0.06, 0), UDim2.new(0.84, 0, 0.88, 0))
-
-	self.speed = Ui.label(f, "0", Enum.Font.GothamBlack, UDim2.new(0.25, 0, 0.29, 0), UDim2.new(0.45, 0, 0.64, 0))
-	self.unit = Ui.label(f, "km/h", Enum.Font.GothamBold, UDim2.new(0.72, 0, 0.62, 0), UDim2.new(0.25, 0, 0.26, 0), 20)
-	self.unit.TextTransparency = 0.2
+	self.gearBox, self.gearEdge = box, Ui.stroke(box, Ui.WHITE, 0.5, 1.5)
+	self.gear = text(box, "Number", "N", Enum.Font.GothamBlack)
+	self.gear.Size = UDim2.fromScale(1, 1)
+	self.speed = text(f, "Speed", "0", Enum.Font.GothamBlack, Enum.TextXAlignment.Right)
+	self.unit = text(f, "Unit", "km/h", Enum.Font.GothamBold, Enum.TextXAlignment.Left)
+	self.unit.TextTransparency = 0.15
 
 	self.tell = {}
-	for i, name in ipairs({ "ABS", "TC", "ESP" }) do
-		local l = Ui.label(f, name, Enum.Font.GothamBold, UDim2.new(0.715 + (i - 1) * 0.088, 0, 0.36, 0), UDim2.new(0.082, 0, 0.2, 0), 14)
-		l.TextTransparency = 0.78
+	for _, name in ipairs({ "ABS", "TC", "ESP" }) do
+		local l = text(f, name, name, Enum.Font.GothamBlack)
+		l.BackgroundColor3, l.BackgroundTransparency, l.TextColor3 = Ui.WHITE, 0.9, OFF
+		Ui.corner(l, 3)
 		self.tell[name] = l
 	end
 
-	local tank = Ui.frame(f, "Nitro", Ui.WHITE, 0.85)
-	tank.Position = UDim2.new(0.04, 0, 0.925, 0)
-	tank.Size = UDim2.new(0.92, 0, 0.04, 0)
+	local tank = Ui.frame(f, "Nitro", Ui.WHITE, 0.82)
 	tank.Visible = false
 	Ui.corner(tank, 2)
 	self.tank = tank
@@ -86,8 +96,34 @@ function Dash.new(gui)
 	return self
 end
 
+-- everything is drawn for a panel of 215 x 66 and made bigger or smaller with it
 function Dash:place(rect)
-	Ui.place(self.frame, rect)
+	local w, h = rect.w, rect.h
+	self.frame.Position, self.frame.Size = UDim2.fromOffset(rect.x, rect.y), UDim2.fromOffset(w, h)
+	self.frame:FindFirstChildOfClass("UICorner").CornerRadius = UDim.new(0, math.floor(h * 0.21))
+	local k = math.min(h / 66, w / 215)
+	local x0, y0 = (w - 197 * k) / 2, (h - 66 * k) / 2
+	local function put(o, x, y, ww, hh)
+		o.Position, o.Size = UDim2.fromOffset(math.floor(x0 + x * k + 0.5), math.floor(y0 + y * k + 0.5)), UDim2.fromOffset(math.floor(ww * k + 0.5), math.floor(hh * k + 0.5))
+	end
+	-- the lights grow with the engine speed
+	local step = 197 / LIGHTS
+	for i, l in ipairs(self.lights) do
+		local tall = (4.5 + 8.5 * ((i - 1) / (LIGHTS - 1)) ^ 1.3) * k
+		l.Size = UDim2.fromOffset(math.max(2, math.floor((step - 2.4) * k + 0.5)), math.floor(tall + 0.5))
+		l.Position = UDim2.fromOffset(math.floor(x0 + (i - 1) * step * k + 0.5), math.floor(y0 + 20 * k + 0.5) - math.floor(tall + 0.5))
+	end
+	put(self.gearBox, 0, 25, 36, 34)
+	self.gear.TextSize = math.floor(31 * k)
+	put(self.speed, 38, 22, 90, 40)
+	self.speed.TextSize = math.floor(43 * k)
+	put(self.unit, 133, 41, 64, 18)
+	self.unit.TextSize = math.floor(17 * k)
+	for i, name in ipairs({ "ABS", "TC", "ESP" }) do
+		put(self.tell[name], 133 + (i - 1) * 22, 26, 20, 12)
+		self.tell[name].TextSize = math.floor(9 * k)
+	end
+	put(self.tank, 0, 61, 197, 2.6)
 	-- above the gauges, a bit wider than them
 	self.line.AnchorPoint = Vector2.new(0.5, 1)
 	self.line.Position = UDim2.fromOffset(math.max(rect.x + rect.w / 2, 166), rect.y - 8)
@@ -99,8 +135,8 @@ function Dash:report(text)
 end
 
 local function lightColor(i)
-	if i <= 11 then return Ui.GREEN end
-	return i <= 16 and Ui.AMBER or Ui.RED
+	if i <= LIGHTS * 0.55 then return Ui.GREEN end
+	return i <= LIGHTS * 0.8 and Ui.AMBER or Ui.RED
 end
 
 function Dash:update(s)
@@ -117,8 +153,9 @@ function Dash:update(s)
 	if s.cvt and s.gear > 0 then gear = "D" end
 	if math.abs(s.speed) < 0.6 and (s.throttle or 0) < 0.05 and s.gear ~= -1 then gear = "N" end
 	set("gear", gear, function(v)
+		local color = v == "R" and Ui.RED or (v == "N" and Ui.WHITE or Ui.GREEN)
 		self.gear.Text = v
-		self.gear.TextColor3 = v == "R" and Ui.RED or (v == "N" and Ui.WHITE or Ui.GREEN)
+		self.gear.TextColor3, self.gearEdge.Color = color, color
 	end)
 
 	-- shift lights: from half the redline up
@@ -138,8 +175,9 @@ function Dash:update(s)
 		local key = "until" .. name
 		if on then shown[key] = os.clock() + 0.25 end
 		set(name, (shown[key] or 0) > os.clock(), function(v)
-			self.tell[name].TextTransparency = v and 0 or 0.78
-			self.tell[name].TextColor3 = v and Ui.AMBER or Ui.WHITE
+			local l = self.tell[name]
+			l.BackgroundColor3, l.BackgroundTransparency = v and Ui.AMBER or Ui.WHITE, v and 0 or 0.9
+			l.TextColor3 = v and Ui.INK or OFF
 		end)
 	end
 

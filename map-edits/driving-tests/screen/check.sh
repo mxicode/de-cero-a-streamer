@@ -1,0 +1,20 @@
+#!/bin/bash
+# All tests of the driving screen and the clips, side by side (a few seconds).
+#   LUNE=<path to lune> map-edits/driving-tests/screen/check.sh [letters] [clips] [fingers] [places]
+set -uo pipefail
+cd "$(dirname "$0")/../../.." || exit 1
+export LUNE=${LUNE:-lune} OUT=$(mktemp -d); trap 'rm -rf "$OUT"' EXIT
+for what in ${*:-letters clips fingers places}; do
+  case $what in
+    places) for i in 1 2 3 4 5 6 7 8; do echo "$what $i/8"; done;;
+    fingers) for i in 1 2 3 4 5; do echo "$what $i/5"; done;;
+    *) echo "$what 1/1";;
+  esac
+done | xargs -P 4 -L 1 bash -c 'f=$OUT/$0-${1%/*}.txt; timeout 100 "$LUNE" run map-edits/driving-tests/screen/check.luau "$PWD" "$0" "$1" > "$f" 2>&1; echo "exit $?" >> "$f"'
+bad=0
+for f in "$OUT"/*.txt; do
+  echo "$(basename "$f" .txt): $(grep "checks," "$f") ($(tail -1 "$f"))"
+  [ "$(tail -1 "$f")" = "exit 0" ] || bad=1
+done
+if [ $bad = 1 ]; then grep -hv "checks,\|^exit" "$OUT"/*.txt | sort -u | head -60; echo "RESULT: PROBLEMS"; exit 1; fi
+echo "RESULT: OK"

@@ -16,6 +16,29 @@ Roblox needed, and uses the real physics module, so a change can be checked in s
 
 `layouts.luau` holds each vehicle's wheel positions, measured from the models in the place.
 
+## The driving screen, the clips and the menus: `screen/`
+
+Runs the game's real interface scripts on eleven made-up phones, tablets and a PC (`stage.luau`; the vehicle itself is a
+stand-in) and works out where everything lands, so it can be checked and seen without a phone.
+
+    LUNE=<path to lune> screen/check.sh             # everything, in a few seconds. Must end with RESULT: OK
+    LUNE=<path to lune> screen/check.sh clips       # one part
+
+| Part | What it checks |
+|---|---|
+| `letters` | no script writes a symbol that phones show as an empty box (the X, the menu lines, small arrows...): those are drawn with `src/shared/Icons.luau` |
+| `clips` | the clip box: recording, closing with the X, closing by itself, sharing, saving, saying no, no answer, a clip that is gone, the list 🎬, AUTO |
+| `fingers` | the wheel, arrows, tilting, pedals, sliding from one to another, looking around, small buttons, windows on top of the pedals, the window CONTROLES and what it sends to the server, vibration, keyboard and gamepad |
+| `places` | every device with every combination of options: nothing on top of anything else, nothing off the screen, everything big enough for a thumb |
+
+Pictures of it (`draw.js` needs Node with Playwright, and Montserrat in place of Roblox's Gotham):
+
+    lune run screen/looks.luau <repo> out.json STATE=drive,clip,options DEVICES=iphone16pro,ipad
+    node screen/draw.js out.json <folder> 2 <folder with Montserrat-500/700/900.ttf>
+
+They are drawings from the real code, not screenshots: text is a little different, and how it feels in the hands, the
+vibration, tilting the phone and recording a real video can only be tried on a phone.
+
 ## On the real map, with the game's own scripts: `cloud/`
 
 These run in a throwaway copy of the place with Luau Execution (nothing is saved), always with the scripts of this repo
@@ -33,7 +56,8 @@ cars push each other, how it feels) has to be tried in the game.
 | `smoke.luau` | the whole life of a vehicle: get on, launch, brake, reverse, hit a wall, on its roof, in the river, under the map, on a pole, get off while rolling, back on, park |
 | `routes.luau` | every vehicle over the streets of both cities, the oval, the drag strip and its return lane, ramps and motocross (`ROUTES=McAllen,Strip`). The slingshot, the rental Razer, the motorcycle and others get stuck at the motocross landing wall (x -724): known, not a driving problem. That first gap needs about 47 studs/s at the lip |
 | `climb.luau` | the climbers over the mountains: the Cerro from twelve sides, the sierra from the front and from behind, the dunes, or any line (`CARS=RazerXP HILL=Sierra`, `LINE=232,225,160,225`; all options are at the top of the file). `PROPS=1` leaves cactuses and lamp posts as they are in the place. Known: from 180 it meets the river railing, from 270 a building; the sierra at x -380 a pool, at -300 and -260 a fence and the stands, at -100 posts |
-| `phone.luau` | fingers on a phone (`TOUCH=1 CAR=Pony`): pedals, steering pad, sliding onto DERRAPE and NITRO, looking around, extras, BAJAR |
+| `phone.luau` | fingers on a phone (`TOUCH=1 CAR=Pony`): pedals, steering wheel, sliding onto DERRAPE and NITRO, looking around, extras, BAJAR, and the window CONTROLES up to what the server keeps (a made-up store; tests never touch saved data) |
+| `screens.luau` | the real engine builds the other screens (`TOUCH=1`): stream panel, clips from recording to closing, MENÚ, vehicle picker, missions |
 | `extras.luau` | camera views, gauges, garage upgrades, the garage lift with you in the car, rentals on display |
 | `view.luau` | what another player sees and hears of your car |
 | `rewards.luau` | which jumps and donuts the stream pays for |
@@ -52,8 +76,11 @@ simulated one, how squeezed each wheel is, surface, sounds that arrived). A scre
 
 `src/shared/Vehicle/`: `Physics` (the simulation), `Specs` (one design sheet per vehicle: start here to change how one
 drives), `Drive` (moves your vehicle), `Ground` (what is under the wheels), `Rig` (joints of wheels and suspension),
-`Setup` (server side), `Controls`, `Camera`, `Dash`, `Ui`, `Effects` (sound, smoke, skid marks), `Others` (everybody
-else's vehicles). `vehicle client` puts them together; `TrucaControl` and `vehicleServer` prepare the vehicles.
+`Setup` (server side), `Camera`, `Effects` (sound, smoke, skid marks), `Others` (everybody else's vehicles).
+The screen: `Controls` (what fingers, keys and gamepad do), `Cockpit` (how the wheel, the pedals and the buttons look),
+`Ui` (colors, sizes, and the plan of where everything goes), `Dash` (gauges), `Options` (the window CONTROLES),
+`Haptics` (vibration), and `src/shared/Icons.luau` (icons made of shapes).
+`vehicle client` puts them together; `TrucaControl` and `vehicleServer` prepare the vehicles.
 
 ## Sliding
 

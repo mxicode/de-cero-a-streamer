@@ -1,4 +1,5 @@
--- Fingers on a phone: every button and the steering pad, then nitro and Chuy's extras.      pack.py phone.luau TOUCH=1 CAR=Pony
+-- Fingers on a phone: every button and the steering wheel, nitro and Chuy's extras, and the window CONTROLES from the
+-- buttons to what the server keeps.      pack.py phone.luau TOUCH=1 CAR=Pony
 local client = World.client()
 local function f(x, d) return string.format("%." .. (d or 2) .. "f", x) end
 local bad = 0
@@ -11,27 +12,17 @@ local car, controls = client.car(), client.controls
 local sim, chassis = car.sim, model.Chassis
 print("screen", client.screen.AbsoluteSize, "touch controls shown", controls.pad.Visible, "roblox's own touch controls on", MOCK.Gui.TouchControlsEnabled)
 check(controls.pad.Visible and not MOCK.Gui.TouchControlsEnabled, "driving buttons on, Roblox's own off")
--- where things really are on the screen against the plan
-local worst = 0
+-- every button got the place the plan gives it (where that really is on the screen: screen/check.luau)
 for name, b in controls.buttons do
-	local r = controls.rects[name]
-	worst = math.max(worst, (b.button.AbsolutePosition - Vector2.new(r.x, r.y)).Magnitude, (b.button.AbsoluteSize - Vector2.new(r.w, r.h)).Magnitude)
+	local r, p, s = controls.rects[name], b.button.Position, b.button.Size
+	check(p.X.Offset == r.x and p.Y.Offset == r.y and s.X.Offset == r.w and s.Y.Offset == r.h, name .. string.format(" at %d, %d, %d x %d", r.x, r.y, r.w, r.h))
+	check(b.look ~= nil and #b.button:GetChildren() > 0, name .. " is drawn")
 end
-print("largest difference between plan and screen: " .. f(worst) .. " px")
-local usable = worst < 40
+check(controls.wheel ~= nil and (controls.steerPad.Turn:FindFirstChild("Grip") ~= nil) == (sim.spec.bike ~= nil or sim.spec.handlebar == true), sim.spec.bike and "it has a handlebar" or "it has a steering wheel")
+local function nitroSays() return controls.buttons.Nitro.look.label.Text end
 local function middle(name, fx, fy)
 	local r = name == "Steer" and controls.rects.Steer or controls.rects[name]
 	return Vector3.new(r.x + r.w * (fx or 0.5), r.y + r.h * (fy or 0.5), 0)
-end
-if not usable then
-	-- the cloud does not lay the buttons out: answer with the plan instead
-	controls.over = function(self, object, at, margin)
-		local r
-		if object == self.steerPad then r = self.rects.Steer else for name, b in self.buttons do if b.button == object then r = self.rects[name] end end end
-		local m = r.h * margin
-		return at.X >= r.x - m and at.X <= r.x + r.w + m and at.Y >= r.y - m and at.Y <= r.y + r.h + m
-	end
-	print("(using the plan's rectangles)")
 end
 local fingers = 0
 local function finger(at) local t = { Position = at, UserInputState = Enum.UserInputState.Begin } fingers += 1 MOCK.UIS.TouchStarted:Fire(t, true) return t end
@@ -41,7 +32,7 @@ local function empty() local t = { Position = Vector3.new(controls.rects.Steer.x
 local gas = finger(middle("Gas")) run(1.5)
 check(sim.throttle > 0.95 and sim.forward > (sim.spec.bike and 24 or 30), "gas: throttle " .. f(sim.throttle) .. ", speed " .. f(sim.forward, 0))
 local right = finger(middle("Steer", 0.88)) run(0.35)
-check(controls.steer > 0.9, "thumb on the right arrow: steering " .. f(controls.steer))
+check(controls.steer > 0.9, "thumb on the right side of the wheel: steering " .. f(controls.steer))
 right.Position = middle("Steer", 0.5) run(0.3)
 check(math.abs(controls.steer) < 0.02, "thumb slides to the middle: " .. f(controls.steer))
 right.Position = middle("Steer", 0.38) run(0.3)
@@ -72,15 +63,15 @@ check(not controls.buttons.Nitro.button.Visible, "no nitro button without nitro"
 model:SetAttribute("NitroPower", 1.35) model:SetAttribute("NitroAccel", 2) model:SetAttribute("NitroTime", 3) model:SetAttribute("NitroRecharge", 20)
 model:SetAttribute("Corneta", true) model:SetAttribute("Bocinas", true)
 run(0.1)
-check(controls.buttons.Nitro.button.Visible and controls.nitroText.Text == "NITRO", "nitro button: \"" .. controls.nitroText.Text .. "\"")
+check(controls.buttons.Nitro.button.Visible and nitroSays() == "NITRO", "nitro button: \"" .. nitroSays() .. "\"")
 local shown = {} for _, m in controls.mods do if m.button.Visible then table.insert(shown, m.attribute .. " " .. tostring(m.button.Size)) end end
 check(#shown == 2, "extras: " .. table.concat(shown, ", "))
 local g2 = finger(middle("Gas")) run(1.6)
 local v1 = sim.longAcc
 g2.Position = middle("Nitro") run(0.4)
-check(sim.nitro > 0.9 and sim.throttle > 0.95, "thumb slides from gas to NITRO: \"" .. controls.nitroText.Text .. "\", push " .. f(v1, 0) .. " to " .. f(sim.longAcc, 0) .. ", fov " .. f(World.camera.FieldOfView, 0))
+check(sim.nitro > 0.9 and sim.throttle > 0.95, "thumb slides from gas to NITRO: \"" .. nitroSays() .. "\", push " .. f(v1, 0) .. " to " .. f(sim.longAcc, 0) .. ", fov " .. f(World.camera.FieldOfView, 0))
 g2.Position = middle("Gas") run(3)
-check(sim.nitro < 0.05, "it runs out: \"" .. controls.nitroText.Text .. "\"")
+check(sim.nitro < 0.05, "it runs out: \"" .. nitroSays() .. "\"")
 lift(g2)
 local events = {} for _, e in MOCK.sent do table.insert(events, tostring(e[1]) .. "=" .. tostring(e[2])) end
 print("sent to the server: " .. table.concat(events, " "))
@@ -89,8 +80,33 @@ check(client.dash.line.Visible == false, "checkup line hidden at first")
 client.dash.checkup = true run(1.2)
 print("checkup line: " .. client.dash.line.Text)
 check(string.find(client.dash.line.Text, "error 0%.0") ~= nil and string.find(client.dash.line.Text, "propio") ~= nil, "checkup line has its numbers")
+check(string.find(client.dash.line.Text, "^v15 ") ~= nil, "it says which version of the driving this is")
+
+-- the window CONTROLES, all the way to the server and back
+local options = client.options
+local function kept() return me:GetAttribute("Controles") end
+check(kept() == nil, "nothing kept for a new player")
+options:pick("direccion", "flechas") run(0.1)
+check(controls.rects.Wheel == nil and controls.choice.direccion == "flechas", "FLECHAS: arrows instead of the wheel")
+check(kept() == "direccion=flechas;sensibilidad=normal;tamano=normal;lado=izquierda;vibracion=si", "the server keeps: " .. tostring(kept()))
+options:pick("lado", "derecha") options:pick("vibracion", "no") run(0.1)
+check(controls.rects.Gas.x < controls.rects.Steer.x and client.haptics.on == false, "wheel on the right, no vibration")
+local good = kept()
+for _, wrong in { string.rep("a", 121), "direccion=<b>", "", 5, { 1 } } do MOCK.event:FireServer("controles", wrong) end
+MOCK.event:FireServer("controles")
+check(kept() == good, "the server refuses anything that is not a short plain text")
+options:pick("direccion", "volante") options:pick("lado", "izquierda") run(0.1)
+check(controls.rects.Wheel ~= nil, "back to the wheel")
+good = kept()
+check(MOCK.writes == 0, "nothing is written while the player is still choosing")
+
 controls.actions.exit() -- BAJAR
 local hum = me.Character:FindFirstChildOfClass("Humanoid")
 check(hum.Sit == false, "BAJAR lets go of the seat")
 print("dash shows:", client.dash.speed.Text, client.dash.unit.Text, client.dash.gear.Text)
+-- the player leaves the game
+for _, handler in table.clone(MOCK.Players.PlayerRemoving.list) do handler(me) end
+local stored, count = nil, 0
+for k, v in MOCK.saved do stored, count = k .. " = " .. v, count + 1 end
+check(MOCK.writes == 1 and count == 1 and stored == "DeCeroAStreamer_Controles_v1/p_777 = " .. good, "written once when the player leaves: " .. tostring(stored))
 print(bad == 0 and "ALL FINE" or bad .. " PROBLEMS")

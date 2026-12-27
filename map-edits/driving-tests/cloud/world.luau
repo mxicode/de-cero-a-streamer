@@ -67,7 +67,7 @@ MOCK.UIS = { TouchEnabled = OPT.TOUCH == "1", MouseEnabled = OPT.TOUCH ~= "1", G
 function MOCK.UIS:IsKeyDown(k) return MOCK.keys[k] == true end
 function MOCK.UIS:GetFocusedTextBox() return nil end
 function MOCK.UIS:GetGamepadState() return MOCK.pad or {} end
-MOCK.Run = { PreSimulation = Signal() }
+MOCK.Run = { PreSimulation = Signal(), Heartbeat = Signal(), RenderStepped = Signal(), Stepped = Signal() }
 function MOCK.Run:BindToRenderStep(_, _, f) MOCK.render = f end
 MOCK.CAS = { bound = 0 }
 function MOCK.CAS:BindActionAtPriority(name, f, touch, priority, ...) assert(type(f) == "function" and type(priority) == "number") self.bound += 1 end
@@ -83,9 +83,19 @@ function MOCK.relay:FireClient(player, model, state) self.sent += 1 if player.vi
 MOCK.state = { OnClientEvent = Signal(), OnServerEvent = Signal(), count = 0 }
 function MOCK.state:FireServer(b) self.count += 1 self.last = b MOCK.relay.OnServerEvent:Fire(me, b) end
 
+-- nothing a test does may touch what the game saved for real players
+MOCK.saved, MOCK.writes = {}, 0
+MOCK.Store = {}
+function MOCK.Store:GetDataStore(name)
+	local store = {}
+	function store:GetAsync(k) return MOCK.saved[name .. "/" .. k] end
+	function store:SetAsync(k, v) MOCK.writes += 1 MOCK.saved[name .. "/" .. k] = v end
+	return store
+end
+
 local HEAD = 'local MOCK = require(game:GetService("ReplicatedStorage"):WaitForChild("MOCK")) '
 local function prepare(text, extra)
-	for from, to in { Players = "MOCK.Players", UserInputService = "MOCK.UIS", RunService = "MOCK.Run", ContextActionService = "MOCK.CAS", GuiService = "MOCK.Gui" } do
+	for from, to in { Players = "MOCK.Players", UserInputService = "MOCK.UIS", RunService = "MOCK.Run", ContextActionService = "MOCK.CAS", GuiService = "MOCK.Gui", DataStoreService = "MOCK.Store" } do
 		text = string.gsub(text, 'game:GetService%("' .. from .. '"%)', to)
 	end
 	text = string.gsub(text, "os%.clock%(%)", "MOCK.now()") -- the test runs faster than real time
@@ -106,6 +116,13 @@ local published = shared:FindFirstChild("Vehicle")
 if published then published:Destroy() end -- the place holds the modules it was saved with; the test is about the repo's
 local vehicleFolder = Instance.new("Folder") vehicleFolder.Name = "Vehicle"
 for path, text in SRC do
+	local plain = string.match(path, "^src/shared/(%w+)%.luau$")
+	if plain then
+		local old = shared:FindFirstChild(plain)
+		if old then old:Destroy() end
+		local m = Instance.new("ModuleScript")
+		m.Name, m.Source, m.Parent = plain, prepare(text), shared
+	end
 	local name = string.match(path, "^src/shared/Vehicle/(%w+)%.luau$")
 	if name then
 		local m = Instance.new("ModuleScript")
@@ -426,6 +443,6 @@ function World.client()
 	World.run("src/place/StarterPlayer/StarterPlayerScripts/vehicle client.client.luau", RS, {
 		['ReplicatedStorage:WaitForChild("VehicleEvent")'] = "MOCK.event",
 		['ReplicatedStorage:WaitForChild("VehicleState", 60)'] = "MOCK.state",
-	}, "MOCK.client = { car = function() return car end, fx = function() return fx end, driving = function() return driving end, cam = cam, controls = controls, dash = dash, others = others, screen = screen, toast = toastLabel, getOff = getOff, park = park }")
+	}, "MOCK.client = { car = function() return car end, fx = function() return fx end, driving = function() return driving end, cam = cam, controls = controls, dash = dash, others = others, screen = screen, options = options, haptics = haptics, toast = toastLabel, getOff = getOff, park = park }")
 	return MOCK.client
 end

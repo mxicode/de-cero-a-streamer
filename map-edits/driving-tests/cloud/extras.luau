@@ -43,7 +43,7 @@ for _, kind in string.split(OPT.CARS or "Toro", ",") do
 	local lights = 0 for _, l in d.lights do if l.BackgroundTransparency < 0.5 then lights += 1 end end
 	World.release() World.key("S", true) run(0.4) local stopping = client.fx().braking
 	run(2.6) local rev = d.gear.Text local white = client.fx().backing World.release() run(4.5) local still = d.gear.Text
-	print(string.format("   gauges at %.0f studs/s: \"%s\", from McAllen \"%s\", %d of 20 lights; braking lamps %s (%d parts), reversing \"%s\" lamps %s (%d parts), standing \"%s\"", v, kmh, mph, lights, tostring(stopping), #client.fx().brakes, rev, tostring(white), #client.fx().whites, still))
+	print(string.format("   gauges at %.0f studs/s: \"%s\", from McAllen \"%s\", %d of %d lights; braking lamps %s (%d parts), reversing \"%s\" lamps %s (%d parts), standing \"%s\"", v, kmh, mph, lights, #d.lights, tostring(stopping), #client.fx().brakes, rev, tostring(white), #client.fx().whites, still))
 	check(rev == "R" and still == "N" and stopping and white, "gear or lamps wrong") check(#client.fx().brakes > 0, "no brake lamps")
 	me:SetAttribute("Origin", "Mochis")
 

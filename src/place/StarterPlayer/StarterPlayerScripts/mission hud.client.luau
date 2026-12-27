@@ -7,6 +7,9 @@
   - Mission status, countdown, pop-up messages, green beacon on your next stop
   - Opens both garitas just for you once your fight unlocks, or for everyone on fight day
   - TIENDA button: game passes + developer products (IDs come from the server CONFIG)
+
+  v2.1: the mission text and its clock fit between the EN VIVO panel and the BAJAR / MENÚ buttons on phones (they were
+  half hidden behind them); the side picker and the store are on top of the chat and the driving screen.
 ]]
 
 local Players = game:GetService("Players")
@@ -18,6 +21,7 @@ local HttpService = game:GetService("HttpService")
 
 local player = Players.LocalPlayer
 local event = ReplicatedStorage:WaitForChild("MissionEvent")
+local Ui = require(ReplicatedStorage:WaitForChild("Shared"):WaitForChild("Vehicle"):WaitForChild("Ui"))
 
 ---------------------------------------------------------------------
 -- UI basics
@@ -26,6 +30,17 @@ local gui = Instance.new("ScreenGui")
 gui.Name = "MissionHUD"
 gui.ResetOnSpawn = false
 gui.Parent = player:WaitForChild("PlayerGui")
+-- windows (the store, the side picker) go in front of the stream panel, the chat and the driving screen
+local windows = Instance.new("ScreenGui")
+windows.Name = "MissionWindows"
+windows.ResetOnSpawn = false
+windows.DisplayOrder = 28
+windows.Parent = gui.Parent
+local messages = Instance.new("ScreenGui") -- the green messages: in front of the chat, behind the windows
+messages.Name = "MissionMessages"
+messages.ResetOnSpawn = false
+messages.DisplayOrder = 21
+messages.Parent = gui.Parent
 
 local function corner(obj, r)
 	local c = Instance.new("UICorner")
@@ -54,6 +69,21 @@ end
 local statusLabel = makeLabel("Status", UDim2.new(0.5, 0, 0, 12), UDim2.new(0, 360, 0, 40), 18)
 local timerLabel = makeLabel("Timer", UDim2.new(0.5, 0, 0, 58), UDim2.new(0, 110, 0, 32), 20)
 timerLabel.TextColor3 = Color3.fromRGB(255, 220, 90)
+statusLabel.TextScaled = true
+do
+	local most, pad = Instance.new("UITextSizeConstraint"), Instance.new("UIPadding")
+	most.MaxTextSize, most.Parent = 18, statusLabel
+	pad.PaddingLeft, pad.PaddingRight, pad.Parent = UDim.new(0, 8), UDim.new(0, 8), statusLabel
+end
+local function placeStatus()
+	local cam = workspace.CurrentCamera
+	if not cam then return end
+	local sky = Ui.sky(gui.AbsoluteSize.X > 50 and gui.AbsoluteSize.X or cam.ViewportSize.X, cam.ViewportSize)
+	statusLabel.Position, statusLabel.Size = UDim2.fromOffset(sky.x, sky.y + 22), UDim2.fromOffset(math.min(sky.w, 360), 40)
+	timerLabel.Position = UDim2.fromOffset(sky.x, sky.y + 65)
+end
+placeStatus()
+gui:GetPropertyChangedSignal("AbsoluteSize"):Connect(placeStatus)
 
 local toastHolder = Instance.new("Frame")
 toastHolder.Name = "Toasts"
@@ -61,7 +91,7 @@ toastHolder.AnchorPoint = Vector2.new(0.5, 1)
 toastHolder.Position = UDim2.new(0.5, 0, 1, -110)
 toastHolder.Size = UDim2.new(0, 420, 0, 220)
 toastHolder.BackgroundTransparency = 1
-toastHolder.Parent = gui
+toastHolder.Parent = messages
 local layout = Instance.new("UIListLayout")
 layout.VerticalAlignment = Enum.VerticalAlignment.Bottom
 layout.HorizontalAlignment = Enum.HorizontalAlignment.Center
@@ -69,8 +99,21 @@ layout.Padding = UDim.new(0, 6)
 layout.SortOrder = Enum.SortOrder.LayoutOrder
 layout.Parent = toastHolder
 
+-- while driving they go above the gauges, between the wheel and the pedals (see Ui.plan)
+local function placeToasts()
+	local drive = gui.Parent:FindFirstChild("DriveControls")
+	local spot = drive and drive.Enabled and drive:GetAttribute("Talk")
+	if spot then
+		toastHolder.Position, toastHolder.Size = UDim2.fromOffset(spot.X, spot.Z), UDim2.fromOffset(spot.Y, 220)
+	else
+		local W = messages.AbsoluteSize.X
+		toastHolder.Position, toastHolder.Size = UDim2.new(0.5, 0, 1, -110), UDim2.new(0, W > 50 and math.min(420, W - 24) or 420, 0, 220)
+	end
+end
+
 local toastCount = 0
 local function toast(text)
+	placeToasts()
 	toastCount = toastCount + 1
 	local t = Instance.new("TextLabel")
 	t.LayoutOrder = toastCount
@@ -97,7 +140,7 @@ pick.BackgroundColor3 = Color3.fromRGB(10, 10, 15)
 pick.BackgroundTransparency = 0.15
 pick.Visible = false
 pick.ZIndex = 10
-pick.Parent = gui
+pick.Parent = windows
 
 local title = Instance.new("TextLabel")
 title.Size = UDim2.new(1, 0, 0.12, 0)
@@ -293,8 +336,10 @@ shop.BackgroundColor3 = Color3.fromRGB(20, 20, 26)
 shop.BackgroundTransparency = 0.05
 shop.Visible = false
 shop.ZIndex = 5
+shop.Active = true
 corner(shop, 14)
-shop.Parent = gui
+CollectionService:AddTag(shop, "SobreManejo") -- fingers on it do not steer (see Vehicle > Controls)
+shop.Parent = windows
 
 local shopTitle = Instance.new("TextLabel")
 shopTitle.Size = UDim2.new(1, -60, 0, 44)

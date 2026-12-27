@@ -1,10 +1,10 @@
 --[[
-  DE CERO A STREAMER - HudMenu (LocalScript) v1.1
+  DE CERO A STREAMER - HudMenu (LocalScript) v1.2
   WHERE IT GOES: StarterPlayer > StarterPlayerScripts, new LocalScript named "HudMenu".
   REPLACES HudDeclutter and TagLift: delete both of those.
 
   TOP-RIGHT
-   - One yellow ☰ MENÚ button. Tap it and a small menu drops down with:
+   - One yellow MENÚ button. Tap it and a small menu drops down with:
        TIENDA (the store), MOTO / GUARDAR, TROCA / GUARDAR
      Tapping any of them does what it always did, then the menu closes.
    - BAJAR (get off) sits right next to it while you drive.
@@ -13,9 +13,15 @@
   Set HIDE_MY_TAGS = false to see it again.
 
   It finds the buttons by name/text, so you don't have to edit the vehicle scripts.
+
+  v1.2: the lines and the arrow of the button are drawn (Shared > Icons): phones have no letters for them and showed
+        empty boxes. Fingers on the open menu no longer press the pedals underneath.
 ]]
 
 local Players = game:GetService("Players")
+local ReplicatedStorage = game:GetService("ReplicatedStorage")
+local CollectionService = game:GetService("CollectionService")
+local Icons = require(ReplicatedStorage:WaitForChild("Shared"):WaitForChild("Icons"))
 local player = Players.LocalPlayer
 local playerGui = player:WaitForChild("PlayerGui")
 
@@ -48,9 +54,12 @@ menuBtn.BackgroundColor3 = YELLOW
 menuBtn.Font = Enum.Font.GothamBlack
 menuBtn.TextSize = 18
 menuBtn.TextColor3 = DARK
-menuBtn.Text = "☰ MENÚ ▾"
+menuBtn.Text = "MENÚ"
 corner(menuBtn, 10)
 menuBtn.Parent = gui
+Icons.new(menuBtn, "menu", 18, DARK).Position = UDim2.new(0, 21, 0.5, 0)
+local arrow = Icons.new(menuBtn, "down", 13, DARK)
+arrow.Position = UDim2.new(1, -18, 0.5, 0)
 
 -- the drop-down
 local drop = Instance.new("Frame")
@@ -63,6 +72,7 @@ drop.BackgroundColor3 = DARK
 drop.BackgroundTransparency = 0.25
 drop.Visible = false
 corner(drop, 10)
+CollectionService:AddTag(drop, "SobreManejo")
 drop.Parent = gui
 local pad = Instance.new("UIPadding")
 pad.PaddingTop, pad.PaddingBottom = UDim.new(0, 6), UDim.new(0, 6)
@@ -76,7 +86,7 @@ list.Parent = drop
 
 local function setOpen(on)
 	drop.Visible = on
-	menuBtn.Text = on and "☰ MENÚ ▴" or "☰ MENÚ ▾"
+	arrow.Rotation = on and 180 or 0
 end
 menuBtn.Activated:Connect(function() setOpen(not drop.Visible) end)
 
