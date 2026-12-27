@@ -52,7 +52,7 @@ for _, kind in string.split(OPT.CARS or "RazerXP", ",") do
 		for _ = 1, 45 do World.step(1 / 60) end
 		local chassis = model.Chassis
 		local high, at, minUp, result, t, slow, crash, steep, moved = -99, nil, 1, nil, 0, 0, 0, 0, chassis.Position
-		local topSpeed, best, up, bestT, air, room, jolt, lastV = 0, 0, chassis.Position.Y, 0, 0, 99, 0, chassis.AssemblyLinearVelocity
+		local topSpeed, best, up, bestT, air, room, aside, jolt, lastV = 0, 0, chassis.Position.Y, 0, 0, 99, 0, 0, chassis.AssemblyLinearVelocity
 		-- what it hits hard on the way
 		World.onHit = OPT.KNOCKS == "1" and function(m, b, hit, j, v, shape)
 			if m ~= model or j < 5 then return end
@@ -81,9 +81,12 @@ for _, kind in string.split(OPT.CARS or "RazerXP", ",") do
 			if v.Magnitude < 2 and t > 1 then slow += 1 / 60 end
 			local s = car.sim
 			if s.grounded == 0 then air += 1 / 60 end
-			-- does the camera still see the car?
+			-- does the camera still see the car, and does it look the way it goes?
 			local cam = workspace.CurrentCamera.CFrame
-			if t > 1 then room = math.min(room, (cam.Position - pos).Magnitude) end
+			if t > 1 then
+				room = math.min(room, (cam.Position - pos).Magnitude)
+				if (target - flat).Magnitude > 20 then aside = math.max(aside, math.deg(math.acos(math.clamp((cam.LookVector * Vector3.new(1, 0, 1)).Unit:Dot((target - flat).Unit), -1, 1)))) end
+			end
 			local n = Vector3.zero
 			for _, w in s.wheels do if w.contact then n += w.contactNormal end end
 			if n.Magnitude > 0.1 then steep = math.max(steep, math.deg(math.acos(math.clamp(n.Unit.Y, -1, 1)))) end
@@ -103,7 +106,7 @@ for _, kind in string.split(OPT.CARS or "RazerXP", ",") do
 		end
 		local h = {}
 		for k, n in World.bodies[model].hits do table.insert(h, k .. "x" .. n) end
-		print(string.format("%-9s %-6s %4.1f s  highest %4.1f  ends at %.0f,%.0f  steepest %2.0f deg  slow %.1f s  up %.2f  air %.1f s  top %2.0f  crash %2.0f  jolt %2.0f  camera %2.0f  %s%s", run.name, result and string.match(result, "^%u+%s?%u*") or result or "SLOW", t, high, chassis.Position.X, chassis.Position.Z, steep, slow, minUp, air, topSpeed, crash, jolt, room,
+		print(string.format("%-9s %-6s %4.1f s  highest %4.1f  ends at %.0f,%.0f  steepest %2.0f deg  slow %.1f s  up %.2f  air %.1f s  top %2.0f  crash %2.0f  jolt %2.0f  camera %2.0f away, %2.0f aside  %s%s", run.name, result and string.match(result, "^%u+%s?%u*") or result or "SLOW", t, high, chassis.Position.X, chassis.Position.Z, steep, slow, minUp, air, topSpeed, crash, jolt, room, aside,
 			result and #result > 6 and result or "", #h > 0 and "  TOUCHED " .. table.concat(h, " ") or ""))
 		for i = logged + 1, #World.log do if not string.find(World.log[i], "Listo") then print("      message: " .. World.log[i]) end end
 		World.stand(me)

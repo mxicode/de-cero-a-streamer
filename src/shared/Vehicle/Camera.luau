@@ -105,9 +105,13 @@ function Camera:update(dt, s, look)
 	local speed = flat.Magnitude
 	local upright = cf.UpVector.Y > 0.45
 	local heading = cf.LookVector
-	-- climbing: with the nose near straight up only the axles still tell which way it goes
+	-- climbing: with the nose near straight up only the axles still tell which way it goes. A motorcycle's axles lean
+	-- over with the rider; there it is the way it lies on the ground
 	local steep = s.steep or 0
-	if steep > 0.3 then upright, heading = true, heading * Vector3.new(1, 0, 1) + UP:Cross(cf.RightVector) end
+	if steep > 0.3 then
+		local right = s.bike and heading:Cross(s.ground) or cf.RightVector
+		upright, heading = true, heading * Vector3.new(1, 0, 1) + UP:Cross(right)
+	end
 
 	-- looking around
 	self.idle += dt
