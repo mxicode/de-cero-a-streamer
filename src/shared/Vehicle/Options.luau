@@ -1,10 +1,12 @@
 --[[
   DE CERO A STREAMER - Options: the window CONTROLES (client, phones). Every player picks how to drive.
+  Nothing in here may take the steering button or a pedal away: the choice is kept for the next visits, and whoever does not
+  remember it cannot drive any more. (Until version 185 one could steer by tilting the phone. It hid the button.)
 
-    local o = Options.new(playerGui, { tilt = true, change = f(choice, text), feel = f(kind) })
+    local o = Options.new(playerGui, { change = f(choice, text), feel = f(kind) })
     o:toggle()  o:close()  o:fit(width, height)
     o:load(text)                what the server kept from the last visit (no `change` call when nothing differs)
-    Options.write(choice)       "direccion=boton;lado=izquierda;..."        Options.read(text)  only known values pass
+    Options.write(choice)       "sensibilidad=normal;lado=izquierda;..."    Options.read(text)  only known values pass
 
   A change is applied while the window is open: the steering and the pedals next to it move, and can be tried.
 ]]
@@ -18,16 +20,14 @@ Options.__index = Options
 
 -- the rows of the window, in this order. What a new player gets is in NORMAL
 local ROWS = {
-	{ key = "direccion", title = "DIRECCIÓN", { "boton", "BOTÓN" }, { "inclinar", "INCLINAR" } },
 	{ key = "sensibilidad", title = "SENSIBILIDAD", { "suave", "SUAVE" }, { "normal", "NORMAL" }, { "rapida", "RÁPIDA" } },
 	{ key = "tamano", title = "TAMAÑO", { "chico", "CHICO" }, { "normal", "NORMAL" }, { "grande", "GRANDE" } },
 	{ key = "lado", title = "LADO DEL BOTÓN", { "izquierda", "IZQUIERDA" }, { "derecha", "DERECHA" } },
 	{ key = "vibracion", title = "VIBRACIÓN", { "si", "SÍ" }, { "no", "NO" } },
 }
-local NORMAL = { direccion = "boton", sensibilidad = "normal", tamano = "normal", lado = "izquierda", vibracion = "si" }
+local NORMAL = { sensibilidad = "normal", tamano = "normal", lado = "izquierda", vibracion = "si" }
 local HELP = {
-	boton = "Desliza el pulgar de lado a lado. Toca una flecha para girar a fondo.",
-	inclinar = "Gira el celular como un volante. El chat queda más grande.",
+	izquierda = "Desliza el pulgar de lado a lado. Toca una flecha para girar a fondo.",
 	derecha = "Con los pedales a la izquierda, el chat queda más chico.",
 }
 local W, LABEL, ROW = 480, 142, 38 -- the window is 110 high plus its rows
@@ -55,14 +55,7 @@ function Options.new(playerGui, actions)
 	gui.DisplayOrder = 29 -- above the driving screen and the MENÚ button
 	gui.ZIndexBehavior = Enum.ZIndexBehavior.Sibling
 	gui.Parent = playerGui
-	-- (a phone that cannot feel how it is held has nothing to choose in the first row, so it is left out)
-	local rows = {}
-	for _, r in ipairs(ROWS) do
-		local shown = {}
-		for _, o in ipairs(r) do if o[1] ~= "inclinar" or actions.tilt then table.insert(shown, o) end end
-		if #shown > 1 then table.insert(rows, { row = r, shown = shown }) end
-	end
-	local H = 110 + #rows * ROW
+	local H = 110 + #ROWS * ROW
 	local self = setmetatable({ choice = table.clone(NORMAL), actions = actions, buttons = {}, H = H }, Options)
 	local f = Ui.frame(gui, "Opciones", Ui.WHITE, 0.04)
 	f.AnchorPoint = Vector2.new(0.5, 0.5)
@@ -103,8 +96,7 @@ function Options.new(playerGui, actions)
 	Icons.new(disc, "close", 15, Ui.WHITE)
 
 	local y = 45
-	for _, item in ipairs(rows) do
-		local r, shown = item.row, item.shown
+	for _, r in ipairs(ROWS) do
 		local label = Ui.label(f, r.title, Enum.Font.GothamBold, UDim2.fromOffset(18, y), UDim2.fromOffset(LABEL - 8, ROW - 4), 13)
 		label.TextXAlignment = Enum.TextXAlignment.Left
 		label.TextTransparency = 0.15
@@ -113,8 +105,8 @@ function Options.new(playerGui, actions)
 		Ui.corner(track, 10)
 		Ui.stroke(track, Ui.WHITE, 0.86, 1)
 		local set = {}
-		local wide = (W - LABEL - 36) / #shown
-		for i, o in ipairs(shown) do
+		local wide = (W - LABEL - 36) / #r
+		for i, o in ipairs(r) do
 			-- the touch area fills the row, the drawn button sits inside it
 			local b = button(r.key .. "_" .. o[1], 18 + LABEL + (i - 1) * wide, y - 2, wide, ROW, function() self:pick(r.key, o[1]) end)
 			local look = Ui.frame(b, "Look", Ui.WHITE, 1)
@@ -155,7 +147,7 @@ function Options:draw()
 			b.text.TextTransparency = on and 0 or 0.3
 		end
 	end
-	self.help.Text = HELP[self.choice.lado] or HELP[self.choice.direccion] or ""
+	self.help.Text = HELP[self.choice.lado]
 end
 function Options:pick(key, value)
 	if self.choice[key] == value then return end
@@ -167,7 +159,6 @@ end
 function Options:load(text, tell)
 	local before = Options.write(self.choice)
 	self.choice = Options.read(text)
-	if not self.actions.tilt and self.choice.direccion == "inclinar" then self.choice.direccion = NORMAL.direccion end
 	self:draw()
 	local now = Options.write(self.choice)
 	if now ~= before then self.actions.change(self.choice, tell and now or nil) end

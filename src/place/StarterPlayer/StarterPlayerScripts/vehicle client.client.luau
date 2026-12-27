@@ -1,5 +1,5 @@
 --[[
-  DE CERO A STREAMER - Vehicle client v19 - real driving
+  DE CERO A STREAMER - Vehicle client v20 - real driving
 
   WHERE IT GOES: StarterPlayer > StarterPlayerScripts > "vehicle client" (LocalScript).
   The driving itself is in ReplicatedStorage > Shared > Vehicle:
@@ -19,14 +19,16 @@
       bottom right = ACELERAR and FRENO (hold FRENO when stopped to go in reverse; slide down on a pedal to ease it),
                      DERRAPE = handbrake for drifting (slide the thumb from the gas onto it), NITRO,
                      CABALLITO (motorcycle, above the gas) = front wheel up while it is held; off a ramp it is a backflip
-      above them   = camera, back on the road, and the gear: tilting the phone instead of the button, how fast it
-                     turns, size, steering on the right, vibration. vehicleServer keeps it for the next visit
+      above them   = camera, back on the road, and the gear: how fast it turns, size of the pedals, steering on the
+                     right, vibration. vehicleServer keeps it for the next visit
       drag anywhere else = look around     BAJAR = get off
   - PC: W S A D or arrows, Space handbrake, F get off, Shift or N nitro, V camera, B look back, R / Q shift by hand,
         T back on the road, X tricks on the motorcycle, H L M garage extras, right mouse button looks around
   - Gamepad: triggers and left stick, A handbrake, X nitro, Y get off, RB / LB shift (motorcycle: LB = tricks),
         right stick look, R3 camera
 
+  v20: the steering button is always there. (Tilting the phone was a choice in the window CONTROLES. It hid the button, was
+       kept for the next visits, and nothing on the screen said why the car would not turn.) The speed does not blink.
   v19: every car has nitro. Hold NITRO and it burns until you let go; a tap burns all of it. It fills up by itself, four
        times faster while drifting or flying. Flames out of the car's own exhaust, its own sound (Effects, Engines).
   v18: every engine sounds like what it is (Engines); a real motorcycle with a rider who holds on to it (Rider) and does
@@ -235,7 +237,6 @@ end
 
 -- the player's own way to drive (the window CONTROLES). vehicleServer keeps it and gives it back in the attribute
 options = Options.new(playerGui, {
-	tilt = UserInputService.GyroscopeEnabled,
 	feel = feel,
 	change = function(choice, text)
 		haptics.on = choice.vibracion ~= "no"
@@ -352,7 +353,7 @@ local function hints(model)
 	if car.spec.trick and not hinted.trick then
 		hinted.trick = true
 		if UserInputService.TouchEnabled then
-			toast((options.choice.direccion == "boton" and "Desliza el botón para dar vuelta · " or "") .. "Sube el dedo a CABALLITO para levantar la moto", 7)
+			toast("Desliza el botón para dar vuelta · Sube el dedo a CABALLITO para levantar la moto", 7)
 		else
 			toast("X: caballito, y mortal en las rampas · ESPACIO: derrape · V: cámara · F: bajarte", 7)
 		end
@@ -365,10 +366,7 @@ local function hints(model)
 	if UserInputService.TouchEnabled then
 		if not hinted.phone then
 			hinted.phone = true
-			toast((options.choice.direccion == "boton" and "Desliza el botón para dar vuelta · " or "") .. "Del ACELERADOR a DERRAPE para derrapar", 6)
-		elseif not hinted.gear then
-			hinted.gear = true
-			toast("¿Prefieres dar vuelta inclinando el celular? Toca el engrane", 5)
+			toast("Desliza el botón para dar vuelta · Del ACELERADOR a DERRAPE para derrapar", 6)
 		end
 		return
 	end
@@ -588,7 +586,7 @@ local function checkup(dt)
 	local sim, wheels = car.sim, {}
 	for i, w in ipairs(sim.wheels) do wheels[i] = w.contact and tostring(math.floor(w.s / w.travel * 100 + 0.5)) or "-" end
 	local heard, sounds = fx:loaded()
-	dash:report(string.format("v19 %s · %d fps · física %.1f ms · error %.2f %.2f máx %.1f · llantas %s · %s · %s · sonidos %d/%d",
+	dash:report(string.format("v20 %s · %d fps · física %.1f ms · error %.2f %.2f máx %.1f · llantas %s · %s · %s · sonidos %d/%d",
 		car.spec.name, math.floor(check.fps + 0.5), check.step * 1000, check.off, check.twist, check.worst, table.concat(wheels, " "),
 		sim.wheels[#sim.wheels].surfaceName, car.chassis.ReceiveAge == 0 and "propio" or "ajeno", heard, sounds))
 	check.worst = 0

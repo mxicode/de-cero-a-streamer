@@ -146,6 +146,7 @@ function meta.__index(self, k)
 end
 local function changed(self, k)
 	version += 1
+	if k == "Text" then STATE[self].written = Gui.clock end
 	local s = STATE[self].signals[k]
 	if s then s:Fire() end
 end
@@ -214,6 +215,17 @@ function methods:Destroy()
 	self.Parent = nil
 	STATE[self].gone = true
 end
+function methods:Clone()
+	local st = STATE[self]
+	local o = make(st.class, st.name)
+	local copy = STATE[o]
+	for k, v in st.p do if not CLASS[st.class].events[k] then copy.p[k] = v end end
+	copy.attributes, copy.written = table.clone(st.attributes), st.written
+	for _, c in ipairs(st.kids) do c:Clone().Parent = o end
+	return o
+end
+-- when the text of a label was last changed (a phone needs a moment to draw new letters, until then it is empty)
+function Gui.written(label) return STATE[label].written or 0 end
 function methods:GetFullName() local st = STATE[self] return (st.parent and st.parent:GetFullName() .. "." or "") .. st.name end
 function methods:Play() local st = STATE[self] st.played = (st.played or 0) + 1 table.insert(Gui.played, { what = st.name, t = Gui.clock }) end
 function methods:Stop() STATE[self].stopped = true table.insert(Gui.played, { what = "stop " .. STATE[self].name, t = Gui.clock }) end

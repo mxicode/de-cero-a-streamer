@@ -16,7 +16,7 @@
 
   v2.5: the chat watches the motorcycle's tricks: it cheers while the front wheel is up, and goes crazy with a backflip.
   v2.4: THE CHAT IS THE GAME: it gets all the room on the left. It is as wide as the panel and goes down to the small
-        steering button (or to the bottom when tilting), the panel is lower, a finished clip shows inside the panel
+        steering button, the panel is lower, a finished clip shows inside the panel
         instead of in a box over the chat, and no message is cut in half at the bottom.
   v2.3: the clip box can be closed and no longer sits on the road, closed clips wait in 🎬, saving and sharing the same
         clip both work, bigger buttons, icons drawn with shapes (the X showed up as an empty box on phones), and the

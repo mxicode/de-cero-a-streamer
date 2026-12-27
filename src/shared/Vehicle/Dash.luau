@@ -56,6 +56,8 @@ function Dash.new(gui)
 	self.gear = text(box, "Number", "N", Enum.Font.GothamBlack)
 	self.gear.Size = UDim2.fromScale(1, 1)
 	self.speed = text(f, "Speed", "0", Enum.Font.GothamBlack, Enum.TextXAlignment.Right)
+	self.speed.AutoLocalize, self.gear.AutoLocalize = false, false -- (nothing to translate)
+	self.steadySpeed, self.steadyGear = Ui.steady(self.speed, "0123456789"), Ui.steady(self.gear, "NRDM123456")
 	self.unit = text(f, "Unit", "km/h", Enum.Font.GothamBold, Enum.TextXAlignment.Left)
 	self.unit.TextTransparency = 0.15
 
@@ -117,9 +119,11 @@ function Dash:place(rect)
 		l.Position = UDim2.fromOffset(math.floor(x0 + (i - 1) * step * k + 0.5), math.floor(y0 + 20 * k + 0.5) - math.floor(tall + 0.5))
 	end
 	put(self.gearBox, 0, 25, 36, 34)
-	self.gear.TextSize = math.floor(31 * k)
-	put(self.speed, 38, 22, 90, 40)
-	self.speed.TextSize = math.floor(43 * k)
+	self.steadyGear:each(function(l) l.TextSize = math.floor(31 * k) end)
+	self.steadySpeed:each(function(l)
+		put(l, 38, 22, 90, 40)
+		l.TextSize = math.floor(43 * k)
+	end)
 	put(self.unit, 133, 41, 64, 18)
 	self.unit.TextSize = math.floor(17 * k)
 	for i, name in ipairs({ "ABS", "TC", "ESP" }) do
@@ -154,16 +158,16 @@ function Dash:update(s)
 			apply(value)
 		end
 	end
-	set("speed", math.floor(math.abs(s.speed) * (s.mph and 0.621 or 1) + 0.5), function(v) self.speed.Text = tostring(v) end)
+	self.steadySpeed:set(tostring(math.floor(math.abs(s.speed) * (s.mph and 0.621 or 1) + 0.5)), s.hot and Ui.RED or Ui.WHITE)
+	self.speed = self.steadySpeed.label
 	set("unit", s.mph and "mph" or "km/h", function(v) self.unit.Text = v end)
 	local gear = s.gear == -1 and "R" or (s.gear == 0 and "N") or (s.manual and "M" or "") .. tostring(s.gear)
 	if s.cvt and s.gear > 0 then gear = "D" end
 	if math.abs(s.speed) < 0.6 and (s.throttle or 0) < 0.05 and s.gear ~= -1 then gear = "N" end
-	set("gear", gear, function(v)
-		local color = v == "R" and Ui.RED or (v == "N" and Ui.WHITE or Ui.GREEN)
-		self.gear.Text = v
-		self.gear.TextColor3, self.gearEdge.Color = color, color
-	end)
+	local color = gear == "R" and Ui.RED or (gear == "N" and Ui.WHITE or Ui.GREEN)
+	self.steadyGear:set(gear, color)
+	self.gear = self.steadyGear.label
+	set("edge", color, function(v) self.gearEdge.Color = v end)
 
 	-- shift lights: from half the redline up
 	local x = math.clamp((s.rpm - 0.3) / 0.68, 0, 1)
@@ -195,7 +199,6 @@ function Dash:update(s)
 			self.fill.BackgroundColor3 = v >= 100 and Ui.BLUE or Ui.BLUE:Lerp(Ui.PANEL, 0.35)
 		end)
 	end
-	set("hot", s.hot == true, function(v) self.speed.TextColor3 = v and Ui.RED or Ui.WHITE end)
 end
 
 return Dash

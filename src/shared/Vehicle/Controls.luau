@@ -4,14 +4,14 @@
     local c = Controls.new(screenGui, { exit = f, camera = f, reset = f, mod = f(name), options = f, feel = f(kind) })
     c:show(true / false)
     c:layout(width, height, chat, has)     chat = how far to the right the stream chat goes; has = see Ui.plan
-    c:choose(choice)                 the player's options: direccion, sensibilidad, tamano, lado (see Options). Lay out after
+    c:choose(choice)                 the player's options: sensibilidad, tamano, lado (see Options). Lay out after
     local input = c:read(dt, { speed, mods = { Corneta = bool, ... }, nitro = "text" or nil, charge = 0..1,
                                trick = what the button for tricks says, or nil when this vehicle does none })
     local look = c:takeLook()        how much the player dragged the camera: { yaw, pitch, zoom, back }
 
   PHONE  steering: a button that slides from side to side: the further from the middle, the harder it turns; a tap on an
          arrow turns all the way. What is drawn is small, so the chat has room; the place that answers to the thumb is much
-         bigger (`Thumb` in Ui.plan) and goes on to the edges of the screen. (Or tilting the phone: options.)
+         bigger (`Thumb` in Ui.plan) and goes on to the edges of the screen. It is always there, whatever the player chose.
          pedals: ACELERAR, FRENO, DERRAPE (handbrake; slide onto it from the gas to keep the power on and drift), NITRO,
          and on the motorcycle CABALLITO right above the gas (it keeps the power on too).
          A thumb can slide from one to the next. Sliding down on the gas or the brake eases it off. Their touch areas go
@@ -87,16 +87,6 @@ function Controls.ease(y, from, bottom)
 	if room < 14 then return 1 end
 	return 1 - 0.7 * math.clamp(((y - from) / room - 0.25) / 0.75, 0, 1)
 end
--- how far the phone is turned, from the direction of gravity on it: 0 = level (portrait or landscape, whichever is
--- closest), positive = to the right. nil when it lies flat on a table.
-local function around(a) return (a + math.pi) % (2 * math.pi) - math.pi end
-function Controls.roll(gravity, level)
-	local side, all = math.sqrt(gravity.X ^ 2 + gravity.Z ^ 2), gravity.Magnitude
-	if all < 0.01 or side < 0.25 * all then return nil, level end
-	local a = math.atan2(gravity.Z, -gravity.X)
-	if not level or math.abs(around(a - level)) > math.rad(60) then level = math.round(a / (math.pi / 2)) * math.pi / 2 end
-	return around(a - level), level
-end
 function Controls.stickToSteer(v)
 	local x = math.clamp((math.abs(v) - 0.12) / 0.86, 0, 1)
 	return math.sign(v) * x ^ 1.5
@@ -104,7 +94,6 @@ end
 
 ---------------------------------------------------------------------
 local SENSE = { suave = 1.35, normal = 1, rapida = 0.75 }
-local TILT = 26 -- degrees of tilting for full lock
 
 function Controls.new(gui, actions)
 	local self = setmetatable({}, Controls)
@@ -113,7 +102,7 @@ function Controls.new(gui, actions)
 	self.touches = {}
 	self.look = { yaw = 0, pitch = 0, zoom = 0 }
 	self.on = false
-	self.choice = { direccion = "boton", sensibilidad = "normal", tamano = "normal", lado = "izquierda" }
+	self.choice = { sensibilidad = "normal", tamano = "normal", lado = "izquierda" }
 
 	local pad = Instance.new("Frame")
 	pad.Name = "Pad"
@@ -219,7 +208,6 @@ end
 function Controls:choose(choice)
 	for k, v in pairs(choice) do self.choice[k] = v end
 	table.clear(self.touches)
-	self.level = nil
 end
 
 ---------------------------------------------------------------------
@@ -304,7 +292,6 @@ function Controls:within(q, at, l, t, r, b)
 end
 -- the thumb has all of its place, a bit around it, and everything between it and the edges of the screen
 function Controls:steers(at, processed)
-	if self.choice.direccion == "inclinar" then return false end
 	if self:within(self.rects.Steer, at) then return true end
 	local q = self.rects.Thumb
 	local m = q.h * 0.35
@@ -342,7 +329,6 @@ function Controls:show(on)
 	self.steer, self.manualLeft, self.shiftUp, self.shiftDown = 0, 0, false, false
 	table.clear(self.touches)
 	for name in pairs(self.buttons) do self:press(name, false, 0) end
-	self.level, self.lean = nil, 0
 	if self.mouseLook then
 		self.mouseLook = false
 		UserInputService.MouseBehavior = Enum.MouseBehavior.Default
@@ -435,13 +421,6 @@ function Controls:read(dt, info)
 		if thumb then
 			local v = Controls.padToSteer(thumb, FULL * (SENSE[self.choice.sensibilidad] or 1))
 			if math.abs(v) > math.abs(steer) then steer, analog = v, math.abs(v) < 0.98 end
-		elseif self.choice.direccion == "inclinar" then
-			local ok, g = pcall(UserInputService.GetDeviceGravity, UserInputService)
-			local roll
-			if ok and g then roll, self.level = Controls.roll(g.Position, self.level) end
-			local x = roll and math.clamp((math.abs(math.deg(roll)) - 1.5) / (TILT * (SENSE[self.choice.sensibilidad] or 1)), 0, 1) or 0
-			self.lean = (self.lean or 0) + ((roll and math.sign(roll) or 0) * x ^ 1.2 - (self.lean or 0)) * math.min(1, dt * 16)
-			if math.abs(self.lean) > math.abs(steer) then steer, analog = self.lean, true end
 		end
 		self.touching = thumb ~= nil
 		if #lookers == 1 then

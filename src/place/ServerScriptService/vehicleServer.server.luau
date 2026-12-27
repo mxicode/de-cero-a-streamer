@@ -15,7 +15,7 @@
   map-edits/013_motorcycle) instead of a few blocks. It gets the colour of your city, your name on the plate and your
   own racing number on the sides. If the model is missing, the simple one from before takes its place.
 
-  v5 CONTROLES: keeps how each player likes to drive on the phone (sliding button or tilting, size, side, vibration)
+  v5 CONTROLES: keeps how each player likes to drive on the phone (how fast it turns, size, side, vibration)
   for the next visit. The window is ReplicatedStorage > Shared > Vehicle > Options.
 
   v4 REAL DRIVING: no hover movers any more. Setup (ReplicatedStorage > Shared > Vehicle) puts every wheel on its own
@@ -320,7 +320,7 @@ local function spawnFor(player)
 end
 
 ---------------------------------------------------------------------
--- The window CONTROLES: one short text per player ("direccion=boton;lado=izquierda;..."). The game sends it back in the
+-- The window CONTROLES: one short text per player ("sensibilidad=normal;lado=izquierda;..."). The game sends it back in the
 -- attribute `Controles`; the client only takes values it knows.
 ---------------------------------------------------------------------
 local controlStore

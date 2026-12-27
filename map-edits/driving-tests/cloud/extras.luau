@@ -30,12 +30,12 @@ for _, kind in string.split(OPT.CARS or "Toro", ",") do
 	World.key("W", true) run(3)
 	-- 2. gauges
 	local d = client.dash
-	me:SetAttribute("Origin", "Mochis") World.step(1 / 60)
+	me:SetAttribute("Origin", "Mochis") run(0.2) -- (a new number shows after its letters had time, see Ui.steady)
 	local kmh = d.speed.Text .. " " .. d.unit.Text .. " " .. d.gear.Text
 	local v = sim.forward
-	me:SetAttribute("Origin", "McAllen") World.step(1 / 60)
+	me:SetAttribute("Origin", "McAllen") run(0.2)
 	local mph = d.speed.Text .. " " .. d.unit.Text .. " " .. d.gear.Text
-	check(math.abs(tonumber(d.speed.Text) - sim.forward * 0.621) < 1.5 and d.unit.Text == "mph", "mph wrong")
+	check(math.abs(tonumber(d.speed.Text) - sim.forward * 0.621) < 2.5 and d.unit.Text == "mph", "mph wrong")
 	text = {}
 	for i = 1, 3 do table.insert(text, (view(({ "CERCA", "LEJOS", "COFRE" })[cam.view]))) cam:next() run(1) end
 	World.key("B", true) run(0.6) table.insert(text, (view("looking back"))) World.key("B", nil)

@@ -1,20 +1,21 @@
 -- Pictures of the driving screen on many devices:   lune run looks.luau <repo> <out.json> [KEY=VALUE ...]
---   DEVICES=iphone16pro,ipad   STATE=drive,rest,nitro,burn,bike,wheelie,bikenitro,tilt,left,big,small,pill,options,clip,clips,menu,mission,walk,store,first   BACK=<picture behind>
+--   DEVICES=iphone16pro,ipad   STATE=drive,rest,nitro,burn,bike,wheelie,bikenitro,left,big,small,pill,options,clip,clips,menu,mission,walk,store,first   BACK=<picture behind>
+--   CHOICE="tamano=chico;lado=derecha"      what the player picked in the window CONTROLES
 -- then:   node draw.js <out.json> <folder> [scale] [font folder]
 local process = require("@lune/process")
 local Stage = require("./stage")
-local Vector3 = require("@lune/roblox").Vector3
 local Gui = Stage.Gui
 local OPT = {}
 for i = 3, #process.args do local k, v = string.match(process.args[i], "^(%w+)=(.*)$") OPT[k] = v end
-local CHOICE = { tilt = "direccion=inclinar", left = "lado=derecha", leftclip = "lado=derecha", big = "tamano=grande", small = "tamano=chico" }
+local CHOICE = { left = "lado=derecha", leftclip = "lado=derecha", big = "tamano=grande", small = "tamano=chico" }
 local out, errors = {}, 0
 for name in string.gmatch(OPT.DEVICES or "iphone16pro", "[^,]+") do
 	for state in string.gmatch(OPT.STATE or "drive", "[^,]+") do
 		local s = Stage.new(process.args[1], Stage.device(name))
 		s.player:SetAttribute("StreamViewers", 7)
 		s.player:SetAttribute("StreamSeguidores", 96)
-		if CHOICE[state] then s.player:SetAttribute("Controles", CHOICE[state]) end
+		local choice = OPT.CHOICE or CHOICE[state] -- what the player picked in the window CONTROLES, as the server keeps it
+		if choice then s.player:SetAttribute("Controles", choice) end
 		if state == "first" then s.player:SetAttribute("Origin", "") s.player:SetAttribute("Loaded", true) end
 		s:hud("StreamHUDv2", "HUD menu", "CarPicker", "mission hud")
 		local bike = state == "bike" or state == "wheelie" or state == "bikenitro"
@@ -47,8 +48,7 @@ for name in string.gmatch(OPT.DEVICES or "iphone16pro", "[^,]+") do
 				s.streamRemote.OnClientEvent:Fire({ tipo = "nitro", seguidores = 2 })
 				Gui.run(0.6)
 			end
-			if state == "tilt" then local a = math.rad(14) s.gravity = Vector3.new(-math.cos(a) * 9.3, -3, math.sin(a) * 9.3)
-			else s:finger(r.Thumb.x + r.Thumb.w * 0.68, r.Steer.y + r.Steer.h / 2) end
+			s:finger(r.Thumb.x + r.Thumb.w * 0.68, r.Steer.y + r.Steer.h / 2)
 			Gui.run(0.4)
 		end
 		if state == "mission" then

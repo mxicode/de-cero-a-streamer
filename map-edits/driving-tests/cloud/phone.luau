@@ -28,7 +28,8 @@ local function middle(name, fx, fy)
 	return Vector3.new(r.x + r.w * (fx or 0.5), r.y + r.h * (fy or 0.5), 0)
 end
 local fingers = 0
-local function finger(at) local t = { Position = at, UserInputState = Enum.UserInputState.Begin } fingers += 1 MOCK.UIS.TouchStarted:Fire(t, true) return t end
+-- (`free` = not on a button: Roblox says of a finger on one that it is taken already)
+local function finger(at, free) local t = { Position = at, UserInputState = Enum.UserInputState.Begin } fingers += 1 MOCK.UIS.TouchStarted:Fire(t, not free) return t end
 local function lift(t) t.UserInputState = Enum.UserInputState.End MOCK.UIS.TouchEnded:Fire(t) end
 local function empty() local t = { Position = Vector3.new(controls.rects.Steer.x + 200, 120, 0), UserInputState = Enum.UserInputState.Begin } MOCK.UIS.TouchStarted:Fire(t, false) return t end
 
@@ -92,23 +93,33 @@ check(version ~= nil and string.find(client.dash.line.Text, "^" .. version .. " 
 local options = client.options
 local function kept() return me:GetAttribute("Controles") end
 check(kept() == nil, "nothing kept for a new player")
-local high = controls.rects.Steer.h
-options:pick("direccion", "inclinar") run(0.1)
-check(controls.rects.Steer.h < 15 and high > 20 and controls.choice.direccion == "inclinar", "INCLINAR: only a small mark is left of the button")
-run(0.3) local level = controls.steer
-MOCK.gravity = Vector3.new(-9.3 * math.cos(0.3), -3, 9.3 * math.sin(0.3)) run(0.5)
-local turned = controls.steer
-MOCK.gravity = nil run(0.5)
-check(math.abs(level) < 0.02 and turned > 0.4 and math.abs(controls.steer) < 0.02, "turning the phone like a wheel, 17 degrees to the right: " .. f(level) .. ", " .. f(turned) .. " and back to " .. f(controls.steer))
-check(kept() == "direccion=inclinar;sensibilidad=normal;tamano=normal;lado=izquierda;vibracion=si", "the server keeps: " .. tostring(kept()))
+local high, wide = controls.rects.Steer.h, controls.rects.Thumb.w
+-- what Eze had saved in version 185: tilting the phone, which hid the button, and CHICO. The button is there and it steers
+MOCK.gravity = Vector3.new(-9.3 * math.cos(0.3), -3, 9.3 * math.sin(0.3)) -- (how the phone is held does nothing)
+me:SetAttribute("Controles", "direccion=inclinar;sensibilidad=normal;tamano=chico;lado=izquierda;vibracion=si") run(0.4)
+knob = controls.steerPad:FindFirstChild("Knob")
+check(options.choice.tamano == "chico" and controls.rects.Steer.h == high and high >= 24 and controls.rects.Thumb.w == wide and controls.steerPad.Visible and knob ~= nil and controls.slider.knob == knob,
+	"the choices of version 185: the button is as big as ever, " .. controls.rects.Steer.w .. " x " .. controls.rects.Steer.h)
+check(math.abs(controls.steer) < 0.02, "nobody steers: " .. f(controls.steer))
+for _, x in { 0.2, 0.8, 0.04, 0.96 } do -- on the button, and on the place around it
+	local around = math.abs(x - 0.5) > 0.4
+	local thumb = finger(middle("Steer", x), around) run(0.4)
+	local turn, at, side = controls.steer, knob.Position.X.Offset - controls.rects.Steer.w / 2, math.sign(x - 0.5)
+	check(turn * side > 0.9 and at * side > 20, "the thumb " .. (around and "next to" or "on") .. " the button steers: " .. f(turn) .. ", the button is " .. f(at, 0) .. " points from the middle")
+	lift(thumb) run(0.3)
+end
+MOCK.gravity = nil
+me:SetAttribute("Controles", "") run(0.1)
+options:pick("sensibilidad", "rapida") run(0.1)
+check(kept() == "sensibilidad=rapida;tamano=normal;lado=izquierda;vibracion=si", "the server keeps: " .. tostring(kept()))
 options:pick("lado", "derecha") options:pick("vibracion", "no") run(0.1)
 check(controls.rects.Gas.x < controls.rects.Steer.x and client.haptics.on == false, "steering on the right, no vibration")
 local good = kept()
-for _, wrong in { string.rep("a", 121), "direccion=<b>", "", 5, { 1 } } do MOCK.event:FireServer("controles", wrong) end
+for _, wrong in { string.rep("a", 121), "lado=<b>", "", 5, { 1 } } do MOCK.event:FireServer("controles", wrong) end
 MOCK.event:FireServer("controles")
 check(kept() == good, "the server refuses anything that is not a short plain text")
-options:pick("direccion", "boton") options:pick("lado", "izquierda") run(0.1)
-check(controls.rects.Steer.h == high, "back to the button")
+options:pick("sensibilidad", "normal") options:pick("lado", "izquierda") run(0.1)
+check(controls.rects.Steer.h == high and controls.rects.Gas.x > controls.rects.Steer.x, "back to normal")
 good = kept()
 check(MOCK.writes == 0, "nothing is written while the player is still choosing")
 

@@ -87,6 +87,65 @@ function Ui.fade(parent, turn, ...)
 end
 
 ---------------------------------------------------------------------
+-- A text that changes all the time: the speed, the percent on a button. The letters of all texts in the game (signs in the
+-- city too) share one small picture, and a phone throws out the ones that are not in use. A label whose text changes stays
+-- empty until its new letters are drawn again, so a running number blinks or is not there at all. (Eze's screenshot of the
+-- motorcycle, 2026-12-27: "mph" without a number.) So there are two of them: the new text goes on the one nobody sees, and
+-- when its letters have had time, they change places. With `letters`, all it can ever say stays drawn as well.
+--    local number = Ui.steady(label, "0123456789")   number:set(text, color)  every frame    number.label = the one that shows
+--    number:each(f)      f(label) for all of them (place, size)
+---------------------------------------------------------------------
+local UNSEEN = 0.99 -- (letters that are completely transparent are not drawn at all)
+local FRAMES, SECONDS = 4, 0.07 -- (and nobody can read a number that changes more than 12 times a second)
+function Ui.steady(label, letters)
+	local look, edge, color, z = label.TextTransparency, label.TextStrokeTransparency, label.TextColor3, label.ZIndex
+	local function show(l, on)
+		l.ZIndex = on and z + 1 or z -- (on top of all the hidden ones, which have the color of the panel behind them)
+		l.TextTransparency = on and look or UNSEEN
+		if edge < 1 then l.TextStrokeTransparency = on and edge or UNSEEN end
+		l.TextColor3 = on and color or Ui.PANEL
+	end
+	show(label, true)
+	local all = { label }
+	local function copy(name, text)
+		local l = label:Clone()
+		l.Name = label.Name .. name
+		l.Text = text
+		show(l, false)
+		l.Parent = label.Parent
+		table.insert(all, l)
+		return l
+	end
+	local spare = copy("Next", label.Text)
+	for _, c in utf8.codes(letters or "") do copy("Letter", utf8.char(c)) end
+	local self = { label = label }
+	local wait, ready = 0, 0
+	function self:set(text, wanted)
+		if wait > 0 then
+			wait -= 1
+			if wait > 0 or os.clock() < ready then
+				wait = math.max(wait, 1)
+				return
+			end
+			wait = 0
+			color = wanted or color
+			show(spare, true)
+			show(self.label, false)
+			self.label, spare = spare, self.label
+		end
+		if text ~= self.label.Text then
+			spare.Text = text
+			wait, ready = FRAMES, os.clock() + SECONDS
+		elseif wanted and wanted ~= color then
+			color = wanted
+			self.label.TextColor3 = color
+		end
+	end
+	function self:each(f) for _, l in ipairs(all) do f(l) end end
+	return self
+end
+
+---------------------------------------------------------------------
 -- The top of the screen, shared by every script that puts something there
 ---------------------------------------------------------------------
 -- the EN VIVO panel (StreamHUD): 256 x 86 at (10, 8). Returns the size of its texts and chat, and of the panel itself
@@ -145,7 +204,6 @@ function Ui.plan(W, H, touch, choice, chat, has)
 		local dw = math.floor(dh * 3.26)
 		return { unit = math.floor(u), gap = math.floor(u * 0.16), left = H, talk = Vector3.new(W / 2, 420, H - m - dh - 8), Dash = { x = math.floor((W - dw) / 2), y = H - m - dh, w = dw, h = dh } }
 	end
-	u *= Ui.SIZES[choice.tamano] or 1
 	-- side by side: steering, brake, gas; in landscape also the gauges and the extras. One above the other: gas, nitro, small
 	-- buttons, MENÚ; in portrait also the extras, two messages and what a mission says (see Ui.sky)
 	local function wide(v) return 2 * m + v * (2.35 + 1.02 + 0.86 + 0.16 * 2) + (landscape and v * (0.72 + 1.9 + 0.16 * 2) or 0) + 10 end
@@ -153,17 +211,21 @@ function Ui.plan(W, H, touch, choice, chat, has)
 		local s = math.max(36, v * 0.5)
 		return m + v * (1.5 + 0.62 + 0.16 * 3) + s + (landscape and 54 or v * 0.16 + s + math.min(300, H / 2))
 	end
-	while (wide(u) > W or tall(u) > H) and u > 40 do u -= 1 end
-	u = math.floor(u)
+	local function fit(v)
+		while (wide(v) > W or tall(v) > H) and v > 40 do v -= 1 end
+		return math.floor(v)
+	end
+	local v = fit(u) -- for the steering: CHICO makes the pedals smaller, never the steering
+	u = fit(u * (Ui.SIZES[choice.tamano] or 1))
+	v = math.max(u, v)
 	local g = math.floor(u * 0.16)
 	local bottom = H - m
 	local r = { unit = u, gap = g }
 
 	-- steering, bottom left: a small track with a button that slides from side to side, low enough to leave the room to the
-	-- chat and high enough to stay off the edge where iPhones listen for swipes. When the phone itself steers (tilting),
-	-- only a mark of how far it is turned
-	r.Thumb = { x = m, y = bottom - math.floor(u * 1.05), w = math.floor(u * 2.35), h = math.floor(u * 1.05) }
-	local sw, sh = math.floor(u * 1.65), choice.direccion == "inclinar" and math.max(8, math.floor(u * 0.11)) or math.max(24, math.floor(u * 0.34))
+	-- chat and high enough to stay off the edge where iPhones listen for swipes
+	r.Thumb = { x = m, y = bottom - math.floor(v * 1.05), w = math.floor(v * 2.35), h = math.floor(v * 1.05) }
+	local sw, sh = math.floor(v * 1.65), math.max(24, math.floor(v * 0.34))
 	r.Steer = { x = m + math.floor((r.Thumb.w - sw) / 2), y = r.Thumb.y + math.floor((r.Thumb.h - sh) / 2), w = sw, h = sh } -- (lower down there)
 	-- pedals, bottom right: gas outside and tall, brake next to it and wide, drift above the brake, nitro above the gas
 	local gw, bw = math.floor(u * 0.86), math.floor(u * 1.02)

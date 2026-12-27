@@ -70,6 +70,7 @@ function Cockpit.pedal(parent, w, h, o)
 	if low then label.Position, label.Size = UDim2.fromOffset(fh * 0.95, fh * 0.2), UDim2.fromOffset(fw - fh * 0.95 - 5, fh * 0.6) end
 	label.TextStrokeTransparency = 0.7
 	label.ZIndex = 3
+	local steady -- only for the ones that change (NITRO, CABALLITO)
 	self.label = label
 	if o.icon then
 		self.icon = Icons.new(face, o.icon, math.floor(fh * (low and 0.7 or o.size or 0.46)), Ui.WHITE, STEEL_2)
@@ -102,7 +103,11 @@ function Cockpit.pedal(parent, w, h, o)
 			TweenService:Create(fill, held and QUICK or BACK, { Size = UDim2.fromScale(1, level) }):Play()
 		end
 	end
-	function self:text(t) if label.Text ~= t then label.Text = t end end
+	function self:text(t) -- every frame
+		steady = steady or Ui.steady(label)
+		steady:set(t)
+		self.label = steady.label
+	end
 	return self
 end
 
@@ -134,43 +139,37 @@ end
 
 ---------------------------------------------------------------------
 -- Steering: a button that slides from side to side between two arrows. It is small on purpose (the chat needs the room);
--- the place where the thumb moves it is much bigger, see Ui.plan. Under 16 pixels high it is only a mark: the phone itself
--- steers and this shows how far.
+-- the place where the thumb moves it is much bigger, see Ui.plan.
 ---------------------------------------------------------------------
 function Cockpit.slider(parent, w, h)
 	clear(parent)
-	local mark = h < 16
 	local round = math.floor(h * 0.36)
 	local well = box(parent, "Well", w / 2, h / 2, w, h, Ui.WHITE, 0.3, round)
 	Ui.fade(well, 90, Color3.fromRGB(16, 18, 23), Color3.fromRGB(40, 44, 54))
 	local edge = Ui.stroke(well, Ui.WHITE, 0.5, 1.5)
 	-- the button, and the slot it runs in: it fills with yellow from the middle to the button
-	local gap = mark and 2 or math.max(3, math.floor(h * 0.1))
+	local gap = math.max(3, math.floor(h * 0.1))
 	local kh = h - 2 * gap
-	local kw = mark and kh * 2 or math.floor(kh * 1.35)
+	local kw = math.floor(kh * 1.35)
 	local run = (w - kw) / 2 - gap
-	local arrow = mark and 0 or math.floor(h * 0.4)
-	local slot = box(parent, "Slot", w / 2, h / 2, mark and 2 * run or w - 4 * arrow, mark and 2 or 4, Ui.WHITE, 0.82, 2)
-	local fill = box(parent, "Fill", w / 2, h / 2, 0, slot.Size.Y.Offset, Ui.YELLOW, 0, 2)
+	local arrow = math.floor(h * 0.4)
+	box(parent, "Slot", w / 2, h / 2, w - 4 * arrow, 4, Ui.WHITE, 0.82, 2)
+	local fill = box(parent, "Fill", w / 2, h / 2, 0, 4, Ui.YELLOW, 0, 2)
+	box(parent, "Middle", w / 2, h / 2, 2, math.floor(h * 0.36), Ui.WHITE, 0.55)
 	local arrows = {}
-	if not mark then
-		box(parent, "Middle", w / 2, h / 2, 2, math.floor(h * 0.36), Ui.WHITE, 0.55)
-		for i, name in ipairs({ "left", "right" }) do
-			local icon = Icons.new(parent, name, arrow, Ui.WHITE)
-			icon.Position = UDim2.fromOffset(i == 1 and arrow * 0.95 or w - arrow * 0.95, h / 2)
-			Icons.fade(icon, 0.25)
-			arrows[i] = icon
-		end
+	for i, name in ipairs({ "left", "right" }) do
+		local icon = Icons.new(parent, name, arrow, Ui.WHITE)
+		icon.Position = UDim2.fromOffset(i == 1 and arrow * 0.95 or w - arrow * 0.95, h / 2)
+		Icons.fade(icon, 0.25)
+		arrows[i] = icon
 	end
 	local knob = box(parent, "Knob", w / 2, h / 2, kw, kh, Ui.WHITE, 0, math.max(2, round - gap + 1))
 	knob.ZIndex = 3
 	Ui.fade(knob, 90, Color3.fromRGB(236, 239, 246), STEEL_1, STEEL_2)
-	if not mark then
-		Ui.stroke(knob, Ui.INK, 0.45, 1)
-		for i = -1, 1 do -- grips
-			local grip = box(knob, "Grip", kw / 2 + i * kw * 0.17, kh / 2, math.max(2, math.floor(kw * 0.07)), math.floor(kh * 0.5), Ui.WHITE, 0, 1)
-			Ui.fade(grip, 90, RUBBER_1, RUBBER_2)
-		end
+	Ui.stroke(knob, Ui.INK, 0.45, 1)
+	for i = -1, 1 do -- grips
+		local grip = box(knob, "Grip", kw / 2 + i * kw * 0.17, kh / 2, math.max(2, math.floor(kw * 0.07)), math.floor(kh * 0.5), Ui.WHITE, 0, 1)
+		Ui.fade(grip, 90, RUBBER_1, RUBBER_2)
 	end
 
 	local self = { shown = 0, knob = knob }
@@ -179,7 +178,7 @@ function Cockpit.slider(parent, w, h)
 			self.shown = steer
 			knob.Position = UDim2.fromOffset(w / 2 + run * steer, h / 2)
 			fill.Position = UDim2.fromOffset(w / 2 + run * steer / 2, h / 2)
-			fill.Size = UDim2.fromOffset(run * math.abs(steer), fill.Size.Y.Offset)
+			fill.Size = UDim2.fromOffset(run * math.abs(steer), 4)
 			for i, icon in ipairs(arrows) do
 				local on = (i == 1 and -steer or steer) > 0.1
 				if on ~= self[i] then
