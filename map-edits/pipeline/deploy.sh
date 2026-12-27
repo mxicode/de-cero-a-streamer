@@ -4,7 +4,8 @@
 #   -> in-game comparison (only the planned script changes may differ) -> promote to Published only if clean.
 #
 # Usage: deploy.sh <sourcePlaceId> <targetPlaceId> <workDir>
-#   sourcePlaceId: place to download as the base (the live place, 136078190015044).
+#   sourcePlaceId: place to download as the base (the live place, 136078190015044). Only a rehearsal that stays inside
+#                  the test place may start from the test place: for scripts that go on top of a place edit saved there.
 #   targetPlaceId: place to upload to. Dry run: 78689508614588 (test). Real: same as source.
 #   workDir:       new/empty scratch folder OUTSIDE the repo (place files never go in the repo).
 # Env:
@@ -22,12 +23,12 @@ LUNE=${LUNE:?set LUNE to the lune binary}
 step() { echo; echo "=== $*"; }
 die() { echo "STOPPED: $*"; exit 1; }
 
-[ "$SRC" = "$REAL" ] || die "source must be the live place $REAL"
+[ "$SRC" = "$REAL" ] || { [ "$SRC" = "$TEST" ] && [ "$TGT" = "$TEST" ]; } || die "source must be the live place $REAL"
 case "$TGT" in "$REAL"|"$TEST") ;; *) die "unknown target $TGT";; esac
 [ "$TGT" = "$REAL" ] && [ "${ALLOW_REAL_PLACE:-}" != 1 ] && die "real place target needs ALLOW_REAL_PLACE=1"
 [ -n "$(cd "$REPO" && git status --porcelain -- src default.project.json)" ] && die "src/ or default.project.json has uncommitted changes; deploy only committed code"
 
-step "1. Fresh download of live place $SRC"
+step "1. Fresh download of place $SRC"
 "$D/download.sh" "$SRC" "$W/live" || die "download failed"
 REV=$(cat "$W/live/revision.txt"); echo "base revision: $REV, repo commit: $(cd "$REPO" && git rev-parse --short HEAD)"
 

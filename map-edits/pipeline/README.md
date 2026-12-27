@@ -49,6 +49,10 @@ and add `PLANNED_NEW=<file>`: the run stops unless exactly those are created, an
 grow by exactly that many.
 Uploading a byte-identical file returns the existing version number instead of a new one.
 
+**A place edit and scripts that belong together** (like the motorcycle, edit 013): first the place edit by hand up to its
+verified Saved version, then `deploy.sh`, which starts from the newest version, Saved ones included. Only the last one gets
+published. To rehearse it, do the same on the test place: `deploy.sh 78689508614588 78689508614588 <scratch>/deployN`.
+
 ## Flow by hand (example: push one `src/` script change into the place)
 ```bash
 P=map-edits/pipeline; W=<scratch>/run1; LUNE=<scratch>/lune/bin/lune
