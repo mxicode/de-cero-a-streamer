@@ -57,6 +57,7 @@ belong together: neither works right with the old version of the other.
 - The whole test suite of `../driving-tests` on the test place with the new map: same results as version 187 on the old one.
   What happens at the very limit comes out differently from run to run on both maps (the Razer XP over the first gap of the
   motocross track: 8 of 10 before, 7 of 10 now), so compare many tries there, not one.
+- Climbing (Toro, Pony, slingshot; Cerro, sierra and dunes): 170 of 176 ways worked before, 169 of 176 now, just as fast.
 - Fewer parts near a player than before, because things stand further apart (28, 21, 17 and 14% less within 256, 400, 512 and
   768 studs).
 
