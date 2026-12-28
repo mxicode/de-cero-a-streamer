@@ -298,6 +298,9 @@ and to see on the rev counter; how it drives does not change.
 `mix.py` is a stand-in for Roblox's sound engine: good for comparing, not the real thing. The real check is a phone in the game; the
 line of numbers (three taps on the gauges) says how many sounds arrived.
 
+The pool tables (`Stores/PoolSounds`) sound like real ones from the same library: from each recording one knock is cut out, with
+nothing else within a tenth of a second. Every hit of the simulation plays its own knock, as loud as it was hard.
+
 ## The rider
 
 `Rider` puts whoever sits on the motorcycle in place: hands on the grips, feet on the pegs, leaning, standing up on rough ground,

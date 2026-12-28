@@ -1,12 +1,12 @@
--- May the game play the recordings its vehicles use? Every sound named in the modules inside a saved version of the place is
+-- May the game play the recordings it uses (vehicles, billar)? Every sound named in the shared modules inside a saved version of the place is
 -- loaded by Roblox's engine; the ones it refuses come with the reason. Three made-up ones have to be refused, or the test
 -- itself proves nothing.
 --   ../../pipeline/luau_run.sh <place> <version|latest> recordings.luau        (on its own, without pack.py)
-local folder = game:GetService("ReplicatedStorage").Shared.Vehicle
+local folder = game:GetService("ReplicatedStorage").Shared
 local MADE_UP = { ["999999999999123"] = true, ["123456789012"] = true, ["9114819130777"] = true }
 local ids, from = {}, {}
 for id in MADE_UP do table.insert(ids, id) from[id] = "made up" end
-for _, m in folder:GetChildren() do
+for _, m in folder:GetDescendants() do
 	if m:IsA("ModuleScript") then
 		for id in string.gmatch(m.Source, "rbxassetid://(%d+)") do
 			if not from[id] then from[id] = m.Name table.insert(ids, id) end

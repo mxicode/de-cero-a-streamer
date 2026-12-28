@@ -17,6 +17,7 @@ if not remote then return end
 local event = ReplicatedStorage:WaitForChild("BillarEvento", 60)
 local Goods, W = require(Stores:WaitForChild("Goods")), require(Stores:WaitForChild("Window"))
 local Pool, Screen = require(Stores:WaitForChild("Pool")), require(Stores:WaitForChild("PoolScreen"))
+local Sounds = require(Stores:WaitForChild("PoolSounds"))
 
 local STRIKE = 0.14 -- the cue goes forward (the same in src/server/Billar)
 local WHITE = Pool.WHITE
@@ -33,31 +34,6 @@ local function chat(kind, n)
 	local hud = playerGui:FindFirstChild("StreamHUD")
 	local voice = hud and hud:FindFirstChild("Dice")
 	if voice then voice:Fire(kind, n) end
-end
-
----------------------------------------------------------------------
--- Sounds: on the table, so whoever walks by hears them from there
----------------------------------------------------------------------
-local SOUNDS = {
-	cue = { "rbxasset://sounds/clickfast.wav", 0.7, 0.8 },
-	[Pool.HIT] = { "rbxasset://sounds/clickfast.wav", 0.8, 1.25 },
-	[Pool.WALL] = { "rbxasset://sounds/clickfast.wav", 0.4, 0.55 },
-	[Pool.HOLE] = { "rbxasset://sounds/clickfast.wav", 0.9, 0.4 },
-}
-local voices = {} -- [cloth] = { sounds, next }
-local function click(cloth, kind, force)
-	local s = SOUNDS[kind]
-	if not s or force < 0.25 then return end
-	local v = voices[cloth]
-	if not v then v = { list = {}, next = 1 } voices[cloth] = v end
-	local o = v.list[v.next]
-	if not o then
-		o = W.make("Sound", { Name = "Bolas", RollOffMode = Enum.RollOffMode.InverseTapered, RollOffMinDistance = 12, RollOffMaxDistance = 70 }, cloth)
-		v.list[v.next] = o
-	end
-	v.next = v.next % 8 + 1
-	o.SoundId, o.Volume, o.PlaybackSpeed = s[1], s[2] * math.clamp(force / 9, 0.06, 1), s[3] * (0.95 + 0.1 * math.random())
-	o:Play()
 end
 
 ---------------------------------------------------------------------
@@ -102,6 +78,7 @@ local function startShow(cloth, bytes, d)
 	local parts = partsOf(cloth)
 	if not parts then return end
 	if here and here.cloth == cloth then screen:rest("") end
+	Sounds.ready(cloth)
 	shows[cloth] = { play = Pool.player(Pool.unpack(bytes)), parts = parts, t = -(d.look + STRIKE), look = d.look, time = d.time, after = d.after, falls = {}, cue = table.remove(cues) or Screen.cue(), angle = d.angle, speed = d.speed, x = d.x, y = d.y, lado = d.lado, cayeron = d.cayeron, blanca = d.blanca }
 end
 local function rollOn(cloth, s, dt)
@@ -114,14 +91,14 @@ local function rollOn(cloth, s, dt)
 		s.cue:set(cloth, s.x, s.y, s.angle, Screen.REST + back * pull)
 		return
 	end
-	if not s.hit then s.hit = true click(cloth, "cue", 3 + s.speed / 3) end
+	if not s.hit then s.hit = true Sounds.knock(cloth, "cue", 3 + s.speed / 3) end
 	if s.t < 0.35 then s.cue:set(cloth, s.x, s.y, s.angle, Pool.R - 0.1 + s.t * 0.6) else s.cue:hide() end
 	local top = cloth.CFrame * CFrame.new(0, cloth.Size.Y / 2 + Pool.R, 0)
 	s.play(s.t, function(i, x, y)
 		if not s.falls[i] then s.parts[i].CFrame = top * CFrame.new(x, 0, y) end
 	end, function(kind, i, x, y, force)
-		if kind == Pool.HOLE then s.falls[i] = { t = 0, x = x, y = y, from = top:PointToObjectSpace(s.parts[i].CFrame.Position) } click(cloth, kind, math.max(force, 4))
-		elseif kind ~= 0 then click(cloth, kind, force) end
+		if kind == Pool.HOLE then s.falls[i] = { t = 0, x = x, y = y, from = top:PointToObjectSpace(s.parts[i].CFrame.Position) } Sounds.knock(cloth, kind, math.max(force, 4))
+		elseif kind ~= 0 then Sounds.knock(cloth, kind, force) end
 	end)
 	for i, f in pairs(s.falls) do -- into the pocket and down
 		f.t += dt
@@ -258,6 +235,7 @@ ProximityPromptService.PromptTriggered:Connect(function(prompt)
 	if not r or r.ocupada then W.hint("Esa mesa ya está ocupada") return end
 	if not w:open() then return end
 	here = { cloth = cloth }
+	Sounds.ready(cloth)
 	showChoice(cloth)
 	if r.reta then begin(cloth) end -- somebody waits here for a rival: right away
 end)
