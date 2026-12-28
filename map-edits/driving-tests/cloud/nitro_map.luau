@@ -30,7 +30,8 @@ local function away(model)
 end
 for _, kind in string.split(OPT.CARS or "Toro", ",") do
 	-- the drag strip: nitro from the line, brakes at META (x 860)
-	local model = on(kind, 336, 389, 1, 0)
+	local SX, SZ = World.at("strip", 0, 0) -- (what is printed: as if the strip was where it was before the wide streets)
+	local model = on(kind, 336 + SX, 389 + SZ, 1, 0)
 	nitro = OPT.NITRO ~= "no"
 	local how, t = World.follow(client, World.ROUTES.Strip, 1 / 60, nil, 20)
 	local car = client.car()
@@ -48,17 +49,17 @@ for _, kind in string.split(OPT.CARS or "Toro", ",") do
 		if not slow and car.sim.speed < 2 then slow = i / 60 end
 	end
 	local p = car.chassis.Position
-	print(string.format("== %s, top speed %d: strip %s in %.2f s, %.0f km/h at META%s; brakes: stops in %s s at x %.0f (z %.0f, y %.1f), furthest x %.0f, highest %.1f, upright %.2f; hits %s", kind, model:GetAttribute("MaxSpeed"), how, t, trap, chute.opened > 0 and ", parachute" or "", slow and string.format("%.1f", slow) or "-", p.X, p.Z, p.Y, far, high, car.chassis.CFrame.UpVector.Y, touched()))
+	print(string.format("== %s, top speed %d: strip %s in %.2f s, %.0f km/h at META%s; brakes: stops in %s s at x %.0f (z %.0f, y %.1f), furthest x %.0f, highest %.1f, upright %.2f; hits %s", kind, model:GetAttribute("MaxSpeed"), how, t, trap, chute.opened > 0 and ", parachute" or "", slow and string.format("%.1f", slow) or "-", p.X - SX, p.Z - SZ, p.Y, far - SX, high, car.chassis.CFrame.UpVector.Y, touched()))
 	away(model)
 	if OPT.LATE then continue end
 	-- the big ramp, already at top speed when the nitro opens
-	model = on(kind, 805, 100, 0, 1)
+	model = on(kind, 805 + SX, 100 + SZ, 0, 1)
 	car = client.car()
 	car.chassis.AssemblyLinearVelocity = Vector3.new(0, 0, model:GetAttribute("MaxSpeed") * 0.9)
 	nitro = OPT.NITRO ~= "no"
 	local left, land, landed, fast
 	high, fast = 0, 0
-	World.follow(client, { speed = 400, corner = 400, pts = { { 805, 100 }, { 805, 274 }, { 805, 491 }, { 805, 900 } } }, 1 / 60, function(c, now)
+	World.follow(client, { speed = 400, corner = 400, pts = { { 805 + SX, 100 + SZ }, { 805 + SX, 274 + SZ }, { 805 + SX, 491 + SZ }, { 805 + SX, 900 + SZ } } }, 1 / 60, function(c, now)
 		local q = c.chassis.Position
 		high = math.max(high, q.Y) fast = math.max(fast, c.sim.speed)
 		if c.sim.airTime > 0.3 and q.Y > 8 and not left then left = q.Z end
@@ -67,7 +68,7 @@ for _, kind in string.split(OPT.CARS or "Toro", ",") do
 	end, 5)
 	for _ = 1, 60 * 5 do World.pad(0, 0, car.sim.forward > 1 and 1 or 0) World.step(1 / 60) end
 	p = car.chassis.Position
-	print(string.format("   big ramp: %.0f km/h, %.0f studs high, in the air from z %s, lands at z %s, ends at (%.0f, %.1f, %.0f), upright %.2f; hits %s", fast, high, left and string.format("%.0f", left) or "-", land and string.format("%.0f", land) or "-", p.X, p.Y, p.Z, car.chassis.CFrame.UpVector.Y, touched()))
+	print(string.format("   big ramp: %.0f km/h, %.0f studs high, in the air from z %s, lands at z %s, ends at (%.0f, %.1f, %.0f), upright %.2f; hits %s", fast, high, left and string.format("%.0f", left - SZ) or "-", land and string.format("%.0f", land - SZ) or "-", p.X - SX, p.Y, p.Z - SZ, car.chassis.CFrame.UpVector.Y, touched()))
 	away(model)
 end
 print("DONE")

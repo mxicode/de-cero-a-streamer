@@ -10,14 +10,14 @@ local CollectionService = game:GetService("CollectionService")
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
 
 ---------------------------------------------------------------------
--- The dunes were 1.5 to 2 studs above the asphalt over the second half of the strip (x 672-1044), its return lane and
+-- The dunes were 1.5 to 2 studs above the asphalt over the second half of the strip (x 792-1164), its return lane and
 -- the turn between them. Real tires need the asphalt, so the sand there goes down to just below it. The sand next to
 -- the strip stays and slopes down to it.
 ---------------------------------------------------------------------
 do
 	local terrain = workspace.Terrain
 	local LEVEL = 0.4 -- how full the ground layer is left (its surface ends about half a stud under the asphalt)
-	for _, a in ipairs({ { 672, 1044, 364, 428 }, { 672, 1044, 316, 340 }, { 996, 1044, 340, 364 } }) do
+	for _, a in ipairs({ { 792, 1164, 440, 504 }, { 792, 1164, 392, 416 }, { 1116, 1164, 416, 440 } }) do
 		local ok, err = pcall(function()
 			local region = Region3.new(Vector3.new(a[1], -4, a[3]), Vector3.new(a[2], 12, a[4])):ExpandToGrid(4)
 			local material, fill = terrain:ReadVoxels(region, 4)
@@ -58,8 +58,8 @@ do
 	else warn("[Arrancones] no encuentro la red del final") end
 end
 
-local START_X, FINISH_X = 336, 860
-local LANES = { 375, 389, 403, 417 }
+local START_X, FINISH_X = 456, 980
+local LANES = { 451, 465, 479, 493 }
 local HALF = 7
 local STAGE_WAIT = 3     -- seconds the others get to line up
 local AMBER_STEP = 0.5   -- seconds between ambers

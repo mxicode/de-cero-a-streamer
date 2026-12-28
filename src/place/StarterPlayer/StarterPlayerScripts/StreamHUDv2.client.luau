@@ -355,12 +355,12 @@ local LINES = {
 }
 -- where things are (rough boxes: x1, x2, z1, z2 in studs). Tune these if a comment fires in the wrong place.
 local PLACES = {
-	{ "aduana", 70, 170, -50, 50 },
-	{ "arrancones", 290, 1050, 340, 450 },
-	{ "cancha", 260, 430, 205, 300 },
-	{ "iglesia", 470, 550, 115, 180 },
-	{ "taller", 585, 670, -140, -25 },
-	{ "autocenter", -720, -585, -135, 108 },
+	{ "aduana", 70, 170, -74, 74 },
+	{ "arrancones", 410, 1170, 428, 526 },
+	{ "cancha", 300, 470, 253, 348 },
+	{ "iglesia", 550, 630, 139, 204 },
+	{ "taller", 705, 790, -164, -49 },
+	{ "autocenter", -840, -705, -135, 108 },
 }
 local function placeAt(p)
 	for _, b in ipairs(PLACES) do

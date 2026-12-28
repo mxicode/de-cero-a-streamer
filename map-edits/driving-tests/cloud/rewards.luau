@@ -21,7 +21,8 @@ for _, kind in string.split(OPT.CARS or "Toro", ",") do
 	-- donuts on the arena floor: 10 seconds of gas + DERRAPE + full steering, begun standing (a tight circle) and rolling (a wide one)
 	for _, from in { "standing", "rolling" } do
 		World.pad(0, 0, 0)
-		local model = World.make(kind, -872, 32, 0)
+		local bx, bz = World.at("burnout", -872, 32)
+		local model = World.make(kind, bx, bz, 0)
 		World.sit(model) for _ = 1, 60 do World.step(1 / 60) end
 		local function speed() return (model.Chassis.AssemblyLinearVelocity * Vector3.new(1, 0, 1)).Magnitude end
 		if from == "rolling" then for _ = 1, 180 do World.pad(0, 1, 0) World.step(1 / 60) if speed() >= 20 then break end end end

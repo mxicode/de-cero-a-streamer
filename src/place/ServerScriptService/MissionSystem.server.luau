@@ -56,7 +56,7 @@ local CONFIG = {
 	-- Default: Sunday 01:00-03:00 UTC = Saturday 6-8 PM Arizona/Sonora time.
 	FightDay = { force = false, weekdayUTC = 1, startHourUTC = 1, endHourUTC = 3 },
 
-	WaypointRadius = 16,
+	WaypointRadius = 26, -- as wide as the streets: a car in any lane gets there
 	WorkRadius = 14,
 	AutosaveSeconds = 120,
 
@@ -89,14 +89,14 @@ local CONFIG = {
 	Missions = {
 		------------------------------------------------ McAllen
 		a_snacks = {
-			side = "McAllen", type = "route", prompt = "Vender snacks", timeLimit = 120,
+			side = "McAllen", type = "route", prompt = "Vender snacks", timeLimit = 150,
 			pay = 400, xp = 40, followers = 2, stepText = "Lleva los snacks al cliente",
-			points = { Vector3.new(-200, 0, 330), Vector3.new(-510, 0, -45), Vector3.new(-290, 0, -100) }, -- v4.2: Arena Rd, library lot, south street
+			points = { Vector3.new(-200, 0, 398), Vector3.new(-590, 0, -69), Vector3.new(-310, 0, -124) }, -- v4.2: Arena Rd, library lot, south street
 		},
 		a_school = {
-			side = "McAllen", type = "route", prompt = "Hacer entregas", timeLimit = 150,
+			side = "McAllen", type = "route", prompt = "Hacer entregas", timeLimit = 190,
 			pay = 350, xp = 40, followers = 2, stepText = "Entrega el pedido",
-			points = { Vector3.new(-450, 0, 60), Vector3.new(-450, 0, -250), Vector3.new(-278, 0, -300) }, -- v4.2: Main Ave (speedway end), Main Ave south, mall lot
+			points = { Vector3.new(-510, 0, 84), Vector3.new(-510, 0, -314), Vector3.new(-278, 0, -364) }, -- v4.2: Main Ave (speedway end), Main Ave south, mall lot
 		},
 		a_carwash = {
 			side = "McAllen", type = "work", prompt = "Lavar carros", duration = 45,
@@ -107,9 +107,9 @@ local CONFIG = {
 			pay = 300, xp = 35, hype = true, followersMin = 10, followersMax = 30, stepText = "En vivo...",
 		},
 		a_merch = {
-			side = "McAllen", type = "route", prompt = "Drop de merch", timeLimit = 150, minFollowers = 50,
+			side = "McAllen", type = "route", prompt = "Drop de merch", timeLimit = 190, minFollowers = 50,
 			pay = 600, xp = 50, followers = 15, stepText = "Entrega la merch",
-			points = { Vector3.new(-290, 0, 200), Vector3.new(-570, 0, -258), Vector3.new(-450, 0, -370) }, -- v4: arena street, Quinta gate, Las Palmas gate
+			points = { Vector3.new(-310, 0, 248), Vector3.new(-670, 0, -322), Vector3.new(-510, 0, -434) }, -- v4: arena street, Quinta gate, Las Palmas gate
 		},
 		a_gym = {
 			side = "McAllen", type = "work", prompt = "Entrenar", duration = 30,
@@ -119,9 +119,9 @@ local CONFIG = {
 
 		------------------------------------------------ Los Mochis
 		b_mercado = {
-			side = "Mochis", type = "route", prompt = "Mandados del mercado", timeLimit = 150,
+			side = "Mochis", type = "route", prompt = "Mandados del mercado", timeLimit = 190,
 			pay = 400, xp = 40, followers = 2, stepText = "Entrega el mandado",
-			points = { Vector3.new(350, 0, 160), Vector3.new(570, 0, -150), Vector3.new(510, 0, 112) }, -- v3: new Los Mochis layout (colonia, south belt, plaza)
+			points = { Vector3.new(390, 0, 196), Vector3.new(670, 0, -194), Vector3.new(590, 0, 136) }, -- v3: new Los Mochis layout (colonia, south belt, plaza)
 		},
 		b_ciber = {
 			side = "Mochis", type = "work", prompt = "Torneo en el ciber", duration = 40,
@@ -132,9 +132,9 @@ local CONFIG = {
 			pay = 300, xp = 35, hype = true, followersMin = 10, followersMax = 30, stepText = "Aprendiendo a stremear...",
 		},
 		b_vlog = {
-			side = "Mochis", type = "route", prompt = "Vlog en el malecón", timeLimit = 150, minFollowers = 30,
+			side = "Mochis", type = "route", prompt = "Vlog en el malecón", timeLimit = 190, minFollowers = 30,
 			pay = 300, xp = 45, followers = 20, stepText = "Graba en el malecón",
-			points = { Vector3.new(686, 0, 300), Vector3.new(686, 0, -300), Vector3.new(400, 0, -366) },
+			points = { Vector3.new(806, 0, 376), Vector3.new(806, 0, -324), Vector3.new(455, 0, -430) },
 		},
 		b_gym = {
 			side = "Mochis", type = "work", prompt = "Entrenar box", duration = 30,

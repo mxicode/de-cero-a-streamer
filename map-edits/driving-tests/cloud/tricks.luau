@@ -41,7 +41,7 @@ end
 local kind = OPT.CARS or "Moto"
 if WHAT == "wheelie" then
 	World.slab()
-	local model = World.make(kind, 90, -8, -math.pi / 2)
+	local model = World.make(kind, 90, World.WIDE and -24 or -8, -math.pi / 2)
 	World.sit(model) for _ = 1, 60 do World.step(1 / 60) end
 	local car = client.car()
 	print(string.format("== %s: rider points %s, trick button %s", kind, tostring(model:GetAttribute("RiderHip")), tostring(car.spec.trick ~= nil)))
@@ -102,7 +102,8 @@ elseif WHAT == "wild" then
 	local wild = { Cactus = true, Brazo = true, Tronco = true, Tallo = true, Post = true, Lamp = true, TowerPole = true, Banca = true, Leg = true }
 	for _, d in workspace.Map:GetDescendants() do if d:IsA("BasePart") and wild[d.Name] then d.CanCollide = false end end
 	World.withChassis = true
-	for _, line in string.split(OPT.LINES or "484,238,566,238/484,282,566,282/224,225,56,249/140,309,164,141/-500,-448,-500,-600", "/") do
+	local wide = "604,314,686,314/604,358,686,358/224,273,56,297/140,357,164,189/-500,-512,-500,-664" -- the same lines on the map with wide streets
+	for _, line in string.split(OPT.LINES or World.WIDE and wide or "484,238,566,238/484,282,566,282/224,225,56,249/140,309,164,141/-500,-448,-500,-600", "/") do
 		local q = string.split(line, ",")
 		local a, b = { tonumber(q[1]), tonumber(q[2]) }, { tonumber(q[3]), tonumber(q[4]) }
 		local d = Vector3.new(b[1] - a[1], 0, b[2] - a[2]).Unit
@@ -148,7 +149,7 @@ else
 	end
 	for _, name in string.split(OPT.ROUTES or "Jump,BigRamp,Motocross", ",") do
 		local route = World.ROUTES[name]
-		if name == "Motocross" then route = { pts = { { -846, 510 }, { -700, 510 }, { -600, 510 }, { -545, 510 } } } end      -- from further back: the first jump is a wide one
+		if name == "Motocross" then local dx, z = World.at("speedway", 0, 510) route = { pts = { { -846 + dx, z }, { -700 + dx, z }, { -600 + dx, z }, { -545 + dx, z } } } end      -- from further back: the first jump is a wide one
 		local a, b = route.pts[1], route.pts[2]
 		local d = Vector3.new(b[1] - a[1], 0, b[2] - a[2]).Unit
 		local model = World.make(kind, a[1], a[2], math.atan2(-d.X, -d.Z))

@@ -10,7 +10,7 @@ local CollectionService = game:GetService("CollectionService")
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
 local Debris = game:GetService("Debris")
 
-local X1, X2, Z1, Z2 = -972, -772, -29, 93 -- arena floor
+local X1, X2, Z1, Z2 = -1092, -892, -29, 93 -- arena floor
 local FLOOR_Y = 0.62
 local SPIN = 1.0      -- radians/second of turning that counts as a donut
 local MIN_SPEED = 6

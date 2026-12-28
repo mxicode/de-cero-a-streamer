@@ -807,11 +807,11 @@ local function flames()
 			local extras = { GetDescendants = function() return list end }
 			local model = { GetAttribute = function(_, n) return n == "HalfLength" and HALF[car] or n == "RideHeight" and HIGH[car] or nil end, FindFirstChild = function(_, n) return n == "GarageExtras" and extras or nil end }
 			local cam, chute = Camera.new(), Chute.new(model, chassis)
-			local x, v, dt = 560, speed, 1 / 60
-			local function put() local at = CFrame.lookAt(Vector3.new(x, 3, 389), Vector3.new(x + 10, 3, 389)) chassis.CFrame, chassis.Position, chassis.AssemblyLinearVelocity = at, at.Position, Vector3.new(v, 0, 0) end
+			local x, v, dt = Chute.To - 452, speed, 1 / 60 -- (the line is 152 before To, the second lane at z 465)
+			local function put() local at = CFrame.lookAt(Vector3.new(x, 3, 465), Vector3.new(x + 10, 3, 465)) chassis.CFrame, chassis.Position, chassis.AssemblyLinearVelocity = at, at.Position, Vector3.new(v, 0, 0) end
 			put() cam:start(model, chassis) if view == 2 then cam:next() end
 			local frames, sum, least, open, near = 0, 0, 1, 0, 1e9
-			while v > 40 and x < 1020 do
+			while v > 40 and x < Chute.To + 8 do
 				local pull = chute:update(dt)
 				cam:update(dt, { vel = chassis.AssemblyLinearVelocity, up = Vector3.new(0, 1, 0), forward = v, latAcc = 0, longAcc = -pull, airTime = 0, nitro = 0, level = 1, bike = false, offroad = 0, steep = 0, ground = Vector3.new(0, 1, 0), chute = chute.tail, low = low },
 					{ yaw = 0, pitch = 0, zoom = 0 })

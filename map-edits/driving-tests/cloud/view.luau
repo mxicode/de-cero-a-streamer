@@ -13,7 +13,7 @@ local function f(x, d) return string.format("%." .. (d or 2) .. "f", x) end
 local function parts(m) local cf = m.Transform return cf.Position.Y, cf end
 World.slab()
 for _, kind in string.split(OPT.CARS or "Toro", ",") do
-	local model = World.make(kind, 90, -8, -math.pi / 2)
+	local model = World.make(kind, 90, World.WIDE and -24 or -8, -math.pi / 2)
 	World.sit(model)
 	local rel0, count0 = MOCK.relay.sent, MOCK.state.count
 	local worstRise, worstSteer, sumRise, sumSteer, n, sounds = 0, 0, 0, 0, 0, {}

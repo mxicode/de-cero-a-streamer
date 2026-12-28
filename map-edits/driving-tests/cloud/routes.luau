@@ -45,7 +45,7 @@ for _, kind in string.split(OPT.CARS or "Toro", ",") do
 			lastV = v
 			if (chassis.Position - moved).Magnitude > 8 then table.insert(helped, string.format("moved at %.0f,%.0f", moved.X, moved.Z)) end
 			moved = chassis.Position
-			if name == "Strip" and not fin and chassis.Position.X > 860 then fin = now end
+			if name == "Strip" and not fin and chassis.Position.X > (World.at("strip", 860, 0)) then fin = now end
 			-- does each tire really sit on the ground? (where the joint holds it against where the simulation touches)
 			for i, w in car.sim.wheels do
 				if w.contact then

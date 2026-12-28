@@ -10,6 +10,7 @@ do -- the drag strip without its sand
 	task.wait(0.6)
 end
 local function f(x, d) return string.format("%." .. (d or 2) .. "f", x) end
+local SX, LANE = World.at("strip", 0, 389) -- how far the strip moved to the side, and the middle of its second lane
 local bad = 0
 local function check(ok, text) if not ok then bad += 1 print("   !!! " .. text) end end
 local function run(seconds, each) for i = 1, math.floor(seconds * 60 + 0.5) do World.step(1 / 60) if each and each(i / 60) then return i / 60 end end end
@@ -20,7 +21,7 @@ local function toastText() return client.toast.Visible and client.toast.Text or 
 
 for _, kind in string.split(OPT.CARS or "Toro", ",") do
 	-- 1. made and boarded
-	local model = World.make(kind, 330, 389, -math.pi / 2)
+	local model = World.make(kind, 330 + SX, LANE, -math.pi / 2)
 	local chassis = model.Chassis
 	local loose, total, motors = {}, 0, 0
 	for _, d in model:GetDescendants() do
@@ -37,7 +38,7 @@ for _, kind in string.split(OPT.CARS or "Toro", ",") do
 	run(1.5)
 	local car = client.car()
 	if not car then check(false, "no car on the client") continue end
-	local rest = chassis.Position.Y - World.floor(330, 389)
+	local rest = chassis.Position.Y - World.floor(330 + SX, LANE)
 	print(string.format("   standing: chassis %.2f above the ground (parking height %.2f), %d wheels down, camera %s", rest, -car.sim.groundY, car.sim.grounded, World.camera.CameraType.Name))
 	check(car.sim.grounded == #car.sim.wheels, "a wheel hangs") check(client.screen.Enabled, "driving screen is off") check(not me.walk.on, "walking controls still on")
 	check(math.abs(rest + car.sim.groundY) < 0.25, "ride height is off") check(math.abs(supportLift(model) - (car.sim.wheels[1].bump - (car.spec.lift or 0))) < 0.35, "balls not lifted")
@@ -63,8 +64,8 @@ for _, kind in string.split(OPT.CARS or "Toro", ",") do
 	local stop = run(4, function() return sim.forward < 1 end)
 	local dist = chassis.Position.X - x1
 	World.release()
-	print(string.format("   gas 5 s: 0-%.0f in %s s, reached %.0f, gear %d, engine to %.2f of redline, %.1f off line, camera %.0f back at fov %.0f; stops from %.0f in %s s / %.0f studs", goal, t60 and f(t60) or "-", topV, gears, shiftTop, chassis.Position.Z - 389, camBack, World.camera.FieldOfView, topV, stop and f(stop) or "-", dist))
-	check(t60 ~= nil, "never got going") check(stop ~= nil, "does not stop") check(math.abs(chassis.Position.Z - 389 - side) < 1.5, "pulls to a side")
+	print(string.format("   gas 5 s: 0-%.0f in %s s, reached %.0f, gear %d, engine to %.2f of redline, %.1f off line, camera %.0f back at fov %.0f; stops from %.0f in %s s / %.0f studs", goal, t60 and f(t60) or "-", topV, gears, shiftTop, chassis.Position.Z - LANE, camBack, World.camera.FieldOfView, topV, stop and f(stop) or "-", dist))
+	check(t60 ~= nil, "never got going") check(stop ~= nil, "does not stop") check(math.abs(chassis.Position.Z - LANE - side) < 1.5, "pulls to a side")
 	-- reverse
 	World.key("S", true) run(2.5) local back = sim.forward World.release() run(4)
 	print(string.format("   reverse: %.0f, gear %d; let go: %.1f", back, sim.gear, sim.forward))
@@ -72,7 +73,7 @@ for _, kind in string.split(OPT.CARS or "Toro", ",") do
 
 	-- 3. into a wall at speed
 	local wall = Instance.new("Part") wall.Name = "Pared" wall.Anchored = true wall.Size = Vector3.new(4, 14, 40)
-	wall.Position = Vector3.new(chassis.Position.X + 130, 7, 389) wall.Parent = workspace
+	wall.Position = Vector3.new(chassis.Position.X + 130, 7, LANE) wall.Parent = workspace
 	local shake, crashes, minUp, fast = 0, 0, 1, 0
 	local realCrash = client.fx().crash
 	local fxNow = client.fx() fxNow.crash = function(self, size) crashes += 1 return realCrash(self, size) end
@@ -97,19 +98,19 @@ for _, kind in string.split(OPT.CARS or "Toro", ",") do
 
 	-- (each of the next steps from the start of the strip: the fast cars use it up, and behind it are the tires and the net)
 	local function start()
-		chassis.CFrame = CFrame.new(360, chassis.Position.Y, 389) * CFrame.Angles(0, -math.pi / 2, 0)
+		chassis.CFrame = CFrame.new(360 + SX, chassis.Position.Y, LANE) * CFrame.Angles(0, -math.pi / 2, 0)
 		chassis.AssemblyLinearVelocity, chassis.AssemblyAngularVelocity = Vector3.zero, Vector3.zero
 		run(0.5)
 	end
 
 	-- 5. in the river, and in the hollow under the floor of the map
-	for _, where in { { "in the river", Vector3.new(0, -3, -200) }, { "under the map", Vector3.new(805, -5, 690) } } do
+	for _, where in { { "in the river", Vector3.new(0, -3, -200) }, { "under the map", Vector3.new(805 + SX, -5, 690 + LANE - 389) } } do
 		start()
 		World.key("W", true) run(2.2) World.release() World.key("S", true) run(1.6, function() return sim.forward < 1 end) World.release() run(0.3)
 		local dry = chassis.Position
 		chassis.CFrame = CFrame.new(where[2]) * chassis.CFrame.Rotation
 		chassis.AssemblyLinearVelocity = Vector3.zero
-		local out = run(6, function() return chassis.Position.Y > 0.5 and math.abs(chassis.Position.Z - 389) < 40 end)
+		local out = run(6, function() return chassis.Position.Y > 0.5 and math.abs(chassis.Position.Z - LANE) < 40 end)
 		text = toastText() run(1)
 		print(string.format("   %s: out after %s s, \"%s\", %.0f studs from where it was, %d wheels down", where[1], out and f(out, 1) or "-", text, (chassis.Position - dry).Magnitude, sim.grounded))
 		check(out ~= nil and sim.grounded == #sim.wheels, "stays " .. where[1])
@@ -119,10 +120,10 @@ for _, kind in string.split(OPT.CARS or "Toro", ",") do
 	start()
 	World.key("W", true) run(2) World.release() World.key("S", true) run(1.6, function() return sim.forward < 1 end) World.release() run(0.3)
 	local pole = Instance.new("Part") pole.Name = "Poste" pole.Anchored = true pole.Size = Vector3.new(2.5, 6, 2.5)
-	pole.Position = Vector3.new(chassis.Position.X, 3, 389) pole.Parent = workspace
+	pole.Position = Vector3.new(chassis.Position.X, 3, LANE) pole.Parent = workspace
 	local box = model:FindFirstChild("CuerpoColision")
 	local under = chassis.CFrame:PointToObjectSpace(box.Position).Y - box.Size.Y / 2
-	chassis.CFrame = CFrame.new(chassis.Position.X, 6 - under + 0.05, 389) * CFrame.Angles(0, -math.pi / 2, 0)
+	chassis.CFrame = CFrame.new(chassis.Position.X, 6 - under + 0.05, LANE) * CFrame.Angles(0, -math.pi / 2, 0)
 	chassis.AssemblyLinearVelocity, chassis.AssemblyAngularVelocity = Vector3.zero, Vector3.zero
 	World.key("W", true)
 	local free = run(7, function() return sim.grounded >= #sim.wheels - 1 and chassis.Position.Y < 4 end)

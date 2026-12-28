@@ -276,6 +276,21 @@ function World.floor(x, z, from)
 	return r and r.Position.Y or 0, r
 end
 
+-- Where things are. The numbers in the tests are those of the map until version 187. With the wide streets (edit 014, see
+-- map-edits/014_wider_map) every place moved in one piece: World.at says where x, z of a place is on the map it runs on, so
+-- the same test runs on both maps.
+World.WIDE = workspace:FindFirstChild("Map") ~= nil and workspace.Map:GetAttribute("CallesAnchas") ~= nil
+local MOVED = {
+	strip = { 120, 76 }, dunes = { 120, 76 }, cerro = { 0, 48 }, sierra = { 0, -64 }, speedway = { -60, 48 },
+	jump = { -120, -13.2 }, burnout = { -120, 0 }, street = { 0, -16 },
+}
+function World.at(place, x, z)
+	local m = assert(MOVED[place], place)
+	if not World.WIDE then return x, z end
+	return x + m[1], z + m[2]
+end
+local function all(place, pts) for _, p in pts do p[1], p[2] = World.at(place, p[1], p[2]) end return pts end
+
 -- the drag strip as the server leaves it: without its sand, and with the wall behind its net
 function World.strip()
 	local text = SRC["src/place/ServerScriptService/ArranconesCarrera.server.luau"]
@@ -391,14 +406,18 @@ local function arc(cx, cz, r, a0, a1, n)
 end
 local function join(...) local t = {} for _, l in { ... } do for _, p in l do table.insert(t, p) end end return t end
 World.ROUTES = {
-	McAllen = { speed = 48, corner = 24, pts = { { -230, -8 }, { -430, -8 }, { -444, -20 }, { -444, -138 }, { -456, -156 }, { -560, -156 }, { -576, -140 }, { -576, -16 }, { -560, 8 }, { -240, 8 } } },
-	Mochis = { speed = 48, corner = 24, pts = { { 240, 8 }, { 430, 8 }, { 456, -10 }, { 456, -138 }, { 470, -156 }, { 556, -156 }, { 576, -140 }, { 576, -24 }, { 560, -8 }, { 250, -8 } } },
-	Oval = { speed = 200, corner = 70, pts = join({ { -740, 191 }, { -560, 191 } }, arc(-548, 398, 207, -90, 90, 14), { { -560, 605 }, { -740, 605 } }, arc(-758, 398, 207, 90, 270, 14), { { -650, 191 } }) },
-	Strip = { speed = 300, corner = 300, pts = { { 328, 389 }, { 600, 389 }, { 1010, 389 } }, stop = 868 },
-	Return = { speed = 90, corner = 22, pts = { { 980, 396 }, { 1012, 394 }, { 1028, 380 }, { 1031, 350 }, { 1024, 333 }, { 1006, 327 }, { 332, 327 }, { 312, 331 }, { 305, 344 }, { 305, 360 }, { 314, 372 }, { 334, 375 } } }, -- (a sign's post stands at 1020, 349)
-	Jump = { speed = 60, corner = 60, pts = { { -1063, -150 }, { -1063, -227 }, { -1063, -275 }, { -1063, -360 } } },
-	BigRamp = { speed = 200, corner = 200, pts = { { 805, 120 }, { 805, 274 }, { 805, 491 }, { 805, 640 } } },
-	Motocross = { speed = 62, corner = 62, pts = { { -800, 510 }, { -760, 510 }, { -700, 510 }, { -600, 510 }, { -545, 510 } } },
+	McAllen = { speed = 48, corner = 24, pts = World.WIDE
+		and { { -230, -24 }, { -474, -24 }, { -496, -48 }, { -496, -180 }, { -522, -208 }, { -650, -208 }, { -684, -180 }, { -684, -10 }, { -650, 24 }, { -240, 24 } }
+		or { { -230, -8 }, { -430, -8 }, { -444, -20 }, { -444, -138 }, { -456, -156 }, { -560, -156 }, { -576, -140 }, { -576, -16 }, { -560, 8 }, { -240, 8 } } },
+	Mochis = { speed = 48, corner = 24, pts = World.WIDE
+		and { { 285, 24 }, { 500, 24 }, { 524, 0 }, { 524, -150 }, { 540, -180 }, { 630, -180 }, { 656, -160 }, { 656, -40 }, { 630, -24 }, { 295, -24 } }
+		or { { 240, 8 }, { 430, 8 }, { 456, -10 }, { 456, -138 }, { 470, -156 }, { 556, -156 }, { 576, -140 }, { 576, -24 }, { 560, -8 }, { 250, -8 } } },
+	Oval = { speed = 200, corner = 70, pts = all("speedway", join({ { -740, 191 }, { -560, 191 } }, arc(-548, 398, 207, -90, 90, 14), { { -560, 605 }, { -740, 605 } }, arc(-758, 398, 207, 90, 270, 14), { { -650, 191 } })) },
+	Strip = { speed = 300, corner = 300, pts = all("strip", { { 328, 389 }, { 600, 389 }, { 1010, 389 } }), stop = (World.at("strip", 868, 0)) },
+	Return = { speed = 90, corner = 22, pts = all("strip", { { 980, 396 }, { 1012, 394 }, { 1028, 380 }, { 1031, 350 }, { 1024, 333 }, { 1006, 327 }, { 332, 327 }, { 312, 331 }, { 305, 344 }, { 305, 360 }, { 314, 372 }, { 334, 375 } }) }, -- (a sign's post stands at 1020, 349)
+	Jump = { speed = 60, corner = 60, pts = all("jump", { { -1063, -150 }, { -1063, -227 }, { -1063, -275 }, { -1063, -360 } }) },
+	BigRamp = { speed = 200, corner = 200, pts = all("strip", { { 805, 120 }, { 805, 274 }, { 805, 491 }, { 805, 640 } }) },
+	Motocross = { speed = 62, corner = 62, pts = all("speedway", { { -800, 510 }, { -760, 510 }, { -700, 510 }, { -600, 510 }, { -545, 510 } }) },
 }
 
 -- a vehicle, made the way the game makes it. kind = dealer model name, "Moto" or "Renta_<kind>"

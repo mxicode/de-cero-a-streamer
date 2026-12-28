@@ -6,7 +6,7 @@ local bad = 0
 local function check(ok, text) print((ok and "ok   " or "!!!  ") .. text) if not ok then bad += 1 end end
 local function run(seconds) for _ = 1, math.floor(seconds * 60 + 0.5) do World.step(1 / 60) end end
 World.slab()
-local model = World.make(OPT.CAR or "Pony", 60, -8, -math.pi / 2)
+local model = World.make(OPT.CAR or "Pony", 60, World.WIDE and -24 or -8, -math.pi / 2)
 World.sit(model) run(1)
 local car, controls = client.car(), client.controls
 local sim, chassis = car.sim, model.Chassis

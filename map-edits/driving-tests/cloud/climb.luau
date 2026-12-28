@@ -24,7 +24,8 @@ if OPT.LINE then
 	end
 elseif hill == "Cerro" then
 	local run, pass = tonumber(OPT.RUN or 84), tonumber(OPT.PASS or 24)
-	local c = Vector3.new(140, 0, 225)
+	local cx, cz = World.at("cerro", 140, 225)
+	local c = Vector3.new(cx, 0, cz)
 	for _, a in string.split(OPT.FROM or "0,30,60,90,120,150,180,210,240,270,300,330", ",") do
 		local r = math.rad(tonumber(a))
 		local out = Vector3.new(math.cos(r), 0, math.sin(r))
@@ -32,12 +33,14 @@ elseif hill == "Cerro" then
 	end
 elseif hill == "Dunas" then
 	for _, z in string.split(OPT.FROM or "202,220,238,264,282,298", ",") do
-		table.insert(runs, { name = "z " .. z, start = Vector3.new(484, 0, tonumber(z)), aim = Vector3.new(530, 0, tonumber(z)), far = 84 })
+		local dx, dz = World.at("dunes", 0, tonumber(z))
+		table.insert(runs, { name = "z " .. z, start = Vector3.new(484 + dx, 0, dz), aim = Vector3.new(530 + dx, 0, dz), far = 84 })
 	end
 else
 	local back = hill == "Back"
+	local _, dz = World.at("sierra", 0, 0)
 	for _, x in string.split(OPT.FROM or "-740,-660,-580,-500,-420,-340,-260,-180,-60", ",") do
-		table.insert(runs, { name = "x " .. x, start = Vector3.new(tonumber(x), 0, back and -685 or -448), aim = Vector3.new(tonumber(x), 0, back and -540 or -600), far = 190 })
+		table.insert(runs, { name = "x " .. x, start = Vector3.new(tonumber(x), 0, (back and -685 or -448) + dz), aim = Vector3.new(tonumber(x), 0, (back and -540 or -600) + dz), far = 190 })
 	end
 end
 local LIFT = { Toro = 0.4, Pony = 0.4, Resortera = 0.5, Raptor = 1, OldPickup = 1, MamalonaUsada = 1, RazerXP = 0.6, Razer = 0.6, Canam = 0.6, Arenero = 0.6, Cuatrimoto = 0.5 }

@@ -33,9 +33,9 @@ local Specs = require(ReplicatedStorage:WaitForChild("Shared"):WaitForChild("Veh
 
 -- open areas used when there is no room around the player (Lote de Trocas of each side, then the highway)
 local FALLBACK = {
-	McAllen = { Vector3.new(-645, 0, -60), Vector3.new(-420, 0, 0) },
-	Mochis = { Vector3.new(618, 0, -55), Vector3.new(320, 0, 0) },
-	[""] = { Vector3.new(-420, 0, 0), Vector3.new(320, 0, 0) },
+	McAllen = { Vector3.new(-765, 0, -60), Vector3.new(-460, 0, 26) },
+	Mochis = { Vector3.new(738, 0, -79), Vector3.new(360, 0, 26) },
+	[""] = { Vector3.new(-460, 0, 26), Vector3.new(360, 0, 26) },
 }
 
 local event = ReplicatedStorage:FindFirstChild("VehicleEvent")

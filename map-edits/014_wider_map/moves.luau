@@ -1,7 +1,7 @@
 --[[
   Where every place of the old map (version 187) is on the map with wide streets. Studs; x < 0 is McAllen, x > 0 Los
   Mochis, x = 0 the river, z = 0 the boulevard. Only numbers in here: map-edits/014_wide_streets.luau moves the map with it,
-  and fixed places in scripts were changed with it (moved.luau answers "where is x, z now?").
+  and fixed places in scripts were changed with it (where.luau answers "where is x, z now?").
 
   Every street is a cut: what lies beyond it moves away from the river and the boulevard by as much as the street got wider.
   Each side of an avenue moves by A, of the boulevard by B, of the street of the Colonia by C. All moves of ground that has

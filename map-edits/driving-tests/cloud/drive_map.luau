@@ -82,14 +82,20 @@ local function arc(cx, cz, r, a0, a1, n)
 	return t
 end
 local function join(...) local t = {} for _, l in { ... } do for _, p in l do table.insert(t, p) end end return t end
+local WIDE = workspace.Map:GetAttribute("CallesAnchas") ~= nil -- the map with wide streets: every place moved (see world.luau)
+local function at(dx, dz, pts) if WIDE then for _, p in pts do p[1] += dx p[2] += dz end end return pts end
 local ROUTES = {
-	{ name = "McAllen streets", speed = 48, corner = 24, pts = { { -230, -8 }, { -430, -8 }, { -444, -20 }, { -444, -138 }, { -456, -156 }, { -560, -156 }, { -576, -140 }, { -576, -16 }, { -560, 8 }, { -240, 8 } } },
-	{ name = "Los Mochis streets", speed = 48, corner = 24, pts = { { 240, 8 }, { 430, 8 }, { 456, -10 }, { 456, -138 }, { 470, -156 }, { 556, -156 }, { 576, -140 }, { 576, -24 }, { 560, -8 }, { 250, -8 } } },
-	{ name = "Speedway oval", speed = 200, corner = 70, pts = join({ { -740, 191 }, { -560, 191 } }, arc(-548, 398, 207, -90, 90, 14), { { -560, 605 }, { -740, 605 } }, arc(-758, 398, 207, 90, 270, 14), { { -650, 191 } }) },
-	{ name = "Drag strip", speed = 300, corner = 300, pts = { { 336, 389 }, { 600, 389 }, { 1010, 389 } }, stop = 860 },
-	{ name = "Off-road jump", speed = 60, corner = 60, pts = { { -1063, -150 }, { -1063, -227 }, { -1063, -275 }, { -1063, -360 } } },
-	{ name = "Big ramp over the strip", speed = 200, corner = 200, pts = { { 805, 120 }, { 805, 274 }, { 805, 491 }, { 805, 640 } } },
-	{ name = "Motocross ramps", speed = 45, corner = 45, pts = { { -800, 510 }, { -760, 510 }, { -700, 510 }, { -600, 510 }, { -545, 510 } } },
+	{ name = "McAllen streets", speed = 48, corner = 24, pts = WIDE
+		and { { -230, -24 }, { -474, -24 }, { -496, -48 }, { -496, -180 }, { -522, -208 }, { -650, -208 }, { -684, -180 }, { -684, -10 }, { -650, 24 }, { -240, 24 } }
+		or { { -230, -8 }, { -430, -8 }, { -444, -20 }, { -444, -138 }, { -456, -156 }, { -560, -156 }, { -576, -140 }, { -576, -16 }, { -560, 8 }, { -240, 8 } } },
+	{ name = "Los Mochis streets", speed = 48, corner = 24, pts = WIDE
+		and { { 285, 24 }, { 500, 24 }, { 524, 0 }, { 524, -150 }, { 540, -180 }, { 630, -180 }, { 656, -160 }, { 656, -40 }, { 630, -24 }, { 295, -24 } }
+		or { { 240, 8 }, { 430, 8 }, { 456, -10 }, { 456, -138 }, { 470, -156 }, { 556, -156 }, { 576, -140 }, { 576, -24 }, { 560, -8 }, { 250, -8 } } },
+	{ name = "Speedway oval", speed = 200, corner = 70, pts = at(-60, 48, join({ { -740, 191 }, { -560, 191 } }, arc(-548, 398, 207, -90, 90, 14), { { -560, 605 }, { -740, 605 } }, arc(-758, 398, 207, 90, 270, 14), { { -650, 191 } })) },
+	{ name = "Drag strip", speed = 300, corner = 300, pts = at(120, 76, { { 336, 389 }, { 600, 389 }, { 1010, 389 } }), stop = WIDE and 980 or 860 },
+	{ name = "Off-road jump", speed = 60, corner = 60, pts = at(-120, -13.2, { { -1063, -150 }, { -1063, -227 }, { -1063, -275 }, { -1063, -360 } }) },
+	{ name = "Big ramp over the strip", speed = 200, corner = 200, pts = at(120, 76, { { 805, 120 }, { 805, 274 }, { 805, 491 }, { 805, 640 } }) },
+	{ name = "Motocross ramps", speed = 45, corner = 45, pts = at(-60, 48, { { -800, 510 }, { -760, 510 }, { -700, 510 }, { -600, 510 }, { -545, 510 } }) },
 }
 local names = Layouts.order
 for _, route in ROUTES do

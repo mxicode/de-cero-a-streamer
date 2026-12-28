@@ -39,9 +39,9 @@ local PhysicsService = game:GetService("PhysicsService")
 
 local CONFIG = {
 	-- used only if no part called "Cancha" is found
-	FieldFallback = { minX = 270, maxX = 420, minZ = 214, maxZ = 290, topY = 0.3 },
+	FieldFallback = { minX = 310, maxX = 460, minZ = 262, maxZ = 338, topY = 0.3 },
 	GoalLineInset = 3,       -- goal line is this far inside each end of the field
-	GoalHalfWidth = 6.3,     -- half of the goal mouth (your posts are z 245.7 .. 258.3)
+	GoalHalfWidth = 6.3,     -- half of the goal mouth (your posts are z 293.7 .. 306.3)
 	GoalHeight = 7,
 	GoalsToWin = 3,
 	MatchSeconds = 240,      -- after this, whoever leads wins. Tied = next goal wins
