@@ -120,6 +120,9 @@ function M.asphalt(x: number, z: number): (number, number)
 	return nx, nz
 end
 
+-- the medians of the boulevard: from, to (6 wide)
+M.MEDIAN = { { -458, -362 }, { 302, 458 } }
+
 -- lines that run through and get longer: border fence and patrol road, river banks, beach promenade
 local S, N = M.S, M.N
 function M.fence(z) return along(z, { -440, -440 + S, -50, -74, 50, 74, 318, 366, 342, 430 }) end

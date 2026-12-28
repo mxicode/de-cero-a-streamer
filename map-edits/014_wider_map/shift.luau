@@ -252,11 +252,13 @@ return function(roblox, map)
 	end
 	for _, p in find("Visuals/RiverBanks"):GetDescendants() do if p:IsA("BasePart") then by(p, 0, M.river(p.CFrame.Z) - p.CFrame.Z) end end
 
-	-- US customs: the booths stand 20 apart instead of 11, so every vehicle fits between them
+	-- US customs: the rows of booths stand between the lanes of the boulevard (10, 24 and 37 from the middle), so every
+	-- vehicle gets through in its lane; the last row makes one more lane beside the street
+	local ROWS = { [0] = 0, [1] = -17, [2] = -44.5, [3] = -60 }
 	local PLAZA = 72
-	local function lane(z) local i = math.floor(-z / 11.25 + 0.5) return -(20 - 11.25) * i, i end
+	local function lane(z) local i = math.floor(-z / 11.25 + 0.5) return ROWS[i] + 11.25 * i, i end
 	local LANE = { Island = 1, IslandStripe = 1, Booth = 1, BoothWindow = 1, BoothRoof = 1, LaneNumber = 1, BoomPost = 1, BoomArm = 1 }
-	local columns = { [-45] = -24, [-22.5] = -17.5, [0] = 0, [22.5] = 21.5 }
+	local columns = { [-45] = -24, [-22.5] = -22, [0] = 0, [22.5] = 21.5 }
 	for _, p in find("Border/PortOfEntry_US"):GetChildren() do
 		local n, z = p.Name, p:IsA("BasePart") and p.CFrame.Z or 0
 		if LANE[n] then
@@ -271,14 +273,14 @@ return function(roblox, map)
 		elseif n == "CanopyCamera" then by(p, 0, z < 0 and -B or B)
 		else by(p, 0, around(parts(p)).z < 0 and -B or B) end
 	end
-	local OFFICER = { [1] = 0, [2] = -8.75, [3] = -17.5, [4] = -26.25, [13] = 0, [14] = 22, [15] = 22 }
+	local OFFICER = { [1] = 0, [2] = ROWS[1] + 11.25, [3] = ROWS[2] + 22.5, [4] = ROWS[3] + 33.75, [13] = 0, [14] = 24, [15] = 24 }
 	for _, o in find("Officers"):GetChildren() do
 		local i = tonumber(string.match(o.Name, "%d+$"))
 		by(o, 0, OFFICER[i] or (around(parts(o)).z < 0 and -B or B))
 	end
 
 	-- Mexican customs: the lane into the country gets as wide as the boulevard, roof and signs with it
-	local W = 22 -- how far the island with the booth moves
+	local W = 24 -- how far the island with the booth moves
 	local MX = {
 		IslaDivisoria = 0, IslaDivisoriaRaya = 0, IslaCaseta = W, IslaCasetaRaya = W, Caseta = W, CasetaVidrio = W, CasetaFranja = W,
 		CasetaTecho = W, LetreroCaseta = W, PosteSemaforo = W, SemaforoFiscal = W, Boton = W, BotonRojo = W, OprimaBoton = W,
@@ -308,7 +310,7 @@ return function(roblox, map)
 				local m = q.Name
 				if m == "Tope" then to(q, nil, nil, 0, 20 + W)
 				elseif m == "TopeRaya" then local z = q.CFrame.Z by(q, 0, z * (20 + W) / 20 - z)
-				elseif m == "Muro_Jersey" or m == "Raya_Jersey" then by(q, 0, q.CFrame.X < 175 and W - 1 or 0)
+				elseif m == "Muro_Jersey" or m == "Raya_Jersey" then by(q, 0, q.CFrame.X < 175 and 32.2 or -4.2) -- (beside the lanes, not in them)
 				elseif m == "Soldado" then local z = around(parts(q)).z by(q, 0, z < 5 and 0 or B)
 				else by(q, 0, B) end
 				wide += 1
@@ -455,8 +457,15 @@ return function(roblox, map)
 			local n = p.Name
 			if string.match(n, "^Calle_") or string.match(n, "^Av_") or string.match(n, "^Expressway_") or n == "EdgeLine" or string.match(n, "^Banqueta_") then
 				gone[p] = true
-			elseif n == "Camellon" or n == "CamellonPasto" or n == "Palma" or n == "PalmaAlta" then
-				by(p, around(parts(p)).x < 0 and -2 * A or 2 * A, 0) -- the median and its palms
+			elseif n == "Camellon" or n == "CamellonPasto" then
+				-- the medians end 24 before a crossing, so a fast car can cut across there
+				local m = M.MEDIAN[p.CFrame.X < 0 and 1 or 2]
+				local less = n == "CamellonPasto" and 1 or 0
+				to(p, m[1] + less, m[2] - less)
+			elseif n == "Palma" or n == "PalmaAlta" then
+				-- six palms on each, a little closer together (in McAllen between the strings of lights that cross the street)
+				local x = p:FindFirstChild("Trunk").CFrame.X
+				by(p, (x < 0 and -452 + (x + 430) * 2 / 3 or 380 + (x - 337) * 26 / 30) - x, 0)
 			elseif n == "ArcoBienvenida" then
 				for _, q in p:GetChildren() do
 					if q.Name == "Beam" then local b = box(q) to(q, nil, nil, b.z0 - B, b.z1 + B) else by(q, 0, q.CFrame.Z < 0 and -B or B) end

@@ -286,7 +286,7 @@ function S.paint(slab, count)
 		l0, l1 = math.min(l0, l1), math.max(l0, l1)
 		if axis == "x" then slab("stop", PASO, "LineaAlto", l0, l1, stopLo, stopHi, Y0, Y1) else slab("stop", PASO, "LineaAlto", stopLo, stopHi, l0, l1, Y0, Y1) end
 	end
-	local MEDIAN = { { -476, -344 }, { 292, 476 } }
+	local MEDIAN = M.MEDIAN
 	local function median(x) for _, m in MEDIAN do if x > m[1] - 1 and x < m[2] + 1 then return true end end return false end
 	for _, c in S.CROSSINGS do
 		local x0, x1, z0, z1, legs = table.unpack(c)
@@ -329,10 +329,10 @@ function S.paint(slab, count)
 	lines("x", "Roads", "Highway_McAllen", 0, -482, -338, BLVD, false, G, G, EDGE)
 	lines("x", "Roads", "Highway_McAllen", 0, -282, -200, BLVD, true, G, 0, EDGE)
 	lines("x", "Roads", "Highway_McAllen", 0, -106, -51, BLVD, true, 0, 0, EDGE)
-	lines("x", "Roads", "Highway_McAllen", 0, -200, -106, { 17.5, 30.5 }, false, 0, 0, nil) -- out of the country, beside the booths
+	lines("x", "Roads", "Highway_McAllen", 0, -200, -106, { -30.5, 17.5, 30.5 }, false, 0, 0, nil) -- between the booths, and out of the country beside them
 	lines("x", "Border", "Bridge", 0, -51, 51, BLVD, true, 0, 0, EDGE, 0.45, 0.51)
 	lines("x", "Roads", "Highway_LosMochis", 0, 51, 100, BLVD, true, 0, 0, EDGE)
-	lines("x", "Roads", "Highway_LosMochis", 0, 100, 204, { -30.5, -17.5 }, false, 0, G, nil)
+	lines("x", "Roads", "Highway_LosMochis", 0, 100, 204, { -30.5, -17.5, 17.5, 30.5 }, false, 0, G, nil)
 	lines("x", "Roads", "Highway_LosMochis", 0, 278, 482, BLVD, false, G, G, EDGE)
 	lines("x", "Roads", "Highway_LosMochis", 0, 538, 642, BLVD, true, G, G, EDGE)
 	lines("x", "Roads", "Highway_LosMochis", 0, 698, 800, BLVD, true, G, 0, EDGE)
