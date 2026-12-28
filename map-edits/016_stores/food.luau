@@ -76,7 +76,7 @@ return function(K, roblox)
 		local menu = K.box(f, "Menu", -369.3, -369.1, 9.3, 12.8, -354, -328, DARK, nil, OFF)
 		K.board(menu, "Left", DARK, {
 			{ "Titulo", "MICHELABS", RED, 0.02, 0.05, 0.3, 0.9 },
-			{ "Bebidas", "🍅 CLAMATO PREPARADO\n🥭 MANGONADA\n🌺 AGUA DE JAMAICA", WHITE, 0.35, 0.08, 0.31, 0.84, true },
+			{ "Bebidas", "🍅 CLAMATO PREPARADO\n🍧 MANGONADA\n🌺 AGUA DE JAMAICA", WHITE, 0.35, 0.08, 0.31, 0.84, true },
 			{ "Comida", "🍗 ALITAS\n🧀 NACHOS\n🍟 PAPAS CON CHILITO", WHITE, 0.69, 0.08, 0.29, 0.84, true },
 		}, { dots = 40, far = 110 })
 		for _, z in { -353, -341, -329 } do till(f, -374.6, 4.35, z, 90, "michelabs") end

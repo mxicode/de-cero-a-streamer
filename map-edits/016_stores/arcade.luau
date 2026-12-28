@@ -1,6 +1,6 @@
 --[[
   Texas: the arcade, in the building of The Whiskey Room (Zona Rosa, open to the street in the east). 18 machines and two
-  air hockey tables, all of them can be played (src/server/Arcade). Tags: "ArcadeCabinet" (attribute Juego = which game),
+  air hockey tables, all of them can be played (src/server/Juegos). Tags: "ArcadeCabinet" (attribute Juego = which game),
   "ArcadeRecords" (attribute Juego = whose best scores the board shows).
 ]]
 return function(K, roblox)
@@ -9,7 +9,7 @@ return function(K, roblox)
 	local BLACK, WHITE = rgb(20, 18, 28), rgb(248, 248, 252)
 	local OFF = { CanCollide = false }
 	local GAMES = {
-		trafico = { name = "TRAFICAZO", icon = "🛻", body = rgb(26, 40, 96), glow = CYAN, screen = rgb(20, 26, 60) },
+		trafico = { name = "TRAFICAZO", icon = "🚗", body = rgb(26, 40, 96), glow = CYAN, screen = rgb(20, 26, 60) },
 		tacos = { name = "LLUVIA DE TACOS", icon = "🌮", body = rgb(120, 34, 26), glow = YELLOW, screen = rgb(60, 24, 14) },
 		topos = { name = "¡PÉGALE AL TOPO!", icon = "🔨", body = rgb(24, 84, 44), glow = GREEN, screen = rgb(14, 44, 24) },
 	}

@@ -1,5 +1,8 @@
 --[[
-  DE CERO A STREAMER - Mission System v4.4 (server)
+  DE CERO A STREAMER - Mission System v4.5 (server)
+  v4.5: the first phone. Somebody new has none and is not live yet (see Streaming): the green light leads to a first job at
+        Cell Connect (a_cell / b_cell) and, with the money for it, into the store. Without a phone nobody follows, and what is
+        about streaming has to wait. Classes at the Stream Studio of McAllen (a_mentor), like the ones in Los Mochis.
   v4.4: works with the Streaming system: missions add a live bonus (ServerStorage > Streaming), and
         the stream adds followers through ServerStorage > Economia ("followers" / "addFollowers").
   v4.3: feria hook for the Speeding Vibes garage (ServerStorage > Economia) + "OwnsPickup" shown on the
@@ -103,17 +106,26 @@ local CONFIG = {
 			pay = 250, xp = 30, followers = 1, stepText = "Lavando carros...",
 		},
 		a_stream = {
-			side = "McAllen", type = "work", prompt = "Stream en tu cuarto", duration = 40,
+			side = "McAllen", type = "work", prompt = "Stream en tu cuarto", duration = 40, needsPhone = true,
 			pay = 300, xp = 35, hype = true, followersMin = 10, followersMax = 30, stepText = "En vivo...",
 		},
 		a_merch = {
-			side = "McAllen", type = "route", prompt = "Drop de merch", timeLimit = 190, minFollowers = 50,
+			side = "McAllen", type = "route", prompt = "Drop de merch", timeLimit = 190, minFollowers = 50, needsPhone = true,
 			pay = 600, xp = 50, followers = 15, stepText = "Entrega la merch",
 			points = { Vector3.new(-310, 0, 248), Vector3.new(-670, 0, -322), Vector3.new(-510, 0, -434) }, -- v4: arena street, Quinta gate, Las Palmas gate
 		},
 		a_gym = {
 			side = "McAllen", type = "work", prompt = "Entrenar", duration = 30,
 			pay = 0, xp = 25, strength = 1, stepText = "Entrenando...",
+		},
+		a_cell = { -- the first job: past the arcade and Michelabs, the parking lot of the mall, and back to the store
+			side = "McAllen", type = "route", prompt = "Repartir celulares", timeLimit = 180,
+			pay = 300, xp = 30, followers = 2, stepText = "Entrega el celular",
+			points = { Vector3.new(-416, 0, -352), Vector3.new(-278, 0, -364), Vector3.new(-184, 0, -440) },
+		},
+		a_mentor = {
+			side = "McAllen", type = "work", prompt = "Clases de stream", duration = 40, needsPhone = true,
+			pay = 300, xp = 35, hype = true, followersMin = 10, followersMax = 30, stepText = "Aprendiendo a stremear...",
 		},
 		a_trucks = { side = "McAllen", type = "shop", prompt = "Comprar troca ($8,000)", price = 8000 },
 
@@ -123,16 +135,21 @@ local CONFIG = {
 			pay = 400, xp = 40, followers = 2, stepText = "Entrega el mandado",
 			points = { Vector3.new(390, 0, 196), Vector3.new(670, 0, -194), Vector3.new(590, 0, 136) }, -- v3: new Los Mochis layout (colonia, south belt, plaza)
 		},
+		b_cell = { -- the first job: Clamatos & Wings, the colonia, and back to the store
+			side = "Mochis", type = "route", prompt = "Repartir celulares", timeLimit = 180,
+			pay = 300, xp = 30, followers = 2, stepText = "Entrega el celular",
+			points = { Vector3.new(345, 0, -36), Vector3.new(390, 0, 196), Vector3.new(459, 0, 38) },
+		},
 		b_ciber = {
 			side = "Mochis", type = "work", prompt = "Torneo en el ciber", duration = 40,
 			payMin = 150, payMax = 600, xp = 35, followers = 3, stepText = "Jugando el torneo...",
 		},
 		b_mentor = {
-			side = "Mochis", type = "work", prompt = "Clases de stream", duration = 40,
+			side = "Mochis", type = "work", prompt = "Clases de stream", duration = 40, needsPhone = true,
 			pay = 300, xp = 35, hype = true, followersMin = 10, followersMax = 30, stepText = "Aprendiendo a stremear...",
 		},
 		b_vlog = {
-			side = "Mochis", type = "route", prompt = "Vlog en el malecón", timeLimit = 190, minFollowers = 30,
+			side = "Mochis", type = "route", prompt = "Vlog en el malecón", timeLimit = 190, minFollowers = 30, needsPhone = true,
 			pay = 300, xp = 45, followers = 20, stepText = "Graba en el malecón",
 			points = { Vector3.new(806, 0, 332), Vector3.new(806, 0, -324), Vector3.new(455, 0, -430) },
 		},
@@ -214,6 +231,11 @@ local function setStatus(player, text) event:FireClient(player, "status", text) 
 local function setTimer(player, seconds) event:FireClient(player, "timer", seconds) end
 local function setWaypoint(player, pos) event:FireClient(player, "waypoint", pos) end
 local function clearUI(player) event:FireClient(player, "clear") end
+
+-- somebody new has no phone yet (Streaming keeps it; nil = no phones in this version of the game: everybody is live)
+local function noPhone(player) return player:GetAttribute("StreamTel") == 0 end
+local PHONE_PRICE = 300
+pcall(function() PHONE_PRICE = require(ReplicatedStorage.Shared.Stores.Goods).PHONES[1].price end)
 
 local function rivalName(origin)
 	if origin == "McAllen" then return CONFIG.Names.Mochis end
@@ -382,6 +404,7 @@ local function loadPlayer(player)
 		warn("[DeCero] Load failed for " .. player.Name .. " (progress won't save this session): " .. tostring(err))
 	end
 	data[player] = d
+	player:SetAttribute("SinPartida", ok and type(saved) ~= "table") -- never played before: Streaming starts them without a phone
 
 	local ls = Instance.new("Folder")
 	ls.Name = "leaderstats"
@@ -488,6 +511,7 @@ local function payout(player, m)
 		cash = math.floor(cash * (1 + math.min(d.Followers / 1000, 2)))
 		followers = math.random(m.followersMin, m.followersMax)
 	end
+	if noPhone(player) then followers = 0 end -- (nobody saw it)
 	if m.strength then d.Strength = d.Strength + m.strength end
 	local doubled = cash > 0 and hasPass(player, "DoubleCash")
 	if doubled then cash = cash * 2 end
@@ -499,6 +523,7 @@ local function payout(player, m)
 	if m.strength then msg = msg .. " +" .. m.strength .. " fuerza (total " .. d.Strength .. ")" end
 	notify(player, msg)
 	reward(player, cash, m.xp, followers)
+	if noPhone(player) and d.Cash >= PHONE_PRICE then notify(player, "Ya te alcanza para tu primer celular: ¡vamos a Cell Connect!") end
 	stream("mision", player, cash, true, m.prompt)
 end
 
@@ -567,6 +592,10 @@ local function startMission(player, id, pad)
 		notify(player, "Todavía no te toca. Llega a nivel " .. CONFIG.FightUnlockLevel .. " y fuerza " .. CONFIG.FightUnlockStrength)
 		return
 	end
+	if m.needsPhone and noPhone(player) then
+		notify(player, "Primero necesitas un celular. Cómpralo en Cell Connect.")
+		return
+	end
 	if m.minFollowers and d.Followers < m.minFollowers then
 		notify(player, "Necesitas " .. m.minFollowers .. " seguidores (tienes " .. d.Followers .. "). Haz streams.")
 		return
@@ -599,6 +628,40 @@ local function startMission(player, id, pad)
 		end
 	end)
 end
+
+---------------------------------------------------------------------
+-- Without a phone the green light shows the way: to the first job, and into the store once there is money for it
+---------------------------------------------------------------------
+local led = {} -- [player] = where the light is now
+local function closest(tag, attribute, value, to)
+	local best, near
+	for _, p in ipairs(CollectionService:GetTagged(tag)) do
+		if p:IsA("BasePart") and p:GetAttribute(attribute) == value then
+			local far = to and flatDist(p.Position, to) or 0
+			if not near or far < near then best, near = p, far end
+		end
+	end
+	return best and best.Position
+end
+local function guide(player)
+	local d = data[player]
+	if not d or d.Origin == "" or active[player] then led[player] = nil return end
+	if not noPhone(player) then
+		if led[player] then led[player] = nil setWaypoint(player, nil) end
+		return
+	end
+	local to = d.Cash >= PHONE_PRICE and "tienda" or "chamba"
+	if led[player] == to then return end
+	local pad = closest("MissionPad", "MissionId", d.Origin == "McAllen" and "a_cell" or "b_cell")
+	local place = to == "chamba" and pad or closest("CellConnect", "Ver", "celulares", pad)
+	if place then led[player] = to setWaypoint(player, place) end
+end
+task.spawn(function()
+	while true do
+		task.wait(1)
+		for _, p in ipairs(Players:GetPlayers()) do guide(p) end
+	end
+end)
 
 ---------------------------------------------------------------------
 -- Side picker
@@ -752,7 +815,7 @@ Players.PlayerAdded:Connect(onPlayerAdded)
 for _, p in ipairs(Players:GetPlayers()) do task.spawn(onPlayerAdded, p) end
 
 Players.PlayerRemoving:Connect(function(player)
-	active[player] = nil
+	active[player], led[player] = nil, nil
 	savePlayer(player)
 	for _, v in ipairs(workspace:GetChildren()) do
 		if v:GetAttribute("OwnerUserId") == player.UserId then v:Destroy() end
@@ -810,4 +873,4 @@ econ.OnInvoke = function(action, player, amount)
 end
 econ.Parent = ServerStorage
 
-print("[DeCero] Mission system v4.3 ready: " .. #CollectionService:GetTagged("MissionPad") .. " pads hooked")
+print("[DeCero] Mission system v4.5 ready: " .. #CollectionService:GetTagged("MissionPad") .. " pads hooked")

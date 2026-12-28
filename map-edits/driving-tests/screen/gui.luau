@@ -69,7 +69,8 @@ end
 -- objects
 ---------------------------------------------------------------------
 local HERE = "map-edits/driving-tests/screen/"
-function Gui.start(root) HERE = root .. "/map-edits/driving-tests/screen/" Gui.root = root Gui.load() end
+-- (a new screen starts from nothing: what the scripts of the last one were waiting for is over)
+function Gui.start(root) table.clear(waiting) table.clear(Gui.frame.list) HERE = root .. "/map-edits/driving-tests/screen/" Gui.root = root Gui.load() end
 local CLASS, LETTERS = {}, nil
 function Gui.load()
 	LETTERS = serde.decode("json", fs.readFile(HERE .. "letters.json"))
@@ -87,7 +88,9 @@ function Gui.load()
 		return c
 	end
 	for n in raw do build(n) end
-	for _, n in { "RemoteEvent", "RemoteFunction", "BindableEvent", "Part", "Camera", "Model", "Humanoid", "Seat", "Attachment", "Beam" } do CLASS[n] = { any = true, set = {}, read = {}, events = {}, isa = { [n] = true, Instance = true } } end
+	for _, n in { "RemoteEvent", "RemoteFunction", "BindableEvent", "BindableFunction", "Part", "Camera", "Model", "Humanoid", "Seat", "Attachment", "Beam", "ProximityPrompt", "IntValue", "Weld", "Animation", "Team" } do
+		CLASS[n] = { any = true, set = {}, read = {}, events = {}, isa = { [n] = true, Instance = true, BasePart = n == "Part" or n == "Seat" or nil } }
+	end
 end
 
 local GREY = Color3.fromRGB(163, 162, 165)
@@ -142,6 +145,9 @@ function meta.__index(self, k)
 	if c.events[k] then st.p[k] = Signal() return st.p[k] end
 	if c.set[k] or c.read[k] then return default(st.class, k) end
 	for _, o in ipairs(st.kids) do if STATE[o].name == k then return o end end
+	if k == "Triggered" and st.class == "ProximityPrompt" then st.p[k] = Signal() return st.p[k] end
+	if k == "Event" and st.class == "BindableEvent" then st.p[k] = Signal() return st.p[k] end
+	if k == "Fire" and st.class == "BindableEvent" then return function(o, ...) o.Event:Fire(...) end end
 	if c.any then return nil end
 	error(tostring(k) .. " is not a valid member of " .. st.class .. " \"" .. st.name .. "\"", 2)
 end
@@ -456,7 +462,9 @@ function Gui.write(path, value) fs.writeFile(path, serde.encode("json", value)) 
 function Gui.env(extra)
 	local env = { Instance = Gui.Instance, task = Gui.task, os = setmetatable({ clock = function() return Gui.clock end }, { __index = os }), UDim2 = UDim2, UDim = UDim, Vector2 = Vector2, Vector3 = Vector3,
 		Color3 = Color3, Enum = Enum, ColorSequence = roblox.ColorSequence, ColorSequenceKeypoint = roblox.ColorSequenceKeypoint, NumberSequence = roblox.NumberSequence,
-		NumberSequenceKeypoint = roblox.NumberSequenceKeypoint, CFrame = roblox.CFrame, Rect = roblox.Rect, NumberRange = roblox.NumberRange,
+		NumberSequenceKeypoint = roblox.NumberSequenceKeypoint, CFrame = roblox.CFrame, Rect = roblox.Rect, NumberRange = roblox.NumberRange, BrickColor = roblox.BrickColor,
+		Random = Random, PhysicalProperties = roblox.PhysicalProperties,
+		RaycastParams = { new = function() return {} end }, OverlapParams = { new = function() return {} end },
 		TweenInfo = { new = function(...) return { ... } end }, FloatCurveKey = { new = function(t, v) return { t = t, v = v } end }, Content = { fromObject = function(o) return { object = o } end } }
 	for k, v in extra or {} do env[k] = v end
 	return env

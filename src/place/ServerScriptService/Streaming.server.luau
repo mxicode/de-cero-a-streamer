@@ -2,7 +2,9 @@
   DE CERO A STREAMER - Streaming (server) v1
   Made by DeCeroAStreamer_StreamingSetup (it puts this Script in ServerScriptService for you).
 
-  EVERYONE IS ALWAYS LIVE.
+  EVERYONE WITH A PHONE IS ALWAYS LIVE.
+   - TELEFONO: somebody new has none. Nobody watches, no followers, no donations, until the first one is bought at
+     Cell Connect (see Stores/Goods). Who already played before there were phones has the first one.
    - VIEWERS (Viewers) go up when you do cool stuff (jumps, flips, wheelies, top speed, nitro, missions) and drop when you
      crash, stand around, or fail. Your follower count sets how many viewers you start with.
    - SEGUIDORES (followers) = your streamer level. Earned everywhere, saved, never spent.
@@ -19,6 +21,13 @@
    Streaming:Invoke("evento", player, kind, strength)     -> hype from your own systems
        kind: "victoria", "derrota", "escape", "arresto", "truco" ; strength 1..3
    Streaming:Invoke("estado", player)                     -> { viewers, seguidores, nivel, titulo, referidos }
+  FOR THE STORES (src/server):
+   Streaming:Invoke("equipo", player)                     -> { tel = 0..4, equipo = { aro, mic, estab, bateria }, prueba } or nil
+   Streaming:Invoke("ponTelefono", player, level)         -> true (it is paid already)
+   Streaming:Invoke("ponEquipo", player, kind, level)     -> true (it is paid already)
+   Streaming:Invoke("antojo", player, { nombre, icono, crowd, segundos }) -> more people for a while
+   Streaming:Invoke("juego", player, feria, { juego, puntos, record, gano }) -> what it paid, and what is left for today
+   Streaming:Invoke("prueba", player)                     -> the game as somebody new sees it, nothing of it is saved
 ]]
 
 local Players = game:GetService("Players")
@@ -70,6 +79,11 @@ api = Instance.new("BindableFunction")
 api.Name = "Streaming"
 api.Parent = ServerStorage
 
+-- what Cell Connect sells. Without it, or without the store on the map, everybody has a phone as before
+local Goods = nil
+pcall(function() Goods = require(ReplicatedStorage.Shared.Stores.Goods) end)
+local function phonesSold() return Goods ~= nil and #CollectionService:GetTagged("CellConnect") > 0 end
+
 local store = nil
 pcall(function() store = DataStoreService:GetDataStore(CONFIG.DataStore) end)
 
@@ -104,6 +118,11 @@ local function newState(saved)
 		donadoHoy = saved.donadoHoy or 0,
 		caballito = saved.caballito or 0, -- longest wheelie so far (seconds)
 		nuevo = saved.seguidores == nil, -- first time in the game
+		tel = saved.tel or (saved.seguidores and 1 or nil), -- phone: 0 = none yet, 1..4; nil = not known yet (see onJoin)
+		equipo = type(saved.equipo) == "table" and saved.equipo or {}, -- { aro = 1..3, mic, estab, bateria }
+		juegoHoy = saved.juegoHoy or 0, -- earned with games today
+		prueba = nil,        -- { tel, equipo } the real ones, while the owner looks at the game as somebody new
+		antojo = nil,        -- { crowd, till } after eating something
 		viewers = 3,
 		hype = 0,            -- 0..100, goes down by itself
 		enMision = false,
@@ -120,7 +139,17 @@ local function newState(saved)
 	}
 end
 
+local function live(s) return (s.tel or 0) > 0 end
+-- what a piece of streaming gear does at the level this player has (`none` without it)
+local function gear(s, kind, none)
+	local lv = tonumber(s.equipo[kind]) or 0
+	return lv > 0 and Goods and Goods.GEAR[kind].value[math.min(lv, 3)] or none
+end
+
+local WITHOUT_PHONE = { referido = true, premio = true, prueba = true } -- (everything else is about the stream)
 local function send(player, kind, data)
+	local s = S[player]
+	if s and not live(s) and not WITHOUT_PHONE[kind] then return end
 	data = data or {}
 	data.tipo = kind
 	remote:FireClient(player, data)
@@ -152,11 +181,12 @@ local function push(player)
 	if not s then return end
 	syncFollowers(player, s)
 	local lv, title = levelOf(s.seguidores)
-	player:SetAttribute("StreamViewers", math.floor(s.viewers))
+	player:SetAttribute("StreamTel", s.tel)
+	player:SetAttribute("StreamViewers", live(s) and math.floor(s.viewers) or 0)
 	player:SetAttribute("StreamSeguidores", math.floor(s.seguidores))
 	player:SetAttribute("StreamNivel", lv)
 	player:SetAttribute("StreamTitulo", title)
-	player:SetAttribute("StreamHype", math.floor(s.hype))
+	player:SetAttribute("StreamHype", live(s) and math.floor(s.hype) or 0)
 	player:SetAttribute("StreamReferidos", s.referidos)
 	player:SetAttribute("StreamDonadoHoy", s.donadoHoy)
 	player:SetAttribute("StreamTopeHoy", CONFIG.OffMissionDailyCap)
@@ -172,20 +202,22 @@ end
 -- rep (0..1) = how fresh this trick is; repeating the same thing gets less and less
 local function hype(player, amount, followShare, rep)
 	local s = S[player]
-	if not s then return 0 end
+	if not s or not live(s) then return 0 end
 	rep = rep or 1
 	s.hype = math.min(100, s.hype + amount * rep)
 	s.viewers = s.viewers + math.max(rep, s.viewers * 0.04 * amount / 10 * rep)
-	local f = s.viewers * (followShare or 0.02) * rep
+	local f = s.viewers * (followShare or 0.02) * rep * gear(s, "aro", 1)
 	f = (rep >= 0.25) and math.max(1, math.floor(f)) or math.floor(f)
 	addFollowers(player, f)
 	return f
 end
 
+local function newDay(s) if s.dia ~= today() then s.dia, s.donadoHoy, s.juegoHoy = today(), 0, 0 end end
 local function donate(player, amount, why)
 	local s = S[player]
-	if not s or amount <= 0 then return 0 end
-	if s.dia ~= today() then s.dia = today(); s.donadoHoy = 0 end
+	if not s or amount <= 0 or not live(s) then return 0 end
+	amount *= gear(s, "mic", 1)
+	newDay(s)
 	local room = CONFIG.OffMissionDailyCap - s.donadoHoy
 	if room <= 0 then
 		send(player, "tope", {})
@@ -360,7 +392,8 @@ local function watch(player, s, dt)
 	local pos = body.Position
 
 	-- idle
-	if speed < 2 then s.idle = s.idle + dt else s.idle = 0 end
+	local playing = player:GetAttribute("Jugando") ~= nil -- at a machine of the arcade, at the billar: that is a show too
+	if speed < 2 and not playing then s.idle = s.idle + dt else s.idle = 0 end
 
 	if inVehicle then
 		-- jumps are timed in watchJumps (below)
@@ -369,7 +402,7 @@ local function watch(player, s, dt)
 		s.max = maxSpeed
 		-- crash: big sudden stop
 		if s.lastSpeed > math.max(35, maxSpeed * 0.6) and speed < 8 and not s.air then
-			s.viewers = s.viewers * CONFIG.CrashDrop
+			s.viewers = s.viewers * gear(s, "estab", CONFIG.CrashDrop)
 			s.hype = math.max(0, s.hype - 15)
 			send(player, "choque", {})
 		end
@@ -423,12 +456,20 @@ local function watch(player, s, dt)
 	local base = 4 + s.seguidores * 0.03
 	local activity = 1
 	if s.idle > CONFIG.IdleSeconds then activity = 0.35
+	elseif playing then activity = 1.2
 	elseif speed > (s.max or 60) * 0.75 then activity = 1.25
 	elseif speed > 15 then activity = 1.05 end
-	local target = base * activity * (1 + s.hype / 60)
+	local crowd = Goods and Goods.PHONES[s.tel] and Goods.PHONES[s.tel].crowd or 1
+	if s.antojo then
+		if NOW < s.antojo.till then crowd *= s.antojo.crowd else
+			s.antojo = nil
+			player:SetAttribute("StreamAntojo", nil)
+		end
+	end
+	local target = base * activity * (1 + s.hype / 60) * crowd
 	local rate = (target > s.viewers) and 0.04 or 0.025
 	s.viewers = math.max(1, s.viewers + (target - s.viewers) * rate)
-	s.hype = math.max(0, s.hype - dt * 1.5)
+	s.hype = math.max(0, s.hype - dt * gear(s, "bateria", 1.5))
 end
 
 ---------------------------------------------------------------------
@@ -438,7 +479,10 @@ local function key(userId) return "u_" .. userId end
 local function save(player)
 	local s = S[player]
 	if not s or not s.loaded or not store then return end
-	local data = { seguidores = s.seguidores, referidos = s.referidos, premios = s.premios, dia = s.dia, donadoHoy = s.donadoHoy, caballito = s.caballito }
+	if s.tel == nil then return end -- (left before it was known whether they are new)
+	local mine = s.prueba or s
+	local data = { seguidores = s.seguidores, referidos = s.referidos, premios = s.premios, dia = s.dia, donadoHoy = s.donadoHoy, caballito = s.caballito,
+		tel = mine.tel, equipo = mine.equipo, juegoHoy = s.juegoHoy }
 	pcall(function() store:SetAsync(key(player.UserId), data) end)
 	s.dirty = false
 end
@@ -509,6 +553,20 @@ local function onJoin(player)
 	s.loaded = not failed -- never overwrite saved followers after a failed load
 	if failed then s.nuevo = false end
 	S[player] = s
+	if s.tel == nil then
+		-- nothing saved here: somebody new, unless the missions know them (or there is no store to buy a phone)
+		if failed or not phonesSold() then s.tel = 1
+		else
+			task.spawn(function()
+				local waited = 0
+				while not player:GetAttribute("Loaded") and waited < 30 and player.Parent == Players do waited += task.wait(0.25) end
+				if S[player] ~= s or s.tel then return end
+				s.tel = player:GetAttribute("SinPartida") == true and 0 or 1
+				s.dirty = true
+				push(player)
+			end)
+		end
+	end
 	local refs = readReferrals(player)
 	if refs and refs > s.referidos then
 		-- people who joined from your clips while you were offline
@@ -538,6 +596,7 @@ local function onJoin(player)
 		bb.StudsOffset = Vector3.new(0, 4.4, 0)
 		bb.MaxDistance = 80
 		bb.AlwaysOnTop = false
+		bb.Enabled = live(s)
 		local t = Instance.new("TextLabel")
 		t.Name = "Texto"
 		t.Size = UDim2.fromScale(1, 1)
@@ -578,6 +637,56 @@ api.OnInvoke = function(action, player, a, b, c)
 	if action == "estado" then
 		local lv, title = levelOf(s.seguidores)
 		return { viewers = math.floor(s.viewers), seguidores = s.seguidores, nivel = lv, titulo = title, referidos = s.referidos, hype = s.hype }
+	elseif action == "equipo" then
+		return s.tel and s.loaded and { tel = s.tel, equipo = table.clone(s.equipo), prueba = s.prueba ~= nil } or nil
+	elseif action == "ponTelefono" then
+		local first = not live(s)
+		if first and s.prueba then s.tel, s.equipo, s.prueba = s.prueba.tel, s.prueba.equipo, nil -- the look as somebody new ends here
+		else s.tel = math.clamp(math.floor(tonumber(a) or 1), 1, 4) end
+		if first then s.viewers, s.hype = 1, math.max(s.hype, 55) end -- they come in one by one
+		s.dirty = true
+		send(player, "telefono", { primero = first, nivel = tonumber(a) or 1 })
+		push(player)
+		if not s.prueba then task.spawn(save, player) end
+		return true
+	elseif action == "ponEquipo" then
+		if not (Goods and Goods.GEAR[a]) then return nil end
+		s.equipo[a] = math.clamp(math.floor(tonumber(b) or 1), 1, 3)
+		s.dirty = true
+		s.hype = math.min(100, s.hype + 15)
+		send(player, "equipo", { pieza = a, nivel = s.equipo[a] })
+		if not s.prueba then task.spawn(save, player) end
+		return true
+	elseif action == "antojo" then
+		if type(a) ~= "table" then return nil end
+		if not live(s) then return nil end
+		s.antojo = { crowd = math.clamp(tonumber(a.crowd) or 1, 1, 2), till = NOW + math.clamp(tonumber(a.segundos) or 0, 0, 600) }
+		player:SetAttribute("StreamAntojo", a.icono)
+		local f = hype(player, 8, 0.02, zoneFactor(s, "antojo"))
+		send(player, "antojo", { nombre = a.nombre, icono = a.icono, seguidores = f })
+		return true
+	elseif action == "juego" then
+		-- the arcade, the restaurants' games and the billar: their own limit per day, and nobody has to be live
+		local info = type(b) == "table" and b or {}
+		newDay(s)
+		local cap = Goods and Goods.GAMES_A_DAY or 0
+		local paid = math.floor(math.clamp(tonumber(a) or 0, 0, math.max(0, cap - s.juegoHoy)))
+		if paid > 0 and econ("add", player, paid) then
+			s.juegoHoy += paid
+			s.dirty = true
+		else paid = 0 end
+		local f = hype(player, info.gano == false and 2 or 5 + 5 * math.clamp((tonumber(a) or 0) / 100, 0, 1) + (info.record and 10 or 0), 0.02, zoneFactor(s, "juego"))
+		send(player, "juego", { juego = info.juego, puntos = info.puntos, record = info.record, gano = info.gano, seguidores = f })
+		return { pagado = paid, queda = math.max(0, cap - s.juegoHoy) }
+	elseif action == "prueba" then
+		if s.prueba or not live(s) then return nil end
+		s.prueba = { tel = s.tel, equipo = s.equipo }
+		s.tel, s.equipo, s.antojo = 0, {}, nil
+		player:SetAttribute("StreamAntojo", nil)
+		s.viewers, s.hype = 1, 0
+		send(player, "prueba", {})
+		push(player)
+		return true
 	elseif action == "enMision" then
 		s.enMision = a and true or false
 		if s.enMision then send(player, "grabar", { motivo = "mision" }) end
@@ -585,6 +694,7 @@ api.OnInvoke = function(action, player, a, b, c)
 	elseif action == "mision" then
 		local pay, ok, label = tonumber(a) or 0, b ~= false, c
 		s.enMision = false
+		if not live(s) then return 0 end
 		if not ok then
 			s.viewers = s.viewers * 0.8
 			s.hype = math.max(0, s.hype - 25)
@@ -592,12 +702,13 @@ api.OnInvoke = function(action, player, a, b, c)
 			return 0
 		end
 		local f = hype(player, 25, 0.05)
-		local bonus = math.floor(pay * CONFIG.MissionBonusMax * math.clamp(s.hype / 100, 0.15, 1))
+		local bonus = math.floor(pay * CONFIG.MissionBonusMax * math.clamp(s.hype / 100, 0.15, 1) * gear(s, "mic", 1))
 		if bonus > 0 then econ("add", player, bonus) end
 		send(player, "mision", { exito = true, etiqueta = label, bono = bonus, seguidores = f })
 		return bonus
 	elseif action == "evento" then
 		local kind, strength = tostring(a), math.clamp(tonumber(b) or 1, 1, 3)
+		if not live(s) then return true end
 		if kind == "derrota" or kind == "arresto" then
 			s.viewers = s.viewers * (kind == "arresto" and 0.7 or 0.85)
 			s.hype = math.max(0, s.hype - 20)
@@ -643,7 +754,10 @@ while true do
 			zoneWasIn[player] = z
 			-- head tag shows the live viewers
 			local tag = char and char:FindFirstChild("Head") and char.Head:FindFirstChild("EnVivoTag")
-			if tag and tag:FindFirstChild("Texto") then tag.Texto.Text = "● EN VIVO · " .. short(s.viewers) end
+			if tag and tag:FindFirstChild("Texto") then
+				tag.Enabled = live(s)
+				tag.Texto.Text = "● EN VIVO · " .. short(s.viewers)
+			end
 		end
 	end
 	if pushTimer >= 1 then

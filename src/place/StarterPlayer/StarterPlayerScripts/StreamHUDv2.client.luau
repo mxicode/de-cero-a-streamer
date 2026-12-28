@@ -1,5 +1,5 @@
 --[[
-  DE CERO A STREAMER - Stream HUD (LocalScript) v2.5  -  LIVE CHAT THAT FEELS REAL
+  DE CERO A STREAMER - Stream HUD (LocalScript) v2.6  -  LIVE CHAT THAT FEELS REAL
   WHERE IT GOES: StarterPlayer > StarterPlayerScripts, replace the "StreamHUD" LocalScript with this.
   Talks to the Streaming server Script (ReplicatedStorage > StreamRemote).
 
@@ -14,6 +14,9 @@
    💬                   chat on/off
    —                    shrink the stream panel to a small pill
 
+  v2.6: the first phone. Somebody new is not live yet (attribute StreamTel = 0): the panel says SIN SEÑAL and the three steps
+        to go live stand where the chat comes. The chat talks about new phones and gear, what one eats, the arcade and the
+        billar, and knows where the new stores are. Nobody in the chat drinks beer or bets.
   v2.5: the chat watches the motorcycle's tricks: it cheers while the front wheel is up, and goes crazy with a backflip.
   v2.4: THE CHAT IS THE GAME: it gets all the room on the left. It is as wide as the panel and goes down to the small
         steering button, the panel is lower, a finished clip shows inside the panel
@@ -109,7 +112,9 @@ local hypeBg = new("Frame", { Position = UDim2.fromOffset(200, 14), Size = UDim2
 corner(hypeBg, 3)
 local hypeFill = new("Frame", { Size = UDim2.new(0, 0, 1, 0), BackgroundColor3 = Color3.fromRGB(255, 120, 40), BorderSizePixel = 0 }, hypeBg)
 corner(hypeFill, 3)
-new("TextLabel", { Position = UDim2.fromOffset(200, 2), Size = UDim2.fromOffset(48, 11), BackgroundTransparency = 1, Font = Enum.Font.GothamBold, TextSize = 9, TextColor3 = GREY, Text = "HYPE" }, panel)
+local hypeLbl = new("TextLabel", { Position = UDim2.fromOffset(200, 2), Size = UDim2.fromOffset(48, 11), BackgroundTransparency = 1, Font = Enum.Font.GothamBold, TextSize = 9, TextColor3 = GREY, Text = "HYPE" }, panel)
+-- what one is eating, as long as it brings people
+local antojoLbl = new("TextLabel", { Name = "Antojo", Position = UDim2.fromOffset(174, 5), Size = UDim2.fromOffset(24, 22), BackgroundTransparency = 1, Font = Enum.Font.GothamBold, TextSize = 17, TextColor3 = WHITE, Text = "" }, panel)
 -- under that: the level and the buttons, or for a few seconds the clip that is ready
 local usual = new("Frame", { Name = "Usual", Size = UDim2.fromScale(1, 1), BackgroundTransparency = 1 }, panel)
 local offer = new("Frame", { Name = "ClipListo", Size = UDim2.fromScale(1, 1), BackgroundTransparency = 1, Visible = false }, panel)
@@ -166,10 +171,22 @@ local saveBtn, saveLook = button(offerRow, "Guardar", 2, 88)
 local closeBtn, closeLook = button(offerRow, "Cerrar", 3, 48, Color3.fromRGB(78, 80, 94)) -- (wider than its look: easy to hit)
 closeLook.Size = UDim2.fromOffset(36, 30)
 Icons.new(closeLook, "close", 14, WHITE)
+-- without a phone: what to do to go live, in the place of the chat
+local steps = new("Frame", { Name = "PrimerosPasos", Position = UDim2.fromOffset(10, 106), Size = UDim2.fromOffset(340, 190), BackgroundColor3 = BG, BackgroundTransparency = 0.3, BorderSizePixel = 0, Visible = false }, gui)
+corner(steps, 10)
+new("TextLabel", { Name = "Titulo", Position = UDim2.fromOffset(12, 8), Size = UDim2.new(1, -24, 0, 26), BackgroundTransparency = 1, Font = Enum.Font.GothamBlack, TextSize = 19, TextColor3 = GOLD, TextXAlignment = Enum.TextXAlignment.Left, Text = "SAL EN VIVO" }, steps)
+local stepRows = {}
+for i = 1, 3 do
+	local r = new("Frame", { Name = "Paso" .. i, Position = UDim2.fromOffset(12, 38 + (i - 1) * 49), Size = UDim2.new(1, -24, 0, 45), BackgroundTransparency = 1 }, steps)
+	local n = new("TextLabel", { Name = "Numero", Position = UDim2.fromOffset(0, 6), Size = UDim2.fromOffset(32, 32), BackgroundColor3 = DARK, BorderSizePixel = 0, Font = Enum.Font.GothamBlack, TextSize = 18, TextColor3 = WHITE, Text = tostring(i) }, r)
+	corner(n, 16)
+	local l = new("TextLabel", { Name = "Texto", Position = UDim2.fromOffset(42, 0), Size = UDim2.new(1, -42, 1, 0), BackgroundTransparency = 1, Font = Enum.Font.GothamBold, TextSize = 16, TextColor3 = WHITE, TextXAlignment = Enum.TextXAlignment.Left, TextWrapped = true, Text = "" }, r)
+	stepRows[i] = { n = n, l = l }
+end
 local offerEdge = new("UIStroke", { Color = GOLD, Thickness = 1.5, Enabled = false }, panel)
 
 -- mini pill (when the panel is shrunk)
-local pill = new("TextButton", { Position = UDim2.fromOffset(10, 8), Size = UDim2.fromOffset(110, 26), BackgroundColor3 = RED, Font = Enum.Font.GothamBlack, TextSize = 13, TextColor3 = WHITE, Text = "● 0", Visible = false }, gui)
+local pill = new("TextButton", { Name = "Pill", Position = UDim2.fromOffset(10, 8), Size = UDim2.fromOffset(110, 26), BackgroundColor3 = RED, Font = Enum.Font.GothamBlack, TextSize = 13, TextColor3 = WHITE, Text = "● 0", Visible = false }, gui)
 corner(pill, 8)
 
 -- live chat
@@ -207,11 +224,12 @@ local clipsList = new("Frame", { Name = "List", Position = UDim2.fromOffset(12, 
 new("TextLabel", { AnchorPoint = Vector2.new(0, 1), Position = UDim2.new(0, 14, 1, -7), Size = UDim2.new(1, -28, 0, 16), BackgroundTransparency = 1, Font = Enum.Font.GothamBold, TextSize = 11, TextColor3 = GREY, TextXAlignment = Enum.TextXAlignment.Left, Text = "Guarda los que te gusten antes de salir del juego." }, clipsPanel)
 
 -- smaller on phones (the EN VIVO panel stays bigger: see Ui.stream)
-local scaled = { mark, panel, pill, chat, don, big, clipsPanel }
+local scaled = { mark, panel, pill, chat, don, big, clipsPanel, steps }
 local scales = {}
 for _, o in ipairs(scaled) do scales[o] = new("UIScale", { Scale = 1 }, o) end
 local K, BIG = 1, 1.35
 local mini = false -- the player shrunk the panel
+local isLive = true -- has a phone (see `signal`)
 -- the oldest messages, at the bottom, hide when they do not fit completely: no line is cut in half
 local fitting = false
 local function fitChat()
@@ -251,6 +269,10 @@ local function arrange()
 	end
 	chat.Position = UDim2.fromOffset(10, y)
 	chat.Size = UDim2.fromOffset(wide, math.max(0, math.floor((floor - y) / K)))
+	-- (where there is less room for them than they need, the steps get smaller)
+	steps.Position = chat.Position
+	steps.Visible = not isLive
+	scales[steps].Scale = math.min(K, wide * K / 340, math.max(floor - y, 60) / 190)
 	fitChat()
 end
 local function rescale()
@@ -338,11 +360,32 @@ local LINES = {
 	hype = { "ESTÁ ON FIRE 🔥🔥", "CLIP CLIP CLIP", "esto está LOCO", "W streamer W", "no me lo pierdo por nada", "HYPE HYPE HYPE", "cómo es que nadie lo conoce aún", "{me} te van a hacer famoso" },
 	mision = { "¡GG!", "¡LO LOGRÓ! 🙌", "eres el mejor", "W streamer", "eso merece un follow", "{me} PAGA PAGA", "limpio limpio", "ese es mi compa", "lo sabía 🔥" },
 	fallo = { "nooo 😭", "a la otra compa", "L", "F en el chat", "casi casi", "{me} tú puedes, otra vez", "eso era fácil jaja", "ánimo plebe" },
-	donacion = { "pa' la gasolina ⛽", "pa' las llantas", "ten pa' unos tacos", "por ese salto", "sigue así!!", "pa' Chuy 🔧", "pa' que no andes de a pie", "una chela por ahí 🍺" },
+	donacion = { "pa' la gasolina ⛽", "pa' las llantas", "ten pa' unos tacos", "por ese salto", "sigue así!!", "pa' Chuy 🔧", "pa' que no andes de a pie", "pa' un clamato bien frío 🍅" },
 	nivel = { "SUBIÓ DE NIVEL 🎉", "LEVEL UP!!", "ya crece el canal 📈", "{me} FELICIDADES", "vas pa' arriba compa", "🔥🔥🔥 nivel nuevo" },
 	gol = { "GOOOOOL 🔥", "GOLAZO", "qué golazo compa", "{me} eso fue de crack", "ese gol vale oro", "SIUUUU", "¡GOOOOL!", "nadie lo paraba", "el portero ni lo vio 😭" },
-	partido = { "va a haber fut!!", "{me} gánale al compa", "yo le voy al streamer ⚽", "apuesto 50 a que gana el compa", "vamos a ver qué tal juega", "tres goles gana, ¿no?" },
+	partido = { "va a haber fut!!", "{me} gánale al compa", "yo le voy al streamer ⚽", "yo digo que gana el compa", "vamos a ver qué tal juega", "tres goles gana, ¿no?" },
+	-- the first phone, the next ones, and what Cell Connect sells to stream with
+	primero = { "first!! 🥇", "hola hola 👋", "¿quién es este vato?", "acabo de caer aquí", "¿es tu primer stream?", "se ve bien la cámara 📱", "{me} saludaaa", "¡bienvenido al stream compa!", "ya te seguí, a ver qué haces", "de cero a streamer 🔥", "yo estuve desde el principio eh", "new streamer?? let's go" },
+	celnuevo = { "¿¿CEL NUEVO?? 😮", "uy ahora sí se ve en 4K", "{me} presume ese cel", "la cámara está bien nítida", "ese cel cuesta más que mi troca jaja", "W phone", "ya no se ve pixeleado jaja", "se nota la diferencia compa 📱", "puro Cell Connect 🔥" },
+	aro = { "qué bonita luz 💡", "ahora sí se te ve la cara jaja", "te ves bien iluminado compa", "se ve profesional esto", "W lighting" },
+	mic = { "ahora sí se escucha 🎤", "uy qué clarito", "ese micrófono se oye bien", "{me} canta una jaja", "clean audio!!" },
+	estab = { "ya no se mueve la cámara 🙌", "antes me mareaba jaja", "parece película 🎬", "smooth!!", "ahora sí se ve quietecito" },
+	bateria = { "ya no se te va a apagar 🔋", "stream de 10 horas??", "{me} ahora sí hasta la madrugada", "batería infinita jaja" },
+	-- eating and drinking on stream
+	antojo = { "PROVECHO 😋", "ya me dio hambre", "{me} invita", "¿a qué sabe?", "yo también quiero", "se me antojó 🤤", "comiendo en vivo jaja", "eso se ve bien bueno", "MUKBANG!! 🔥", "¿cuánto cuesta eso?", "pásame la dirección compa", "yo aquí con un sándwich 😭", "that looks SO good" },
+	picante = { "se va a enchilar jaja", "NO TE LO ACABAS 🔥", "😭🔥😭🔥", "{me} ya estás sudando 😂", "pide agua compa", "eso pica nomás de verlo", "ESTÁ LLORANDO jajaja" },
+	-- games
+	juego = { "buena partida 🎮", "GG", "OTRA OTRA", "yo te gano fácil jaja", "{me} te reto", "qué viciado estás jaja", "W gamer", "ese juego está bien bueno" },
+	juegorecord = { "¡¡RÉCORD!! 🏆", "NO MAMES QUÉ PUNTAJE", "W W W", "{me} eres una máquina", "eso va pa'l pizarrón", "nuevo récord 😱", "nadie te gana compa" },
+	juegomal = { "jajaja qué malo", "F", "ni mi abuelita juega así 😂", "{me} otra vez, tú puedes", "se te durmió el dedo jaja", "GAME OVER 💀" },
+	billar = { "QUÉ TIRO 🎱", "limpio limpio", "la tenías bien medida", "{me} eres un tiburón 🦈", "ese es de los que saben", "GG 🎱", "W shot" },
+	billarmal = { "se le fue la blanca jaja", "F", "la mesa está chueca compa jaja", "{me} la revancha!!", "casi casi" },
 	-- places
+	cellconnect = { "¿vas a cambiar de cel? 📱", "Cell Connect 👀", "{me} pregunta por el Ultra", "ahí compré el mío", "ya cómprate el micrófono compa" },
+	arcade = { "EL ARCADE 🎮🔥", "{me} juega al topo", "yo me la vivía en las maquinitas", "a ver ese récord", "hockey hockey hockey!!" },
+	antojeria = { "huele a alitas hasta acá 🍗", "{me} pide un clamato 🍅", "échate algo compa", "ya es hora de comer", "el reto el reto el reto" },
+	billares = { "¿una mesita? 🎱", "{me} échate un partido", "cuidado, ahí juegan bien", "a ver si es cierto que sabes" },
+	studio = { "uuh el estudio 🎥", "aquí se hacen los famosos", "{me} pon atención a la clase jaja" },
 	aduana = { "ay la aduana 👀", "cuidado con el semáforo fiscal jaja", "{me} no lleves nada raro", "la migra anda cerca 😬", "saludos a los de la garita", "se me hace que hay revisión", "no corras en la aduana plebe" },
 	arrancones = { "ARRANCONES 🏁", "{me} pícale al gas", "a ver quién gana", "cuarto de milla!!", "{me} quiero ver ese tiempo", "los arrancones de Los Mochis, qué bueno 🔥" },
 	taller = { "ya fue con Chuy 🔧", "uuuh el taller, aquí se gasta", "{me} no gastes todo en rines jaja", "Speeding Vibes pa' todo", "a meterle upgrades!!" },
@@ -361,6 +404,11 @@ local PLACES = {
 	{ "iglesia", 550, 630, 139, 204 },
 	{ "taller", 705, 790, -164, -49 },
 	{ "autocenter", -840, -705, -135, 108 },
+	{ "cellconnect", -198, -146, -442, -412 }, { "cellconnect", 448, 483, 44, 84 },
+	{ "arcade", -472, -429, -392, -346 },
+	{ "antojeria", -404, -366, -362, -320 }, { "antojeria", 329, 361, -84, -47 },
+	{ "billares", 419, 481, -84, -47 },
+	{ "studio", -275, -240, 268, 297 }, { "studio", 384, 417, 47, 84 },
 }
 local function placeAt(p)
 	for _, b in ipairs(PLACES) do
@@ -406,7 +454,7 @@ local chatOn = true
 local order = 0
 local MAX_LINES = 45 -- how many messages are kept (a phone held upright shows 40); as many as fit are showing: fitChat
 local function addChat(name, text, nameColor, special, role)
-	if not chatOn then return end
+	if not chatOn or not isLive then return end
 	order = order + 1
 	local col = nameColor or colorFor(name)
 	local hex = string.format("#%02X%02X%02X", math.floor(col.R * 255 + 0.5), math.floor(col.G * 255 + 0.5), math.floor(col.B * 255 + 0.5))
@@ -687,6 +735,43 @@ end)
 ---------------------------------------------------------------------
 local lastViewers, lastFollowers = nil, nil
 local lastActivity = os.clock() -- anything the chat can react to resets this
+local known = false -- whether there is a phone (the server says so a moment after joining; until then the chat waits)
+local PHONE = 300
+pcall(function() PHONE = require(Shared.Stores.Goods).PHONES[1].price end)
+local function refreshSteps()
+	local ls = player:FindFirstChild("leaderstats")
+	local rich = ls ~= nil and ls:FindFirstChild("Feria") ~= nil and ls.Feria.Value >= PHONE
+	for i, text in ipairs({ "Gana $" .. PHONE .. ": haz una chamba en la luz verde", "Compra tu celular en Cell Connect", "¡Sales EN VIVO y llega la gente!" }) do
+		local now = i == (rich and 2 or 1)
+		stepRows[i].l.Text, stepRows[i].l.TextColor3 = text, now and WHITE or GREY
+		stepRows[i].n.Text = i == 1 and rich and "✓" or tostring(i)
+		stepRows[i].n.BackgroundColor3 = i == 1 and rich and Color3.fromRGB(30, 130, 75) or (now and RED or DARK)
+	end
+end
+-- EN VIVO, or SIN SEÑAL while there is no phone
+local function signal()
+	local tel = player:GetAttribute("StreamTel")
+	known = known or tel ~= nil
+	isLive = tel ~= 0
+	live.Text = isLive and "● EN VIVO" or "SIN SEÑAL"
+	live.BackgroundColor3 = isLive and RED or Color3.fromRGB(84, 86, 98)
+	pill.BackgroundColor3 = live.BackgroundColor3
+	viewersLbl.Visible, hypeBg.Visible, hypeLbl.Visible = isLive, isLive, isLive
+	refreshSteps()
+	arrange()
+end
+player:GetAttributeChangedSignal("StreamTel"):Connect(signal)
+player:GetAttributeChangedSignal("StreamAntojo"):Connect(function() antojoLbl.Text = player:GetAttribute("StreamAntojo") or "" end)
+task.spawn(function()
+	local ls = player:WaitForChild("leaderstats", 60)
+	local feria = ls and ls:WaitForChild("Feria", 10)
+	if feria then
+		feria:GetPropertyChangedSignal("Value"):Connect(refreshSteps)
+		refreshSteps()
+	end
+end)
+signal()
+task.delay(20, function() known = true end) -- (a server that says nothing about phones: live as always)
 local function refresh()
 	local v = player:GetAttribute("StreamViewers") or 0
 	local f = player:GetAttribute("StreamSeguidores") or 0
@@ -694,9 +779,10 @@ local function refresh()
 	local title = player:GetAttribute("StreamTitulo") or "Cero"
 	local hype = player:GetAttribute("StreamHype") or 0
 	viewersLbl.Text = "👁 " .. short(v)
-	pill.Text = "● " .. short(v)
-	levelLbl.Text = "Nivel " .. lv .. " · " .. title
-	folLbl.Text = short(f) .. " seg."
+	pill.Text = isLive and "● " .. short(v) or "SIN SEÑAL"
+	levelLbl.Text = isLive and "Nivel " .. lv .. " · " .. title or "Todavía no tienes celular"
+	levelLbl.Size = UDim2.fromOffset(isLive and 150 or 240, 16)
+	folLbl.Text = isLive and short(f) .. " seg." or ""
 	local cur = LEVELS[lv] and LEVELS[lv][1] or 0
 	local nxt = LEVELS[lv + 1] and LEVELS[lv + 1][1]
 	barFill.Size = UDim2.new(nxt and math.clamp((f - cur) / (nxt - cur), 0, 1) or 1, 0, 1, 0)
@@ -713,12 +799,13 @@ local function refresh()
 	end
 	lastFollowers = f
 end
-for _, a in ipairs({ "StreamViewers", "StreamSeguidores", "StreamNivel", "StreamHype" }) do
+for _, a in ipairs({ "StreamViewers", "StreamSeguidores", "StreamNivel", "StreamHype", "StreamTel" }) do
 	player:GetAttributeChangedSignal(a):Connect(refresh)
 end
 refresh()
 
 local function bump() lastActivity = os.clock() end
+local nextChat = os.clock() + 3 -- when the next viewer says something
 
 remote.OnClientEvent:Connect(function(d)
 	local k = d.tipo
@@ -768,6 +855,28 @@ remote.OnClientEvent:Connect(function(d)
 		say(k == "escape" and "rapido" or "mision", 3)
 	elseif k == "derrota" or k == "arresto" then
 		say("fallo", 3)
+	elseif k == "telefono" then
+		if d.primero then
+			showBig("🔴 ¡ESTÁS EN VIVO!\nYa te están viendo. ¡Haz algo chido!", WHITE)
+			nextChat = os.clock() + 9
+			for i = 1, 7 do task.delay(0.8 + i * 1.1, function() say("primero") end) end
+		else
+			say("celnuevo", math.random(3, 4))
+		end
+	elseif k == "equipo" then
+		if LINES[d.pieza] then say(d.pieza, math.random(3, 4)) end
+	elseif k == "antojo" then
+		say("antojo", math.random(3, 4))
+		if d.seguidores and d.seguidores > 0 then addChat("⭐", "+" .. d.seguidores .. " seguidores (" .. tostring(d.icono or "") .. " " .. tostring(d.nombre or "") .. ")", GOLD, true) end
+	elseif k == "juego" then
+		if d.juego == "billar" then say(d.gano and "billar" or "billarmal", 3)
+		elseif d.record then say("juegorecord", 4)
+		elseif d.gano == false then say("juegomal", 2)
+		else say(d.juego == "alitas" and "picante" or "juego", math.random(2, 3)) end
+		if d.record and d.puntos then addChat("SISTEMA", "🏆 Tu récord de la semana: " .. comma(d.puntos) .. " puntos", GOLD, true) end
+		if d.seguidores and d.seguidores > 0 then addChat("⭐", "+" .. d.seguidores .. " seguidores (en vivo jugando)", GOLD, true) end
+	elseif k == "prueba" then
+		for _, c in ipairs(chat:GetChildren()) do if c:IsA("TextLabel") then c:Destroy() end end
 	elseif k == "referido" then
 		local txt = d.nombre and (d.nombre .. " entró al juego con tu clip!") or ((d.nuevos or 1) .. " jugadores nuevos entraron con tus clips!")
 		showBig("🔗 " .. txt .. "\nReferidos: " .. (d.total or 0), GREEN)
@@ -780,6 +889,15 @@ remote.OnClientEvent:Connect(function(d)
 			startClip(why)
 		end
 	end
+end)
+
+-- the games of the arcade and the billar (src/client) tell the chat what is going on: Dice:Fire("juegorecord", 3)
+local voice = new("BindableEvent", { Name = "Dice" }, gui)
+voice.Event:Connect(function(kind, n)
+	if not LINES[kind] then return end
+	bump()
+	nextChat = math.max(nextChat, os.clock() + 1.5)
+	say(kind, n)
 end)
 
 -- soccer: the chat watches the match too
@@ -800,7 +918,6 @@ end)
 ---------------------------------------------------------------------
 -- The live pulse, the clip timer, and chat that keeps moving
 ---------------------------------------------------------------------
-local nextChat = os.clock() + 3
 local lastSpeedNote, lastPlace, lastPlaceAt, lastRide = 0, nil, 0, nil
 local lastKindAt = {}
 local function cooled(kind, secs)
@@ -821,7 +938,7 @@ while true do
 	task.wait(0.25)
 	live.BackgroundTransparency = (math.floor(os.clock() * 1.2) % 2 == 0) and 0 or 0.35
 	clipTimer(0.25)
-	if os.clock() >= nextChat then
+	if os.clock() >= nextChat and known and isLive then
 		local v = player:GetAttribute("StreamViewers") or 1
 		local hype = player:GetAttribute("StreamHype") or 0
 		local char = player.Character
@@ -830,6 +947,7 @@ while true do
 		local seat = hum and hum.SeatPart
 		local speed = seat and seat.AssemblyLinearVelocity.Magnitude or 0
 		local place = root and placeAt(root.Position) or nil
+		local playing = player:GetAttribute("Jugando") -- which game, at a machine or at the billar
 		local now = os.clock()
 
 		-- noticed a new place
@@ -842,7 +960,9 @@ while true do
 			-- (every vehicle is "IsMoped"; only the motorcycle has neither of these two)
 			local isMoto = m ~= nil and m:GetAttribute("VehicleKey") == nil and m:GetAttribute("RentalKind") == nil
 			say(isMoto and "moto" or "troca", 1)
-		elseif speed < 1 and now - lastActivity > 25 and math.random() < 0.55 then
+		elseif playing and math.random() < 0.3 then
+			say(playing == "billar" and "billares" or (playing == "alitas" and "picante" or "juego"))
+		elseif speed < 1 and not playing and now - lastActivity > 25 and math.random() < 0.55 then
 			say("idle")
 		elseif speed > 45 and now - lastSpeedNote > 10 then
 			lastSpeedNote = now

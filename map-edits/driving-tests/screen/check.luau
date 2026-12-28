@@ -1,4 +1,4 @@
--- Tests of the driving screen, the clips and the shops, on made-up phones:   lune run check.luau <repo> [places|fingers|clips|sizes|letters|flames|numbers|shops] [1/4]
+-- Tests of the driving screen, the clips and the shops, on made-up phones:   lune run check.luau <repo> [places|fingers|clips|sizes|letters|flames|numbers|shops|stores] [1/4]
 -- Runs the game's real scripts (see stage.luau). Prints every problem; the last line says how many. `places`, `fingers` and
 -- `flames` are slow: "1/4" does only the first of four parts, so they can run side by side.
 local process, fs, roblox = require("@lune/process"), require("@lune/fs"), require("@lune/roblox")
@@ -674,7 +674,7 @@ local function clips()
 		if not s.capture then Gui.run(90) s.streamRemote.OnClientEvent:Fire({ tipo = "grabar", motivo = "rampa" }) Gui.run(1) end
 		s.capture.ready(Enum.VideoCaptureResult.TimeLimitReached, { TimeLength = 30 }) s.capture = nil Gui.run(0.6)
 		ok(panel.Visible and card.Visible, "a clip does not show with the small panel") s:tapOn(get("Cerrar")) Gui.run(0.1) ok(not panel.Visible, "the panel stays big after the clip")
-		s:tapOn(hud:GetChildren()[3]) Gui.run(0.1) ok(panel.Visible and same(), "the panel does not come back")
+		s:tapOn(get("Pill")) Gui.run(0.1) ok(panel.Visible and same(), "the panel does not come back")
 		record = nil
 
 		-- the chat fills its place, newest on top, and no message is cut in half; also after it grew and got small again
@@ -702,7 +702,7 @@ local function clips()
 		local wide = Stage.device(name).W > 500
 		local n1 = full("with the panel", wide and 10 or 25)
 		s:tapOn(get("Mini")) local n2 = full("with the small panel", n1 + 1)
-		s:tapOn(hud:GetChildren()[3]) full("with the panel again", wide and 10 or 25)
+		s:tapOn(get("Pill")) full("with the panel again", wide and 10 or 25)
 		s:getOff() local n3 = full("on foot", wide and 7 or 20)
 		if wide then s:getOn("Raptor") ok(full("driving again", 10) > n3, "driving does not show more messages than on foot") end
 		Gui.run(1)
@@ -928,7 +928,12 @@ local function shops()
 	end
 end
 
-local PARTS = { letters = letters, places = places, sizes = sizes, fingers = fingers, clips = clips, flames = flames, numbers = numbers, shops = shops }
-for _, name in { "letters", "places", "sizes", "fingers", "clips", "flames", "numbers", "shops" } do if not ONLY or ONLY == name then PARTS[name]() end end
+-- stores: Cell Connect, the restaurants, the arcade and the billar, with their own servers (see stores.luau)
+local function stores()
+	require("./stores").check({ root = ROOT, Stage = Stage, ok = ok, where = function(name) where = name end, errors = scriptErrors })
+end
+
+local PARTS = { stores = stores, letters = letters, places = places, sizes = sizes, fingers = fingers, clips = clips, flames = flames, numbers = numbers, shops = shops }
+for _, name in { "letters", "places", "sizes", "fingers", "clips", "flames", "numbers", "shops", "stores" } do if not ONLY or ONLY == name then PARTS[name]() end end
 print(string.format("%d checks, %d problems", done, bad))
 if bad > 0 then process.exit(1) end
