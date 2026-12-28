@@ -63,6 +63,9 @@ Test place for dry runs: `78689508614588` (same universe). Full commands: `map-e
 6. **Never commit place files** (`*.rbxl`, `*.rbxlx`) or the API key. Keep place files in a scratch folder outside the repo.
 7. Before publishing, check the live revision has not changed since step 1; if it has, start again from step 1.
 
+## Wider map (planned 2026-12-28, not built)
+- Eze asked for a broader map with streets that fit fast cars. The plan, its numbers and what was checked: `map-edits/014_wider_map/README.md`. Three steps: wide streets, freeway around the map, mountain road. Build a step only after Eze's yes to it.
+
 ## Open points
 - Limits on some properties in headless execution.
 

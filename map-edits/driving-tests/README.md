@@ -8,6 +8,7 @@ Roblox needed, and uses the real physics module, so a change can be checked in s
     lune run handling.luau all          # steering response, slalom, handbrake turn, donut, drift, curbs, jumps,
                                         # hills, and the same drive at different frame rates
     lune run handling.luau Toro drift   # one vehicle, one test
+    lune run streets.luau Toro corner    # how wide a street has to be: speed through a corner, lap of a freeway
     lune run trace.luau Toro 6 5        # launch, step by step
     lune run slides.luau Resortera      # drifting: slide held at a stick position, following the stick, swinging side to
                                         # side, letting go, handbrake turns, donuts, hills, mashing the buttons
