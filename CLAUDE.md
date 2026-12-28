@@ -78,6 +78,7 @@ Test place for dry runs: `78689508614588` (same universe). Full commands: `map-e
 
 ## Stores of the city
 - Eze (2026-12-28): "redesign the city layout a lil but not change a lot maybe just add a few things and replace some stores". Eze gets a numbered list and picks; only what is picked gets built, and publishing needs another yes. Stores where a mission starts have to keep working (`Map.MissionPads`).
+- **What Eze wants the city to be** (2026-12-28): everything on the map has a use, and both sides have the same things, each with its own character: arcade in Texas and billar in Sinaloa, a NASCAR-type track and a clandestine one, a gym with a boxing ring on both sides, Speeding Vibes on both sides, the store Cell Connect on both sides (first phone and streaming gear), Michelabs (bar and restaurant) in Texas and a clamatos place in Sinaloa. The count of all 74 businesses (12 do something), the proposed swaps and two rules of Roblox about alcohol and real brands: `map-edits/016_stores/README.md`. Only a plan so far.
 - Two missions start where nothing fits them: "Car Wash" behind a pillar of Speeding Vibes, "Escuela" in the line of the Club Medianoche. There is no car wash and no school on the map.
 
 ## Open points
