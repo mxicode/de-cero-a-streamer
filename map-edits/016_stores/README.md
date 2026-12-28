@@ -2,8 +2,8 @@
 
 Eze, 2026-12-28: "I'd like for everything that's on the map to have use for", "an equally set city on both sides but each having its
 own essence". Then, to the proposal: "Yes let's do Clamatos & wings instead of beer" = the four swaps below, drinks without alcohol,
-and the alcohol signs and bottles off the rest of the map. Built from live 191; on the real place as Saved 193 (192 = the new map with
-the old scripts: **never publish that one**). Publishing needs Eze's yes.
+and the alcohol signs and bottles off the rest of the map. Built from live 191; **live since version 193** (2026-12-28; 192 = the new map
+with the old scripts: never publish that one).
 
 ## What was built
 | | Texas | Sinaloa |
@@ -52,7 +52,7 @@ part); here are its parts: `kit` (walls, doors, signs, counters), `cell_connect`
 with the list of changes the edit writes: every difference has to be on it. 191 to 192: 980 things removed, 490 changed, 1,988 new, nothing else.
 Then `driving-tests/cloud/stores.luau` (every counter, machine, table and job spot has its button and can be reached on foot) and the parts
 `stores` and `billar` of `driving-tests/screen/check.sh`.
-**Going back** once it is published: version 191 with the `src/` of commit `748d22c`.
+**Going back**: version 191 with the `src/` of commit `748d22c`.
 
 ## Rules of Roblox that matter here (read in its own documentation)
 - **Alcohol** ([content ratings](https://create.roblox.com/docs/production/promotion/content-ratings)): bottles of beer or wine, or a place that sells
