@@ -71,10 +71,10 @@ Test place for dry runs: `78689508614588` (same universe). Full commands: `map-e
 - After an edit that moves things, compare what the scripts do before and after (`map-edits/pipeline/script_places.luau`): that is how the dealership's inflatable dancers showed, which stand where an attribute says and not where their parts are.
 - Steps 2 and 3 are only planned.
 
-## The drag strip is hidden (edit 015, saved as version 191 on 2026-12-28, not published yet)
+## The drag strip is hidden (edit 015, live since version 191, 2026-12-28)
 - Eze: "It was supposed to be a clandestina track hidden from the city. Now it's exposed and everyone can see it." Rock stands along the whole strip again (edit 011 had taken the old one off the return lane). The way in is a gap at the end of the Arena road; the return lane runs along the foot of the rock and ends inside, at the start. What, why and how checked: `map-edits/015_hidden_track/README.md`.
 - **Nothing may show the strip from the streets again.** After an edit near it run `cloud/hidden_view.luau` (now 0.13 % of the strip on average; without the rock 14.5 %), `cloud/hidden_track.luau` (every vehicle in, back, around and out) and `cloud/rock_ends.luau` (room to brake where two streets end at the rock). No sign in the city says where it is; whether to add one is Eze's decision.
-- Map and scripts belong together here too: the first stop of the vlog mission moved out of the rock (`MissionSystem`, commit `0278c2a`). 190 is the map with the old script: never publish that one. Going back = version 189 with the `src/` of commit `80b0204`.
+- Map and scripts belong together here too: the first stop of the vlog mission moved out of the rock (`MissionSystem`, commit `0278c2a`). 190 is the map with the old script: never publish that one. The last version without the rock is 189; going back = 189 with the `src/` of commit `80b0204`.
 
 ## Stores of the city
 - Eze (2026-12-28): "redesign the city layout a lil but not change a lot maybe just add a few things and replace some stores". Eze gets a numbered list and picks; only what is picked gets built, and publishing needs another yes. Stores where a mission starts have to keep working (`Map.MissionPads`).
