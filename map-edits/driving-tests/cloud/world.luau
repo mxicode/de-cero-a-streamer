@@ -501,6 +501,7 @@ function World.crowd()
 	SRC.watcher = table.concat({
 		"local CollectionService = game:GetService('CollectionService') local NOW = 0 local L = MOCK.log",
 		cut("local CONFIG = {", "\n}\n") .. "\n}",
+		"local Goods = nil " .. cut("local function gear(", "\nend\n") .. "\nend", -- (no streaming gear from Cell Connect)
 		"local function hype(p, n, share, rep) table.insert(L, { 'hype', n * (rep or 1) }) return 1 end",
 		"local function send(p, kind, d) table.insert(L, { kind, d and d.aire, d }) end",
 		"local function donate(p, n, why) table.insert(L, { 'pays', math.floor(n), why }) return n end",
@@ -510,7 +511,7 @@ function World.crowd()
 	World.run("watcher", RS)
 	local W, crowd, n = MOCK.watch, {}, 0
 	function crowd.fresh()
-		crowd.state = { viewers = 10, hype = 0, enMision = false, zonas = {}, air = nil, idle = 0, lastSpeed = 0, donut = 0, topSpeedPaid = {}, seguidores = 100, caballito = 0 }
+		crowd.state = { viewers = 10, hype = 0, enMision = false, zonas = {}, tel = 1, equipo = {}, air = nil, idle = 0, lastSpeed = 0, donut = 0, topSpeedPaid = {}, seguidores = 100, caballito = 0 }
 		table.clear(MOCK.log)
 	end
 	function crowd.eyes()

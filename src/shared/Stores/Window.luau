@@ -208,8 +208,10 @@ local function watch(char)
 		hum.Died:Connect(closeAll)
 	end
 end
-player.CharacterAdded:Connect(watch)
-if player.Character then task.spawn(watch, player.Character) end
+if player then -- (cloud/inplace.luau loads the modules where there is nobody)
+	player.CharacterAdded:Connect(watch)
+	if player.Character then task.spawn(watch, player.Character) end
+end
 UserInputService.InputBegan:Connect(function(input) if input.KeyCode == Enum.KeyCode.ButtonB then closeAll() end end)
 
 return Window
