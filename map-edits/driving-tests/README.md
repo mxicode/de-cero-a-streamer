@@ -162,8 +162,8 @@ everything else that is built works as if the table weren't there, and vehicles 
   too and may spin. Otherwise traction control cuts the engine at every bump.
 - Gas on and still not moving: after a moment it digs in harder until it moves.
 - A car that got faster than a mountain can use (Toro, Pony, slingshot) climbs with shorter gears and less pull, those of `climb`
-  in its line of `STOCK`. Without that it spins its wheels at the foot of a steep wall and hops there: in version 187 the Toro
-  failed on 6 of 20 ways up the Cerro until it got this. Everywhere else that code does nothing.
+  in its line of `STOCK`. Without that it spins its wheels at the foot of a steep wall and hops there: when it got
+  faster, the Toro first failed on 6 of 20 ways up the Cerro that it had climbed before. Everywhere else that code does nothing.
 
 | In `climb` | What it does |
 |---|---|
