@@ -68,6 +68,29 @@ Then `driving-tests/cloud/stores.luau` (every counter, machine, table and job sp
 - In Sinaloa about nine stores still have a closed door.
 - The logos of Cell Connect and Michelabs: plain letters until Eze sends them.
 
+## Fewer, bigger stores (plan of 2026-12-28, nothing built)
+Eze: "Instead of having 6 stores in a row, downsize to 3 but giving them that double space ... I will choose which we will keep". The numbers Eze got
+to choose with (each row as seen from the street, left first; **bold** = does something today):
+
+| Row (where) | Stores |
+|---|---|
+| Texas, S 10th St, north side (front z -47, x -473 to -347) | 1 Joyería Oro Valle, 2 Barbería Los Compas, 3 Donas y Café, 4 Panadería La Esperanza, 5 Botas El Charro |
+| Texas, S 10th St, south side (front z 47, x -371 to -474) | 6 Café 17, **7 De Cero Wear**, 8 Discos del Valle, **9 Gym del Valle** (two lots already) |
+| Texas, Bicentennial Blvd (front x -275, z 172 to 344) | 10 Taquería El Tráiler, 11 Barbería Fade Kings, 12 Tenis y Gorras, 13 Nieves La Michoacana, **14 Stream Studio**, 15 Boutique La Reina, 16 Tattoo 956 |
+| Texas, Zona Rosa (42 to 83 wide already) | 17 La Hacienda Prime, 18 Sushi Koi, **19 Arcade**, 20 Rooftop 956, 21 El Gol, 22 Mariscos La Perla, **23 Michelabs**, 24 Club Neón |
+| Texas, on their own | 25 Plaza del Valle, **26 Cell Connect** and 27 Cinemas Valle (both in the mall), **28 Speeding Vibes**, 29 BV Hamburguesas, 30 Valle Gas, 31 Club Medianoche, 32 Club Las Palmas |
+| Sinaloa, Blvd. Rosales, north side (front z -47, x 271 to 479) | 33 Casa de Cambio, 34 Tiendita 24, **35 Clamatos & Wings**, 36 Tacos Don Tito, 37 Ropa y Tenis, **38 Billar** (two lots already) |
+| Sinaloa, Blvd. Rosales, south side (front z 47, x 481 to 292) | **39 Cell Connect**, 40 Barbería Los Plebes, **41 Estudio de Stream**, 42 Raspados El Oasis, 43 Farmacia del Valle, **44 Cibercafé** |
+| Sinaloa, on their own | **45 Mercado Municipal**, 46 SIXSEVEN, 47 Gasofa, **48 Speeding Vibes**, **49 Renta Off-Road**, **50 Gimnasio El Plebe** |
+
+Not numbered: 17 food stands, the tracks and the sports fields.
+
+- Suggested (28 stores in the five tight rows become 17; every store that does something stays on its spot and grows to the side):
+  1+2 Barbería Los Compas, 3, 4+5 Botas El Charro; 6, 7+8 De Cero Wear, 9; 10+11 Taquería El Tráiler, 12+13 Tenis y Gorras, 14+15 Stream Studio, 16;
+  33 becomes Barbería Los Plebes (moves over from 40), 34+35 Clamatos & Wings, 36+37 Ropa y Tenis, 38; 39+40 Cell Connect, 41+42 Estudio de Stream, 43+44 Cibercafé.
+- A lot is 25 x 35 in Texas and 28 x 35 in Sinaloa. How big a double is can be seen at the gym (51 x 36) and the billar (58 x 35).
+- **Waiting for Eze's choice.** Building needs a yes, publishing another one.
+
 ## The count before the swaps
 Version 191: 37 businesses in Texas, 37 in Sinaloa; 4 and 8 of them did something. "(goes)" = replaced by this edit. The last column was the idea.
 Not counted: houses, parks, offices, library, convention center, museum, church. The missions Car Wash and Escuela have no building.
