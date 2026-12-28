@@ -89,7 +89,7 @@ for _, kind in string.split(OPT.CARS or "Toro", ",") do
 		local at, stopped = 0, nil
 		-- (the same driver, but from this place on the brake is down)
 		local pad = World.pad
-		World.pad = function(steer, gas, brake, b) if chassis.Position.X < from then gas, brake = 0, 1 at = at > 0 and at or chassis.AssemblyLinearVelocity.Magnitude end pad(steer, gas, brake, b) end
+		World.pad = function(steer, gas, brake, b) if chassis.Position.X < from then gas, brake = 0, 1 at = at > 0 and at or chassis.AssemblyLinearVelocity.Magnitude end if stopped then steer, gas, brake = 0, 0, 0 end pad(steer, gas, brake, b) end
 		World.follow(client, { speed = v, corner = v, pts = pts }, 1 / 60, function() if not stopped and at > 0 and chassis.AssemblyLinearVelocity.Magnitude < 2 then stopped = chassis.Position end end, 9)
 		World.pad = pad
 		local hits = {} for name, n in World.bodies[model].hits do table.insert(hits, name .. " x" .. n) end

@@ -10,7 +10,7 @@ local TWO, THREE = { 7, 21 }, { 10, 24, 37 }
 local STREETS = {
 	{ "Boulevard", "x", -698, 800, -44, 44, THREE }, { "Expressway", "x", -832, -205, -222, -166, TWO },
 	{ "Malecon", "x", 204, 788, -222, -166, TWO }, { "ArenaRoad_W", "x", -338, -56, 370, 426, TWO },
-	{ "ArenaRoad_E", "x", 56, 436, 370, 426, TWO }, { "Colonia", "x", 278, 482, 174, 218, { 11 } },
+	{ "ArenaRoad_E", "x", 56, World.HIDDEN and 330 or 436, 370, 426, TWO }, { "Colonia", "x", 278, 482, 174, 218, { 11 } },
 	{ "Calle_Arena_W", "z", -338, -282, -166, 370, TWO }, { "Main", "z", -538, -482, -494, 154, TWO },
 	{ "Ware", "z", -698, -642, -494, -44, TWO }, { "Calle_Arena", "z", 222, 278, 44, 370, TWO },
 	{ "Calle_Sur", "z", 204, 260, -166, -44, TWO }, { "Centro", "z", 482, 538, -404, 353, TWO },

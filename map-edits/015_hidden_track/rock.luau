@@ -4,7 +4,9 @@
   015_hidden_track.luau puts it into the terrain, look.luau writes it down to look at it.
 
   Three pieces: the sierra between the city and the return lane, which also closes the end of the Arena road; the rock on the
-  right side of that road, which leaves a gap of 35 studs and hides what is behind it; and the rocks on the beach.
+  right side of that road, which leaves a gap of 29 studs and hides what is behind it; and the rocks on the beach.
+  At the end of Av. Centro Norte the sierra stands 24 studs back: who comes too fast has room there, and the way to the
+  dunes stays open.
   The rock never gets out of the outlines below: the noise only takes away from them.
 ]]
 local R = {}
@@ -17,15 +19,15 @@ R.RANGES = {
 		outline = {
 			{ 440, 421 }, { 476, 421 }, { 556, 390 }, { 908, 390 }, { 907, 372 }, { 902, 362 }, { 888, 359 }, { 874, 364 }, { 858, 373 }, { 808, 372 }, { 800, 360 },
 			{ 789, 362 }, { 786, 372 }, { 705, 372 }, { 703, 360 }, { 695, 354 }, { 687, 358 }, { 682, 374 }, { 658, 377 }, { 622, 377 }, { 616, 369 },
-			{ 586, 368 }, { 578, 350 }, { 558, 345 }, { 542, 354 }, { 478, 354 }, { 470, 343 }, { 386, 343 }, { 380, 350 }, { 382, 367 }, { 436, 367 }, { 440, 372 },
+			{ 586, 370 }, { 566, 374 }, { 548, 377 }, { 480, 377 }, { 470, 368 }, { 467, 343 }, { 386, 343 }, { 380, 350 }, { 382, 367 }, { 436, 367 }, { 440, 372 },
 		},
 		crest = {
-			{ 384, 355, 32 }, { 410, 355, 40 }, { 436, 360, 48 }, { 462, 384, 58 }, { 500, 384, 62 }, { 540, 376, 58 }, { 566, 368, 54 }, { 600, 380, 47 },
+			{ 384, 355, 32 }, { 410, 355, 40 }, { 436, 360, 48 }, { 458, 384, 58 }, { 500, 393, 60 }, { 536, 388, 54 }, { 564, 382, 50 }, { 600, 380, 47 },
 			{ 640, 384, 42 }, { 672, 382, 46 }, { 695, 372, 54 }, { 740, 382, 44 }, { 776, 382, 47 }, { 797, 374, 54 }, { 834, 381, 46 }, { 866, 380, 44 },
 			{ 888, 374, 46 }, { 904, 380, 38 },
 		},
 		deep = 12,
-		bays = { { 436, 3 }, { 582, 6 }, { 684, 1.5 }, { 704, 4 }, { 2000, 2 } },
+		bays = { { 436, 3 }, { 474, 5 }, { 530, 3 }, { 600, 1 }, { 684, 1.5 }, { 704, 4 }, { 2000, 2 } },
 	},
 	{
 		name = "Paso",

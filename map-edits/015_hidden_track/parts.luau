@@ -66,9 +66,9 @@ return function(roblox, map, ground)
 	end
 	new(lane, "CarrilRegreso_Salida", V3(B.X - 436, thick, 18), CF.new((B.X + 436) / 2, y, B.Z), nil)
 	span(lane, "X", A.X, 1160)
-	for i, x in { 575, 551, 527, 503, 479, 455 } do -- the dashes go along
+	for i, x in { 551, 527, 503, 479, 455 } do -- the dashes go along
 		local dash = only(LANE, "LineaRegreso", x, 0.425, 403)
-		local p, angle = along((i - 1) * 24 - (575 - A.X))
+		local p, angle = along(i * 24 - (575 - A.X))
 		touch(dash, "along the new lane")
 		dash.CFrame = lying(p, angle, dash.CFrame.Y)
 	end
@@ -153,7 +153,28 @@ return function(roblox, map, ground)
 	shift(only(DUNES, "BanderaMX", 642, 37.684, 384.8), 0, 0, -12)
 	shift(only(DUNES, "LetreroLoma", 640, 13.44, 372), 0, ground(640, 360) - ground(640, 372, true), -12)
 
-	-- 7. no stand-ins for the track (the simplified picture of a model which a phone shows while the real parts are too far
+	-- 7. two streets lead up to the rock: yellow boards show from afar where the way goes on. Av. Centro Norte: to the left,
+	-- into the dunes. The Arena road: to the left, through the gap. (No collision: a car that is late goes through them.)
+	local streets = find("LosMochis_v4/Calles")
+	local sample = find(LANE .. "/LetreroCurva")
+	local function arrows(x, z, from) -- one board at x, z that looks at who comes from there
+		local b = new(sample, "LetreroCurva", V3(7.6, 3.8, 0.3), CF.lookAt(V3(x, 4.7, z), V3(from.X, 4.7, from.Z)), streets)
+		b.CanCollide = false
+		local back = b.CFrame.LookVector * -0.35
+		new(find(LANE .. "/PosteCurva"), "PosteCurva", V3(0.5, 3, 0.5), CF.new(x + back.X, 1.5, z + back.Z), streets)
+	end
+	for _, x in { 492, 510, 528 } do arrows(x, 371, V3(x, 0, 0)) end
+	for _, p in { { 340.5, 421 }, { 351, 410 }, { 361.5, 399.5 } } do arrows(p[1], p[2], V3(150, 0, 410)) end
+	local rent = "LosMochis_v4/13_Renta_OffRoad"
+	local green = new(find(rent .. "/LetreroAvenida"), "LetreroDunas", V3(18, 3, 0.3), CF.lookAt(V3(510, 9.4, 371.5), V3(510, 9.4, 0)), streets)
+	green.CanCollide = false
+	green:FindFirstChildOfClass("SurfaceGui"):FindFirstChildOfClass("TextLabel").Text = "← DUNAS EL INGENIO"
+	for _, x in { 503, 517 } do
+		local stick = new(find(rent .. "/PosteAvenida"), "PosteDunas", V3(0.5, 10.6, 0.5), CF.new(x, 5.3, 371.95), streets)
+		stick.CanCollide = false
+	end
+
+	-- 8. no stand-ins for the track (the simplified picture of a model which a phone shows while the real parts are too far
 	-- away to be loaded): they were made with the old lane, and nobody should see the track from afar.
 	for _, n in { "Cerca_Arrancones", "ArranconesPro", "Arrancones_v4_3" } do
 		local m = find(TRACK .. "/" .. n)
