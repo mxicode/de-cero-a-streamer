@@ -11,6 +11,7 @@
     local Terrain = require("./pipeline/terrain")
     local t = Terrain.read(game)                 -- game = a place opened with Lune
     t:edit({ x0, x1, y0, y1, z0, z1 }, function(material, fill, x, y, z) return newMaterial, newFill end)
+    t:columns({ x0, x1, z0, z1 }, function(x, z) return oldX, oldZ end)   -- or make all of it again from its own columns
     t:write(game)                                -- then save the place as usual
 
   Box: studs, multiples of 4, from (included) to (not included). material: name as in Enum.Material.
@@ -40,6 +41,7 @@ T.__index = T
 
 local u8, w8 = buffer.readu8, buffer.writeu8
 local function key(x, y, z) return (x + 4096) * 67108864 + (y + 4096) * 8192 + (z + 4096) end
+T.key = key -- self.blocks[T.key(x, y, z)]: the block at x, y, z (in blocks)
 
 -- a growing list of bytes
 local function writer()
@@ -250,6 +252,47 @@ function T:edit(box, change)
 		end
 	end
 	return count
+end
+
+-- makes the whole terrain again: at x, z (lowest corner of the voxel, in studs) comes the old column that `from` names, from
+-- top to bottom, water included; nothing = only air. What lies outside the box is gone.
+function T:columns(box, from)
+	for i, v in box do assert(v % 4 == 0, "box side " .. i .. " is not a multiple of 4: " .. v) end
+	local old, new = self.blocks, {}
+	local lowest, highest = math.huge, -math.huge
+	for _, block in old do lowest, highest = math.min(lowest, block.y), math.max(highest, block.y) end
+	for z = box[3] / 4, box[4] / 4 - 1 do
+		for x = box[1] / 4, box[2] / 4 - 1 do
+			local ox, oz = from(x * 4, z * 4)
+			if ox then
+				assert(ox % 4 == 0 and oz % 4 == 0, "columns are 4 wide")
+				ox, oz = ox / 4, oz / 4
+				local at, to = (oz % N) * N + ox % N, (z % N) * N + x % N
+				for by = lowest, highest do
+					local block = old[key(ox // N, by, oz // N)]
+					if block then
+						local k = key(x // N, by, z // N)
+						local copy = new[k]
+						for y = 0, N - 1 do
+							local i = y * N * N + at
+							local m = u8(block.material, i)
+							if m ~= 0 then
+								if not copy then
+									copy = { x = x // N, y = by, z = z // N, material = buffer.create(CELLS), fill = buffer.create(CELLS), water = {} }
+									new[k] = copy
+								end
+								local j = y * N * N + to
+								w8(copy.material, j, m)
+								w8(copy.fill, j, u8(block.fill, i))
+								copy.water[j] = block.water[i]
+							end
+						end
+					end
+				end
+			end
+		end
+	end
+	self.blocks = new
 end
 
 -- one line per block, the same as the TERRAIN lines of compare.luau print in the game
