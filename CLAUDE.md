@@ -63,8 +63,13 @@ Test place for dry runs: `78689508614588` (same universe). Full commands: `map-e
 6. **Never commit place files** (`*.rbxl`, `*.rbxlx`) or the API key. Keep place files in a scratch folder outside the repo.
 7. Before publishing, check the live revision has not changed since step 1; if it has, start again from step 1.
 
-## Wider map (planned 2026-12-28, not built)
-- Eze asked for a broader map with streets that fit fast cars. The plan, its numbers and what was checked: `map-edits/014_wider_map/README.md`. Three steps: wide streets, freeway around the map, mountain road. Build a step only after Eze's yes to it.
+## Wider map (step 1 built 2026-12-28)
+- Eze asked for a broader map with streets that fit fast cars ("Streets are to small for a speeding car"). Three steps: wide streets, freeway around the map, mountain road. Each one needs Eze's yes before it is built, and another yes before it is published. Numbers, checks and the plan of steps 2 and 3: `map-edits/014_wider_map/README.md`.
+- **Step 1, wide streets, is built** (edit 014, Eze's "Build it."): avenues 4 lanes, boulevard 6, round corners. The blocks moved apart in one piece, nothing was torn down. Saved as version 189 on 2026-12-28 (188 = the map alone, with the old scripts: never publish that one), not published yet: publish only after Eze's yes to it. Version 187 is the last one with the narrow streets.
+- **Map and scripts belong together**: the scripts on `main` have the places of the wide streets (commit `6ef9073`: missions, races, burnout, soccer, the free Raptor, what the chat says about where you are, the parachute). As long as 187 is live, anything else that has to be published first needs the `src/` of commit `c26f519`. An old copy of the place that is still open in Studio must never be published: open the game fresh first.
+- Coordinates in map edits 002 to 013 and in older notes are those of the narrow streets. Where a place is now: `lune run map-edits/014_wider_map/where.luau <x> <z>`. The tests know both maps (`World.at`, `World.WIDE`).
+- After an edit that moves things, compare what the scripts do before and after (`map-edits/pipeline/script_places.luau`): that is how the dealership's inflatable dancers showed, which stand where an attribute says and not where their parts are.
+- Steps 2 and 3 are only planned.
 
 ## Open points
 - Limits on some properties in headless execution.

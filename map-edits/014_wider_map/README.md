@@ -50,8 +50,13 @@ belong together: neither works right with the old version of the other.
   dancers of the dealership stand where their attribute `Base` says, and that still was the old place.
 - `../driving-tests/cloud/wide_streets.luau`: drives every lane of every street and every corner in Roblox's own engine. All
   lanes are free and flat.
-- Corners, Toro on the best line, lowest speed: between two avenues 77 mph, from and to the boulevard 85, where the palms
-  leave only half of the boulevard 71, the narrower Colonia 74. Today 42.
+- Corners, Toro on the best line, lowest speed: between two avenues 77 mph (72 at the narrower Colonia and at the arena),
+  from and to the boulevard 85, where the palms leave only half of the boulevard 70, next to a street that ends soon after
+  the corner 60 to 71 (60: Calle Arena at the Border Patrol gate). Before: 42. Pony 70 to 74 (short streets 60), the pickups
+  their top speed everywhere.
+- The whole test suite of `../driving-tests` on the test place with the new map: same results as version 187 on the old one.
+  What happens at the very limit comes out differently from run to run on both maps (the Razer XP over the first gap of the
+  motocross track: 8 of 10 before, 7 of 10 now), so compare many tries there, not one.
 - Fewer parts near a player than before, because things stand further apart (28, 21, 17 and 14% less within 256, 400, 512 and
   768 studs).
 
