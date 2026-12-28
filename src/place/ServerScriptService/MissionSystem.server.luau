@@ -134,7 +134,7 @@ local CONFIG = {
 		b_vlog = {
 			side = "Mochis", type = "route", prompt = "Vlog en el malecón", timeLimit = 190, minFollowers = 30,
 			pay = 300, xp = 45, followers = 20, stepText = "Graba en el malecón",
-			points = { Vector3.new(806, 0, 376), Vector3.new(806, 0, -324), Vector3.new(455, 0, -430) },
+			points = { Vector3.new(806, 0, 332), Vector3.new(806, 0, -324), Vector3.new(455, 0, -430) },
 		},
 		b_gym = {
 			side = "Mochis", type = "work", prompt = "Entrenar box", duration = 30,
