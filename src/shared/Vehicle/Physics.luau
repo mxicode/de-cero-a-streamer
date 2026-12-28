@@ -107,7 +107,7 @@ function Physics.new(spec, wheels, shell)
 	self.upright, self.beside = 1, 0
 	self.reverseHold, self.stopping = 0, false
 	self.nitro, self.drift, self.airTime, self.fresh = 0, 0, 0, true
-	self.nitroPower, self.nitroAccel, self.sag = 1, 1, 0
+	self.nitroPower, self.nitroAccel, self.nitroPush, self.sag = 1, 1, 0, 0
 	self.reach, self.extra, self.long = 0, 1, 1       -- nitro: how open the speed limit is (0..1), how much higher that makes it, how much longer the gears are
 	-- the driver in a slide (only vehicles with a `slide` part in their sheet)
 	self.pilot = { mix = 0, feet = 0, want = 0, aim = 0, aimRate = 0, side = 0, loss = 0, loose = 0, speedAsked = 0, angle = 0, rim = 0, over = 0, yank = 0, held = false, donut = false, pulled = false, more = 0, spin = 1, dig = 0, foot = 0, brake = 0, melt = 0, late = 0, keep = 0 }
@@ -248,7 +248,7 @@ function Physics:tune(spec)
 	local topThrust = self.peakTorque * tq * self.topThrustRatio * eff / R
 	local roll = 0.012 * g
 	self.drag = max(0.00005, (topThrust - roll) / (vmax * vmax))
-	self.downforce = (spec.downforce or 0) * g / (118 * 118)
+	self.downforce = (spec.downforce or 0) * g / (118 * 118) -- (`downforce` = how much at 118 km/h, in g)
 
 	-- brakes: strong enough to lock every wheel on asphalt, ABS does the rest
 	local b = spec.brakes
@@ -494,16 +494,17 @@ end
 
 ---------------------------------------------------------------------
 -- NITRO. While the bottle is open: more torque (input.nitroAccel), more top speed (input.nitroPower), and a push of its
--- own (`jet` in the sheet) that needs no grip, so it is also felt with the wheels spinning, on sand and in the air.
+-- own (input.nitroPush) that needs no grip, so it is also felt with the wheels spinning, on sand and in the air.
+-- How much of each: by kind of vehicle and level, see NITRO in Specs.
 -- Past the end of the last gear the gears get longer with the speed, so the engine stays high in its revs.
 -- When the bottle closes, the torque is gone at once, but the speed limit comes down little by little: the car glides
 -- back to its normal top speed. (All at once, it would hang on an engine turning too fast, as if it was braking.)
 ---------------------------------------------------------------------
 local GLIDE = 3.2 -- seconds from the highest speed limit back to the normal one
-local JET = 7     -- studs/s2, for vehicles that don't say otherwise
+local PUSH = 7    -- studs/s2, for a nitro that doesn't say how hard it pushes
 local function planNitro(self, dt, input, gas, forward)
-	if input.nitroPower then self.nitroPower, self.nitroAccel = input.nitroPower, input.nitroAccel or 1
-	elseif self.reach <= 0 then self.nitroPower, self.nitroAccel = 1, 1 end
+	if input.nitroPower then self.nitroPower, self.nitroAccel, self.nitroPush = input.nitroPower, input.nitroAccel or 1, input.nitroPush or PUSH
+	elseif self.reach <= 0 then self.nitroPower, self.nitroAccel, self.nitroPush = 1, 1, 0 end
 	local power = self.nitroPower
 	self.nitro = approach(self.nitro, (input.nitro and gas > 0.05 and self.gear > 0) and 1 or 0, dt * 5)
 	local reach = self.reach
@@ -1154,10 +1155,14 @@ local function planClimb(self, dt, gas, hand, speed)
 	k.down = (rise < -0.35 and gas < 0.05) and clamp((v - c.down) * 0.12, 0, 0.7) * k.steep or 0
 end
 
+-- The air presses harder the faster it goes, up to this speed. More would squash the car onto the hard stops of its springs,
+-- where every little edge of the road throws it up: from here on the wing lies flat, as on real cars this fast
+local FLAT = 195
+
 ---------------------------------------------------------------------
 -- Each frame, part 2: run the simulation for dt seconds.
--- input = { steer -1..1, gas 0..1, brake 0..1, hand 0..1, nitro = bool, nitroPower, nitroAccel, limp = bool,
---           manual, shiftUp, shiftDown, assist = 0..1 }
+-- input = { steer -1..1, gas 0..1, brake 0..1, hand 0..1, nitro = bool, nitroPower, nitroAccel, nitroPush, limp = bool,
+--           manual, shiftUp, shiftDown, assist = 0..1, chute = how hard a parachute pulls, studs/s2 (Chute) }
 -- returns the velocity at the chassis center and the angular velocity after dt seconds
 ---------------------------------------------------------------------
 function Physics:step(dt, input)
@@ -1401,7 +1406,7 @@ function Physics:step(dt, input)
 	local lastForce = self.lastForce or ZERO
 	local handCut = 1
 	-- the push of the nitro: fades out at the speed the nitro can reach; turning over in the air it would push anywhere
-	local jet = flip and 0 or self.nitro * (spec.jet or JET) * clamp((limit - forward) / (0.08 * limit), 0, 1)
+	local jet = flip and 0 or self.nitro * self.nitroPush * clamp((limit - forward) / (0.08 * limit), 0, 1)
 
 	for step = 1, n do
 		local f = (step - 0.5) / n
@@ -1772,9 +1777,9 @@ function Physics:step(dt, input)
 		-- 4. air
 		local sp = magnitude(vel)
 		if sp > 0.1 then
-			force -= vel * (self.drag * sp)
+			force -= vel * (self.drag * sp + (input.chute or 0) / sp)
 			if grounded > 0 and self.downforce > 0 then
-				force -= up * (self.downforce * sp * sp)
+				force -= up * (self.downforce * min(sp * sp, FLAT * FLAT))
 			end
 		end
 		if airHelp > 0 then

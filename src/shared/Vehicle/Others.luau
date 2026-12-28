@@ -20,6 +20,7 @@ local Specs = require(script.Parent.Specs)
 local Ground = require(script.Parent.Ground)
 local Effects = require(script.Parent.Effects)
 local Rider = require(script.Parent.Rider)
+local Chute = require(script.Parent.Chute)
 
 local Others = {}
 Others.__index = Others
@@ -162,6 +163,7 @@ function Others:drop(m)
 	car.changed:Disconnect()
 	if car.fx then car.fx:destroy() end
 	if car.rider then car.rider:free() end
+	if car.chute then car.chute:destroy() end
 	self.cars[m] = nil
 end
 
@@ -183,6 +185,12 @@ function Others:car(car, dt)
 			return
 		end
 	end
+
+	-- behind the finish line of the drag strip
+	car.chute = car.chute or Chute.new(car.model, chassis)
+	local opened = car.chute.opened
+	car.chute:update(dt)
+	if car.fx and car.chute.opened ~= opened then car.fx:chute() end
 
 	local heard = self.heard[car.model]
 	local now = os.clock()

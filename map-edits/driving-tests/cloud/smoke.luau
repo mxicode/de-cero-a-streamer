@@ -95,8 +95,16 @@ for _, kind in string.split(OPT.CARS or "Toro", ",") do
 	print(string.format("   on its roof: back on its wheels after %s s, \"%s\", %d wheels down", fixed and f(fixed, 1) or "-", text, sim.grounded))
 	check(fixed ~= nil and sim.grounded == #sim.wheels, "stays on its roof")
 
+	-- (each of the next steps from the start of the strip: the fast cars use it up, and behind it are the tires and the net)
+	local function start()
+		chassis.CFrame = CFrame.new(360, chassis.Position.Y, 389) * CFrame.Angles(0, -math.pi / 2, 0)
+		chassis.AssemblyLinearVelocity, chassis.AssemblyAngularVelocity = Vector3.zero, Vector3.zero
+		run(0.5)
+	end
+
 	-- 5. in the river, and in the hollow under the floor of the map
 	for _, where in { { "in the river", Vector3.new(0, -3, -200) }, { "under the map", Vector3.new(805, -5, 690) } } do
+		start()
 		World.key("W", true) run(2.2) World.release() World.key("S", true) run(1.6, function() return sim.forward < 1 end) World.release() run(0.3)
 		local dry = chassis.Position
 		chassis.CFrame = CFrame.new(where[2]) * chassis.CFrame.Rotation
@@ -108,6 +116,7 @@ for _, kind in string.split(OPT.CARS or "Toro", ",") do
 	end
 
 	-- 6. hanging on a pole with the wheels in the air
+	start()
 	World.key("W", true) run(2) World.release() World.key("S", true) run(1.6, function() return sim.forward < 1 end) World.release() run(0.3)
 	local pole = Instance.new("Part") pole.Name = "Poste" pole.Anchored = true pole.Size = Vector3.new(2.5, 6, 2.5)
 	pole.Position = Vector3.new(chassis.Position.X, 3, 389) pole.Parent = workspace
@@ -122,10 +131,8 @@ for _, kind in string.split(OPT.CARS or "Toro", ",") do
 	print(string.format("   hanging on a pole: free after %s s, \"%s\"", free and f(free, 1) or "-", text))
 	check(free ~= nil, "stays stuck")
 
-	-- 7. out while rolling, back in, out again (from the start of the strip: the steps above may have used it all up)
-	chassis.CFrame = CFrame.new(360, chassis.Position.Y, 389) * CFrame.Angles(0, -math.pi / 2, 0)
-	chassis.AssemblyLinearVelocity, chassis.AssemblyAngularVelocity = Vector3.zero, Vector3.zero
-	run(0.5)
+	-- 7. out while rolling, back in, out again
+	start()
 	World.key("W", true) run(1.6) World.release()
 	local speed = sim.forward
 	World.stand(me)

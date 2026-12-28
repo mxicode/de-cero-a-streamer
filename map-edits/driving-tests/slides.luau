@@ -2,7 +2,7 @@
 -- side to side, let go, plus the slides nobody asked for (gas or brakes in a corner).
 --   lune run slides.luau Resortera              every test
 --   lune run slides.luau RazerXP hold dirt      one test, one surface
---   lune run slides.luau RazerXP all dirt full  the same with garage upgrades: motor turbo tires lift nitro full
+--   lune run slides.luau RazerXP all dirt full  the same with garage upgrades: motor turbo tires lift nitro (Chuy's; nitro1 to 3) full
 --   lune run slides.luau RazerXP path dirt      the path as numbers (time x z heading slide speed steer), to draw it
 -- "help" = how much of the time the hidden push against a spin had to work (the tires should do it alone: 0%)
 local process = require("@lune/process")
@@ -45,7 +45,7 @@ end
 local function yawRate(v) return -dot(v.ang, select(2, axes(v))) end
 -- what the garage can do to it (SpeedingVibesGarage)
 local LIFT = { Toro = 0.4, Pony = 0.4, Resortera = 0.5, Raptor = 1, MamalonaUsada = 1, RazerXP = 0.6, Razer = 0.6, Canam = 0.6, Arenero = 0.6, Cuatrimoto = 0.5 }
-local attr, nitro = nil, false
+local attr, nitro = nil, nil
 do
 	local a = Sim.Layouts[key].attr
 	local full = upgrades == "full"
@@ -57,7 +57,9 @@ do
 		if full or upgrades == "tires" then more.Grip = 1.22 end
 		if full or upgrades == "lift" then more.BaseRideHeight, more.RideHeight = a.RideHeight, a.RideHeight + LIFT[key] end
 	end
-	nitro = upgrades == "nitro"
+	-- (nitro = Chuy's, the strongest; nitro1 = the one it comes with)
+	local level = string.match(upgrades, "^nitro(%d?)$")
+	nitro = level and Sim.Specs.bottle(key, tonumber(level) or 4) or nil
 	attr = more
 end
 local function start(surface, speed, world)
@@ -74,7 +76,7 @@ local function run(v, seconds, plan, dt)
 		local stick, gas, hand, brake = plan(t)
 		local d = type(dt) == "function" and dt() or dt
 		Sim.frame(v, d, { steer = st(stick, d, magnitude(v.vel)), gas = gas or 0, hand = hand or 0, brake = brake or 0, assist = 1,
-			nitro = nitro, nitroPower = nitro and 1.55 or nil, nitroAccel = nitro and 2.8 or nil })
+			nitro = nitro ~= nil, nitroPower = nitro and nitro.power, nitroAccel = nitro and nitro.accel, nitroPush = nitro and nitro.push })
 		t += d
 		table.insert(out, { t = t, x = v.pos.x, z = v.pos.z, yaw = Sim.yaw(v), b = slide(v), car = slide(v, true), v = magnitude(v.vel), r = yawRate(v), st = deg(v.sim.steer), up = v.up.y, roll = Sim.roll(v),
 			rim = v.sim.wheels[#v.sim.wheels].omega * v.sim.wheels[#v.sim.wheels].radius, rpm = v.sim.engine / v.sim.redline })

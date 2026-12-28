@@ -3,7 +3,8 @@
 
     local dash = Dash.new(screenGui)
     dash:place(rect)                                      dash:top()    pixels from the top of the screen
-    dash:update({ speed, mph, gear, rpm, throttle, abs, tcs, esc, nitro (0..1 or nil), nitroOn, manual, hot,
+    dash:update({ speed, mph, gear, rpm, throttle, abs, tcs, esc, nitro (0..1 or nil), nitroOn,
+                  level = 1..4 (4 = Chuy's), manual, hot,
                   cvt = a belt instead of gears, last = in the last gear (nothing to shift to: the lights don't flash) })
     if dash.checkup then dash:report(text) end
 
@@ -194,9 +195,10 @@ function Dash:update(s)
 
 	set("tank", s.nitro ~= nil, function(v) self.tank.Visible = v end)
 	if s.nitro then
-		set("nitro", math.floor(s.nitro * 100), function(v)
-			self.fill.Size = UDim2.new(v / 100, 0, 1, 0)
-			self.fill.BackgroundColor3 = v >= 100 and Ui.BLUE or Ui.BLUE:Lerp(Ui.PANEL, 0.35)
+		local color = s.level == 4 and Ui.CHUY or Ui.BLUE
+		set("nitro", math.floor(s.nitro * 100) + 1000 * (s.level or 1), function(v)
+			self.fill.Size = UDim2.new(v % 1000 / 100, 0, 1, 0)
+			self.fill.BackgroundColor3 = v % 1000 >= 100 and color or color:Lerp(Ui.PANEL, 0.35)
 		end)
 	end
 end

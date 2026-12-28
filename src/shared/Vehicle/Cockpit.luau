@@ -2,8 +2,8 @@
   DE CERO A STREAMER - Cockpit: how the driving controls look (client). What the fingers do is in Controls.
 
     local steer = Cockpit.slider(parent, w, h)               a button that slides from side to side; steer:set(steer -1..1, held)
-    local pedal = Cockpit.pedal(parent, w, h, { text, accent, grip = { columns, rows } or icon = "nitro" })
-                  pedal:set(held, level 0..1)
+    local pedal = Cockpit.pedal(parent, w, h, { text, accent, grip = { columns, rows } or icon = "nitro", levels = true })
+                  pedal:set(held, level 0..1)     pedal:text(words)     pedal:grade(1..4)  how many of its lights are on
     local b     = Cockpit.round(parent, size, icon, accent)  the look of a small round button; b:set(held)
 
   Everything is made of frames, gradients and rounded corners in the pixels of this screen; Controls draws it again when
@@ -68,13 +68,29 @@ function Cockpit.pedal(parent, w, h, o)
 	local tall, low = h > w * 0.9, o.icon ~= nil and h < w * 0.5 -- (a low one has its icon next to the text)
 	local label = Ui.label(face, o.text, Enum.Font.GothamBlack, UDim2.fromOffset(3, tall and fh * 0.78 or fh * 0.6), UDim2.fromOffset(fw - 6, tall and fh * 0.17 or fh * 0.32), 14)
 	if low then label.Position, label.Size = UDim2.fromOffset(fh * 0.95, fh * 0.2), UDim2.fromOffset(fw - fh * 0.95 - 5, fh * 0.6) end
+	-- the level of the nitro: four lights right under the word
+	local lights
+	if o.levels then
+		local at, wide = label.Position.X.Offset, label.Size.X.Offset
+		local high, room = math.max(3, math.floor(fh * 0.085)), math.max(2, math.floor(fw * 0.03))
+		local each = math.floor((math.min(wide * 0.9, fw * 0.72) - 3 * room) / 4)
+		local from, y = at + (wide - 4 * each - 3 * room) / 2, low and fh * 0.8 or fh * 0.9
+		label.Position -= UDim2.fromOffset(0, fh * (low and 0.1 or 0.08))
+		lights = {}
+		for i = 1, 4 do
+			local x = from + (i - 1) * (each + room) + each / 2
+			box(face, "Shade", x, y, each + 2, high + 2, Ui.INK, 0.35, math.ceil(high / 2) + 1).ZIndex = 3
+			lights[i] = box(face, "Light", x, y, each, high, Ui.WHITE, 1, math.ceil(high / 2))
+			lights[i].ZIndex = 4
+		end
+	end
 	label.TextStrokeTransparency = 0.7
 	label.ZIndex = 3
 	local steady -- only for the ones that change (NITRO, CABALLITO)
 	self.label = label
 	if o.icon then
 		self.icon = Icons.new(face, o.icon, math.floor(fh * (low and 0.7 or o.size or 0.46)), Ui.WHITE, STEEL_2)
-		self.icon.Position = low and UDim2.new(0, fh * 0.5, 0.5, 0) or UDim2.fromScale(0.5, 0.35)
+		self.icon.Position = low and UDim2.new(0, fh * 0.5, 0.5, 0) or UDim2.fromScale(0.5, o.levels and 0.31 or 0.35)
 		self.icon.ZIndex = 3
 	else
 		-- rubber grips
@@ -101,6 +117,15 @@ function Cockpit.pedal(parent, w, h, o)
 		if math.abs(level - self.level) > 0.02 or (level == 0) ~= (self.level == 0) then
 			self.level = level
 			TweenService:Create(fill, held and QUICK or BACK, { Size = UDim2.fromScale(1, level) }):Play()
+		end
+	end
+	-- the garage's nitros light up to three; Chuy's all four, in its own color
+	function self:grade(n) -- every frame
+		if n == self.graded then return end
+		self.graded = n
+		for i, l in ipairs(lights) do
+			l.BackgroundColor3 = n == 4 and Ui.CHUY or Ui.SKY
+			l.BackgroundTransparency = i > n and 1 or 0
 		end
 	end
 	function self:text(t) -- every frame

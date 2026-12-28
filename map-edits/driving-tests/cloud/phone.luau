@@ -64,9 +64,23 @@ local zoom0 = client.cam.zoom
 local look2 = empty() run(0.05) look2.Position += Vector3.new(0, 200, 0) run(0.05)
 check(client.cam.zoom ~= zoom0, "two fingers zoom: " .. f(zoom0) .. " to " .. f(client.cam.zoom))
 lift(look) lift(look2) run(0.1)
--- nitro
+-- nitro: what the garage puts on the vehicle, level by level
 check(not controls.buttons.Nitro.button.Visible, "no nitro button without nitro")
-model:SetAttribute("NitroPower", 1.35) model:SetAttribute("NitroAccel", 2) model:SetAttribute("NitroTime", 3) model:SetAttribute("NitroRecharge", 20)
+local Specs, Ui = require(World.Vehicle.Specs), require(World.Vehicle.Ui)
+local function level(n)
+	local b = Specs.bottle(sim.spec.key, n)
+	for name, v in { NitroPower = b.power, NitroAccel = b.accel, NitroTime = b.time, NitroRecharge = b.recharge, NitroPush = b.push, NitroNivel = n } do model:SetAttribute(name, v) end
+	model:SetAttribute("NitroCasero", n == 4 or nil)
+	run(0.1)
+	-- the small lights under the word: one for each level, all of them in Chuy's color for his
+	local lit, his = 0, 0
+	for _, d in controls.buttons.Nitro.button:GetDescendants() do
+		if d.Name == "Light" and d.BackgroundTransparency < 0.5 then lit += 1 if d.BackgroundColor3 == Ui.CHUY then his += 1 end end
+	end
+	check(lit == n and his == (n == 4 and 4 or 0), "level " .. n .. ": " .. lit .. " lights on" .. (his > 0 and ", in Chuy's color" or ""))
+	return b
+end
+for n = 4, 1, -1 do level(n) end
 model:SetAttribute("Corneta", true) model:SetAttribute("Bocinas", true)
 run(0.1)
 check(controls.buttons.Nitro.button.Visible and nitroSays() == "NITRO", "nitro button: \"" .. nitroSays() .. "\"")
@@ -76,8 +90,12 @@ local g2 = finger(middle("Gas")) run(1.6)
 local v1 = sim.longAcc
 g2.Position = middle("Nitro") run(0.4)
 check(sim.nitro > 0.9 and sim.throttle > 0.95, "thumb slides from gas to NITRO: \"" .. nitroSays() .. "\", push " .. f(v1, 0) .. " to " .. f(sim.longAcc, 0) .. ", fov " .. f(World.camera.FieldOfView, 0))
-g2.Position = middle("Gas") run(3)
-check(sim.nitro < 0.05, "it runs out: \"" .. nitroSays() .. "\"")
+g2.Position = middle("Gas") run(0.5)
+check(sim.nitro < 0.05 and client.bottle().charge > 0.5, "the thumb goes back to the gas: it closes, " .. f(client.bottle().charge) .. " of the bottle is left")
+g2.Position = middle("Nitro") run(0.2) g2.Position = middle("Gas") run(1)
+check(sim.nitro > 0.9 and sim.throttle > 0.95, "a tap: it burns by itself, \"" .. nitroSays() .. "\"")
+run(model:GetAttribute("NitroTime"))
+check(sim.nitro < 0.05 and client.bottle().charge < 0.2, "until it runs out: \"" .. nitroSays() .. "\"")
 lift(g2)
 local events = {} for _, e in MOCK.sent do table.insert(events, tostring(e[1]) .. "=" .. tostring(e[2])) end
 print("sent to the server: " .. table.concat(events, " "))

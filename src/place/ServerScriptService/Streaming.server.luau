@@ -48,6 +48,7 @@ local CONFIG = {
 	WheelieFull = 4,             -- one this long is a full moment; twice as long double (up to 3x)
 	NitroSpeed = 1.12,           -- this many times its own top speed: only the nitro does that, and the chat sees it
 	DonutSpin = 1.1,             -- how fast it has to spin (radians per second) to count as a donut
+	DonutSpeed = 36,             -- and how fast it may go while it does (the fast cars: up to 60 % of their top speed)
 	CrashDrop = 0.85,            -- viewers kept after a crash
 	IdleSeconds = 25,            -- standing still this long and viewers start leaving
 	ReferralMinutes = 5,         -- a referred new player has to play this long to count
@@ -389,7 +390,12 @@ local function watch(player, s, dt)
 		if speed > maxSpeed * CONFIG.NitroSpeed and vehicleModel and vehicleModel:GetAttribute("NitroPower") then
 			if not s.nitro then
 				s.nitro = true
-				send(player, "nitro", { seguidores = hype(player, 5, 0.012, zoneFactor(s, "nitro")) })
+				-- a stronger one is a better show (NitroNivel: the garage sets it, 4 = Chuy's)
+				local level = vehicleModel:GetAttribute("NitroNivel") or 1
+				local f = hype(player, 4 + level, 0.01 + 0.002 * level, zoneFactor(s, "nitro"))
+				-- (only the motorcycle has neither of these: see keyOf in Specs)
+				local moto = vehicleModel:GetAttribute("VehicleKey") == nil and vehicleModel:GetAttribute("RentalKind") == nil
+				send(player, "nitro", { seguidores = f, nivel = level, moto = moto })
 			end
 		elseif speed < maxSpeed * 1.03 then
 			s.nitro = nil
@@ -397,7 +403,7 @@ local function watch(player, s, dt)
 		-- burnout / donuts: spinning in place
 		local spin = math.abs(seat.AssemblyAngularVelocity.Y)
 		local zone = zoneAt(pos)
-		if zone and zone:GetAttribute("Tipo") == "burnout" and spin > CONFIG.DonutSpin and speed < maxSpeed * 0.6 then
+		if zone and zone:GetAttribute("Tipo") == "burnout" and spin > CONFIG.DonutSpin and speed < math.max(CONFIG.DonutSpeed, maxSpeed * 0.6) then
 			s.donut = s.donut + dt
 			if s.donut >= 4 then
 				s.donut = 0

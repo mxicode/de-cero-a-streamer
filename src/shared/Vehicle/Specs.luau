@@ -1,9 +1,9 @@
 --[[
   DE CERO A STREAMER - Vehicle design sheets
 
-  One entry per vehicle. The numbers players see and buy (top speed, launch, grip, lift, nitro) still come from
-  the vehicle's attributes, so the garage upgrades work as before: they change the real engine, gears, tires and
-  suspension in the simulation.
+  One entry per vehicle. The numbers players see and buy start from STOCK and NITRO (at the end of this file) and reach the
+  simulation as attributes of the vehicle: Setup gives it its stock numbers, the garage puts its upgrades on top of them.
+  They change the real engine, gears, tires and suspension.
 
   UNITS: studs (1 stud = 0.28 m), seconds, degrees for angles. See Physics for what each part does.
     frontWeight   share of the weight on the front axle            comHeight  height of the center of mass
@@ -92,8 +92,8 @@ V.Toro = {
 	tire = { mu = 1.85, front = 0.97, rear = 1.03, alphaF = 8, alphaR = 7, kappa = 0.1 },
 	brakes = { power = 2.5, front = 0.6 },
 	downforce = 0.35, offroad = 0.8, burnGrip = 1, burnPower = 2.2,
-	-- wide and fast
-	slide = merge(ROAD_SLIDE, { angle = 38, angleLoose = 42, pace = 0.4, paceLoose = 0.38, donut = 15, front = 0.3 }),
+	-- wide and fast (`pace` is a share of the top speed: 47 studs/s on asphalt)
+	slide = merge(ROAD_SLIDE, { angle = 38, angleLoose = 42, pace = 0.326, paceLoose = 0.309, donut = 15, front = 0.3 }),
 	climb = ROAD_CLIMB,
 }
 
@@ -111,7 +111,7 @@ V.Pony = {
 	brakes = { power = 2.5, front = 0.58 },
 	downforce = 0.45, offroad = 0.8, burnGrip = 1, burnPower = 2,
 	-- the engine behind the axle swings the tail out far
-	slide = merge(ROAD_SLIDE, { angle = 42, angleLoose = 44, pace = 0.42, paceLoose = 0.4, donut = 14, melt = 0.7, front = 0 }),
+	slide = merge(ROAD_SLIDE, { angle = 42, angleLoose = 44, pace = 0.358, paceLoose = 0.341, donut = 14, melt = 0.7, front = 0 }),
 	climb = ROAD_CLIMB,
 }
 
@@ -130,7 +130,7 @@ V.Resortera = {
 	offroad = 0.85, burnGrip = 1, rollGuard = 60, rollGuardAngle = 0.1,
 	slide = {
 		angle = 45, angleLoose = 45, angleTurn = 70, power = 20, powerFrom = 6, powerFull = 14, spin = 2.5, side = 0.95,
-		pace = 0.46, paceLoose = 0.42, donut = 14, lineLock = 0.15, melt = 0.85, push = 9, ease = 8, front = 0, dig = 0.15,
+		pace = 0.396, paceLoose = 0.361, donut = 14, lineLock = 0.15, melt = 0.85, push = 9, ease = 8, front = 0, dig = 0.15,
 		from = 8, yank = 0.24, kickUp = 0.8, calm = 6, catch = 15, quick = 9, quickTurn = 9, lead = 0.6, swing = 22, follow = 4, firm = 10, most = 14, lift = 1.1, kick = 0.35,
 		hands = 7, lock = 38, guard = 14, guardMost = 4, keep = 0.6, ebb = 0.7,
 	},
@@ -268,16 +268,58 @@ function Specs.keyOf(attr)
 	return attr.VehicleKey or attr.RentalKind or "Moto"
 end
 
+-- STOCK: the numbers a vehicle comes with. The menus show them and the garage's upgrades go on top of them.
+--   speed = top speed (studs/s = km/h), accel = launch, nitro = the kind of nitro it takes (NITRO)
+local STOCK = {
+	Toro = { speed = 145, accel = 46, nitro = "super" },
+	Pony = { speed = 122, accel = 40, nitro = "sport" },
+	Resortera = { speed = 100, accel = 38, nitro = "sling" },
+	Raptor = { speed = 78, accel = 30, nitro = "truck" },
+	MamalonaUsada = { speed = 70, accel = 27, nitro = "truck" },
+	RazerXP = { speed = 66, accel = 33, nitro = "offroad" },
+	Razer = { speed = 62, accel = 30, nitro = "offroad" },
+	Canam = { speed = 68, accel = 32, nitro = "offroad" },
+	Arenero = { speed = 64, accel = 28, nitro = "offroad" },
+	Cuatrimoto = { speed = 56, accel = 30, nitro = "quad" },
+	Moto = { speed = 48, accel = 26, nitro = "moto" },
+}
+Specs.Stock = STOCK
+
+-- NITRO: what it does fits the kind of vehicle, and it has levels. 1 = every vehicle comes with it, 2 and 3 = the garage
+-- sells them, 4 = Chuy's: the strongest, but now and then it overheats the engine.
+--   { top speed x, pull of the engine x, seconds in a full bottle, seconds until it is full again, push of its own that needs
+--     no grip (studs/s2) }                                         (what happens while it burns: Nitro, Physics, Effects)
+local NITRO = {
+	-- built for speed: the most km/h of all
+	super = { { 1.40, 2.3, 4, 18, 8 }, { 1.47, 2.6, 5, 15, 11 }, { 1.55, 2.9, 6, 12, 14 }, { 1.62, 3.2, 5, 10, 18 } },
+	sport = { { 1.38, 2.2, 3.5, 18, 8 }, { 1.45, 2.5, 5, 15, 11 }, { 1.52, 2.8, 5.5, 13, 14 }, { 1.60, 3.1, 5, 11, 18 } },
+	-- its one driven wheel can't put more power on the road, so it gets the strongest push of its own, like a rocket
+	sling = { { 1.35, 2.2, 3, 20, 12 }, { 1.42, 2.4, 5, 16, 16 }, { 1.50, 2.7, 5.5, 13, 20 }, { 1.58, 3.0, 5, 11, 24 } },
+	-- heavy: pulls the hardest, and carries the biggest bottle
+	truck = { { 1.35, 2.5, 4, 20, 8 }, { 1.42, 2.9, 6, 16, 10 }, { 1.50, 3.3, 7.5, 13, 12 }, { 1.57, 3.6, 6, 12, 15 } },
+	-- for jumps and dunes: ready again soon
+	offroad = { { 1.35, 2.3, 3, 14, 8 }, { 1.42, 2.6, 5, 12, 11 }, { 1.50, 2.9, 5.5, 10, 14 }, { 1.57, 3.2, 5, 8, 17 } },
+	quad = { { 1.35, 2.2, 3, 14, 7 }, { 1.42, 2.4, 5, 12, 9 }, { 1.48, 2.7, 5.5, 10, 11 }, { 1.55, 2.9, 5, 8, 14 } },
+	-- small and light: a short kick, ready again the soonest
+	moto = { { 1.32, 2.0, 3, 12, 6 }, { 1.42, 2.4, 5, 11, 8 }, { 1.50, 2.6, 5.5, 9, 10 }, { 1.58, 2.9, 5, 7, 12 } },
+}
+Specs.Nitro = NITRO
+-- the nitro of this level for this vehicle
+function Specs.bottle(key, level)
+	local kind = STOCK[key] and NITRO[STOCK[key].nitro]
+	local n = kind and kind[level]
+	return n and { level = level, power = n[1], accel = n[2], time = n[3], recharge = n[4], push = n[5] } or nil
+end
+
 -- the design sheet with this vehicle's own numbers (attributes) filled in
-local STOCK = { Moto = { 48, 26 } }
 function Specs.forVehicle(attr)
 	local key = Specs.keyOf(attr)
 	local sheet = V[key] or V.RazerXP
 	local s = table.clone(sheet)
 	local stock = STOCK[key]
 	s.key = V[key] and key or "RazerXP"
-	s.maxSpeed = attr.MaxSpeed or (stock and stock[1]) or 60
-	s.accel = attr.Accel or (stock and stock[2]) or 28
+	s.maxSpeed = attr.MaxSpeed or (stock and stock.speed) or 60
+	s.accel = attr.Accel or (stock and stock.accel) or 28
 	s.grip = attr.Grip or 1
 	local base = attr.BaseRideHeight
 	s.lift = (base and attr.RideHeight) and math.max(0, attr.RideHeight - base) or 0

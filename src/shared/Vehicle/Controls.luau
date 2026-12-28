@@ -122,7 +122,7 @@ local PEDALS = {
 	Gas = { text = "ACELERAR", accent = Ui.GREEN, grip = { 3, 5 } },
 	Brake = { text = "FRENO", accent = Ui.RED, grip = { 5, 4 } },
 	Hand = { text = "DERRAPE", accent = Ui.AMBER, icon = "handbrake" },
-	Nitro = { text = "NITRO", accent = Ui.BLUE, icon = "nitro" },
+	Nitro = { text = "NITRO", accent = Ui.BLUE, icon = "nitro", levels = true },
 	Trick = { text = "CABALLITO", accent = Ui.YELLOW, icon = "wheelie", size = 0.56 },
 }
 function Controls:build()
@@ -442,6 +442,7 @@ function Controls:read(dt, info)
 		if n.button.Visible ~= (info.nitro ~= nil) then n.button.Visible = info.nitro ~= nil end
 		if info.nitro then
 			n.look:text(info.nitro)
+			n.look:grade(info.level or 1)
 			n.look:set(n.held, info.charge or 1) -- the bottle fills up again
 		end
 		local t = self.buttons.Trick

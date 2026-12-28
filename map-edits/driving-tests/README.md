@@ -13,11 +13,12 @@ Roblox needed, and uses the real physics module, so a change can be checked in s
                                         # side, letting go, handbrake turns, donuts, hills, mashing the buttons
     lune run slides.luau RazerXP hold dirt full     # one test, one surface, with every garage upgrade
     lune run slides.luau Toro turn                  # dirt and sand without DERRAPE: does more stick turn more?
+    lune run slides.luau Toro all all nitro1        # with a level of nitro burning (nitro alone = Chuy's)
     lune run slide_trace.luau RazerXP dirt 50       # one slide step by step: what the driver's hands and feet do
     lune run tricks.luau                # the motorcycle on its back wheel and turning over off ramps. RESULT: OK
     lune run tricks.luau trace flip 48 14 80 all    # one trick step by step (options at the top of the file)
     lune run nitro.luau Toro            # nitro: how much faster, does it stay under control on every surface. Last line: OK
-    lune run nitro.luau Toro chuy full  # with the strongest bottle and every garage upgrade
+    lune run nitro.luau Toro 4 full     # its level (1 = comes with it, 2 and 3 = garage, 4 = Chuy's), with every garage upgrade
     lune run bottle.luau                # the NITRO button and the bottle: taps, holding, braking, filling up. RESULT: OK
     lune run rider.luau                 # do the rider's hands and feet stay on the motorcycle, for any avatar size?
     lune run sounds/gears.luau          # the five gears you hear on the motorcycle
@@ -44,7 +45,8 @@ stand-in) and works out where everything lands, so it can be checked and seen wi
 | `fingers` | the button that slides to steer (it has to turn exactly as in version 179) and stays there whatever is chosen in the window CONTROLES, pedals, NITRO held and tapped, sliding from one to another, looking around, small buttons, windows on top of the pedals, the window CONTROLES and what it sends to the server, vibration, keyboard and gamepad |
 | `numbers` | the speed, the gear and the percent on NITRO change all the time: the one that shows always had time to be drawn (phones seem to show a label empty right after its text changes, see `Ui.steady`), and it is right |
 | `places` | every device with every combination of options: nothing on top of anything else, nothing off the screen, everything big enough for a thumb, and the chat as big as it can be |
-| `flames` | while the nitro burns, the game's real camera shows the fire of every vehicle above the gauges, on every device and at any speed |
+| `flames` | while the nitro burns, the game's real camera shows the fire of every vehicle above the gauges, on every device, at any speed and level, with the car's own pipes and the garage's; and behind the drag strip most of the parachute, never too close |
+| `shops` | the garage and the car menu, with the server's own code: the right speeds, nitro levels, lights and prices for every vehicle in both shops, buying a level, and no text without room |
 | `sizes` | the plan alone on thousands of screen sizes, held either way, with every option: no overlaps, nothing squeezed |
 
 Pictures of it (`draw.js` needs Node with Playwright, and Montserrat in place of Roblox's Gotham):
@@ -76,9 +78,10 @@ cars push each other, how it feels) has to be tried in the game.
 | `screens.luau` | the real engine builds the other screens (`TOUCH=1`): stream panel, clips from recording to closing, MENÚ, vehicle picker, missions |
 | `extras.luau` | camera views, gauges, garage upgrades, the garage lift with you in the car, rentals on display |
 | `view.luau` | what another player sees and hears of your car, its nitro included |
-| `nitro.luau` | nitro from start to end: the garage gives every vehicle its bottle by itself, a flame at every pipe, sound, the chat, new pipes and Chuy's bottle put on while you sit in it, getting off while it burns |
-| `nitro_map.luau` | nitro on the drag strip and the big ramp: is there room to stop, and does the end of the strip hold a car that brakes late (`LATE=0.5`) or not at all (`LATE=4`), also with `WITH=Motor3,Turbo2,NitroCasero1` |
-| `rewards.luau` | which jumps and donuts the stream pays for |
+| `nitro.luau` | nitro from start to end: the garage gives every vehicle its bottle by itself; each level is as fast as `Specs` promises, burns in its own colors at every pipe, is heard, and the chat hears which one it was; levels and pipes put on while you sit in it, getting off while it burns |
+| `nitro_map.luau` | nitro on the drag strip and the big ramp: is there room to stop (parachute included), and does the end of the strip hold a car that brakes late (`LATE=0.5`) or not at all (`LATE=4`), also with `WITH=Motor3,Turbo2,NitroCasero1` |
+| `chute.luau` | the parachute behind the finish line, at the speeds the fastest cars get there with (`CAR=Toro`): when it opens and lets go, how fast it brings the car down, that it stays off the road and in the picture, that others see it, and that it stays closed everywhere else |
+| `rewards.luau` | which jumps and donuts the stream pays for (donuts begun standing and rolling have to pay in every vehicle; `ONLY=donuts` leaves the drives out) |
 | `tricks.luau` | the motorcycle's tricks: on the back wheel down a road, how the rider holds on, the view over the handlebars (`WHAT=wheelie`); turning over off the ramps (`WHAT=flips ROUTES=Jump,BigRamp,Motocross`, `PRESS=always` = button held all the way); the button held over the dunes, the sierra and the Cerro (`WHAT=wild`). It prints what the stream said and paid |
 | `garage.luau` | puts garage upgrades on a vehicle with the garage's own code and returns the vehicle as a file, to look at it outside Roblox (how to: top of the file) |
 | `inplace.luau` (on its own) | the scripts inside a saved version of the place: every module loads, every vehicle gets prepared, no loose parts |
@@ -99,7 +102,8 @@ simulated one, how squeezed each wheel is, surface, sounds that arrived). A scre
 `src/shared/Vehicle/`: `Physics` (the simulation), `Specs` (one design sheet per vehicle: start here to change how one
 drives), `Drive` (moves your vehicle), `Ground` (what is under the wheels), `Rig` (joints of wheels and suspension),
 `Setup` (server side), `Camera`, `Effects` (sound, smoke, skid marks), `Engines` (which recordings make up each engine),
-`Rider` (how somebody sits on the motorcycle), `Nitro` (the bottle and its button), `Others` (everybody else's vehicles).
+`Rider` (how somebody sits on the motorcycle), `Nitro` (the bottle and its button), `Chute` (the parachute behind the finish line
+of the drag strip), `Others` (everybody else's vehicles).
 The screen: `Controls` (what fingers, keys and gamepad do), `Cockpit` (how the steering, the pedals and the buttons look),
 `Ui` (colors, sizes, and the plan of where everything goes), `Dash` (gauges), `Options` (the window CONTROLES),
 `Haptics` (vibration), and `src/shared/Icons.luau` (icons made of shapes).
@@ -201,28 +205,56 @@ The server pays (`Streaming`): a jump with a turn counts `FlipBonus` more for ev
 goes for the player's record (`caballito`, saved with the rest), but no money. After a change run `tricks.luau` here and in
 `cloud/`: it must always land on its wheels.
 
+## Top speeds
+
+`STOCK` at the end of `Specs` holds what each vehicle comes with: top speed, launch and kind of nitro. The car menu, the garage and
+`Setup` read it there, so one line changes everything. After changing one: the slides are measured in shares of the top speed
+(`pace`, `paceLoose`), so scale them the other way; and the drag strip has 180 studs behind its finish line to stop in.
+
 ## Nitro
 
-Every vehicle but the motorcycle comes with a bottle (the motorcycle has its tricks, and can buy one). Hold NITRO (key Shift or N, X on a
-gamepad) and it burns until you let go; a tap burns all of it; braking or no gas closes it. It fills up by itself, four times
-faster while the vehicle slides or flies (`Nitro.Fun`).
+Every vehicle comes with a bottle. Hold NITRO (key Shift or N, X on a gamepad) and it burns until you let go; a tap burns all of
+it; braking or no gas closes it. It fills up by itself, four times faster while the vehicle slides or flies (`Nitro.Fun`). The
+motorcycle can burn it on its back wheel too; by itself the nitro never lifts the front far, and while the motorcycle turns over in
+the air the jet doesn't push.
 
-- **The numbers are in the garage's script** (`SpeedingVibesGarage`): `FABRICA`, `NITRO` (the big bottle it sells) and `CASERO`
-  (Chuy's), and in `VEHICLES` the seconds each vehicle's own bottle lasts (`nitro`). The garage writes them on the vehicle as
-  the attributes `NitroPower` (times the top speed), `NitroAccel` (times the torque), `NitroTime` and `NitroRecharge` (seconds).
-- **What it does** is in `Physics` (NITRO): torque, longer gears past the end of the last one, a push that needs no grip (`jet` in a
-  sheet, studs/s2, 7 if it says nothing), and a speed limit that comes down little by little afterwards, so the car glides back.
-- **Where the fire comes out**: `EXHAUSTS` in the garage's script, measured on each model. The pipes the garage sells go on those
-  ends too. Each end gets an attachment `Flama` (`Ancho` = how thick), and `Effects` draws the flame there on every
-  player's device: two beams (phones on low graphics leave most particles out) plus a few sparks, and a light. A new car
-  needs a line in `EXHAUSTS`; without one it gets a short pipe at the back.
-- **The camera** lets the car leap away while it burns and looks down just far enough: on a phone the gauges cover the back of the
-  car, and the flames with it. `Effects` says where they end (`tail`), `Dash` where the gauges begin (`top`), `Camera` does the rest.
+- **The numbers are in `Specs`** (`NITRO`): one line per kind of vehicle, with four levels. 1 = it comes with it, 2 and 3 = the
+  garage sells them, 4 = Chuy's, which now and then overheats the engine. Each level says how much higher the top speed goes,
+  how much harder the engine pulls, how long a full bottle lasts, how long it takes to fill up, and how hard the jet pushes by
+  itself (that part needs no grip). The kinds are different on purpose: the sports cars get the most km/h, the pickups pull the
+  hardest and have the biggest bottle, the slingshot flies off like a rocket, the off-roaders fill up fast for the next jump,
+  and the motorcycle gets a short kick, soon ready again.
+- **The garage writes them on the vehicle** as the attributes `NitroNivel` (1 to 4), `NitroPower`, `NitroAccel`, `NitroPush`, `NitroTime`
+  and `NitroRecharge`. What it sells and for how much: `Nitro` (`comes = 1`: the level everybody has) and `NitroCasero` in its `ITEMS`.
+- **What it does** is in `Physics` (NITRO): torque, longer gears past the end of the last one, the push of the jet, and a speed limit
+  that comes down little by little afterwards, so the car glides back.
+- **Where the fire comes out**: `EXHAUSTS` in the garage's script, measured on each model (the motorcycle's model says it itself).
+  The pipes the garage sells go on those ends too. Each end gets an attachment `Flama` (`Ancho` = how thick), and `Effects` draws the
+  flame there on every player's device: two beams (phones on low graphics leave most particles out) plus a few sparks, and a
+  light. Size and colors of each level: `LEVELS` there; `Effects.lick` works out where a flame ends, so that it never burns
+  into the road. A new car needs a line in `EXHAUSTS`; without one it gets a short pipe at the back.
+- **The button** (`Cockpit`, `Dash`) shows the level as small lights, Chuy's in another color.
+- **The camera** lets the car leap away while it burns, looks down and steps back just far enough: on a phone the gauges cover the
+  back of the car, and the flames with it. `Effects` says where they end (`tail`), `Dash` where the gauges begin (`top`), `Camera`
+  does the rest.
 - **Sound**: `NITRO` in `Engines`, the same for all vehicles.
-- The chat sees it (`NitroSpeed` in `Streaming`, `LINES.nitro` in `StreamHUDv2`).
+- The chat sees it (`NitroSpeed` in `Streaming`, `LINES.nitro` in `StreamHUDv2`), and says something else for blue flames, Chuy's
+  and the motorcycle.
 
-After a change run `nitro.luau` for every vehicle with each bottle, stock and `full`; `bottle.luau`; `slides.luau <key> all all nitro`;
-`screen/check.sh`; and in `cloud/` `nitro.luau`, `nitro_map.luau` and `view.luau`. Without the button every vehicle has to drive exactly as before.
+After a change run `nitro.luau` for every vehicle with each level, stock and `full`; `bottle.luau`; `slides.luau <key> all all nitro`;
+`tricks.luau`; `screen/check.sh`; and in `cloud/` `nitro.luau`, `nitro_map.luau`, `chute.luau` and `view.luau`. Without the button every
+vehicle has to drive exactly as before.
+
+## The parachute
+
+With every upgrade and a strong nitro the Toro crosses the finish line at more than 280 km/h, and no brakes stop that in 180
+studs. So over 150 km/h a parachute opens there by itself, as in real drag racing (`Chute`): a little behind the line, so it takes
+nothing off the measured speed, and it pulls just hard enough to bring any car down to 55 km/h before the turn to the return
+lane. While it is out the engine rests; then it lets go and the car drives on. Slower vehicles never see it. Nothing is sent to other
+players: every device sees the same car cross the same line and opens the same parachute.
+
+`FLAT` in `Physics`: over 195 km/h the air stops pressing harder. The Toro and the Pony were pushed so far down that they rode
+on the ends of their springs and hopped on every edge.
 
 ## Sounds
 

@@ -30,7 +30,7 @@ function Stage.device(name) for _, d in Stage.DEVICES do if d.name == name then 
 function Stage.new(root, device, opt)
 	opt = opt or {}
 	Gui.start(root)
-	Gui.W, Gui.H = device.W - device.left - device.right, device.H - device.top
+	Gui.W, Gui.H, Gui.TOP = device.W - device.left - device.right, device.H - device.top, device.top
 	Gui.clock, Gui.played, Gui.errors = 100, {}, {}
 	local self = { device = device, Gui = Gui, sent = {}, prompts = {} }
 
@@ -97,7 +97,7 @@ function Stage.new(root, device, opt)
 		MarketplaceService = { GetProductInfo = function() return { PriceInRobux = 99 } end, PromptGamePassPurchase = function() end, PromptProductPurchase = function() end },
 	}
 	local game = { GetService = function(_, n) return services[n] or error("no service " .. n) end }
-	self.services = services
+	self.services, self.game = services, game
 
 	-- modules: ReplicatedStorage.Shared, as in the game
 	local files, loaded = {}, {}
@@ -210,6 +210,49 @@ function Stage:getOff() self.humanoid.SeatPart = nil Gui.run(0.05) end
 -- the other interface scripts of the game
 function Stage:hud(...)
 	for _, name in { ... } do self.script(CLIENT .. name .. ".client.luau") end
+end
+-- the shops with the game's own server scripts: the garage (what is sold, prices, buying) and the car menu.
+--   opt = { shop = "Mochis" for Chuy's, cash, saved = what the player has: { [vehicle] = { lv = {}, ilv = {} } } }
+function Stage:shops(opt)
+	opt = opt or {}
+	local RS, player = self.services.ReplicatedStorage, self.player
+	self.cash = opt.cash or 100000
+	local storage, cars, economy, counter = Gui.make("Folder", "ServerStorage"), Gui.make("Folder", "Vehicles"), Gui.make("Model", "Economia"), Gui.make("Part", "Caja")
+	cars.Parent, economy.Parent = storage, storage
+	for _, name in { "OldPickup", "MamalonaUsada", "Toro", "Pony", "Resortera", "RazerXP" } do Gui.make("Model", name).Parent = cars end
+	function economy.Invoke(_, what, _, amount)
+		if what == "get" then return self.cash end
+		if self.cash < amount then return false end
+		self.cash -= amount
+		return true
+	end
+	counter.Position, counter.PromptGarage = Vector3.zero, nil
+	Gui.make("Model", "PromptGarage").Parent = counter -- (so the script does not make its own)
+	self.services.ServerStorage = storage
+	self.services.DataStoreService = { GetDataStore = function() return { GetAsync = function() return opt.saved and { vehicles = opt.saved } or nil end, SetAsync = function(_, _, data) self.saved = data end } end }
+	self.services.Players.GetPlayerByUserId = function(_, id) return id == player.UserId and player or nil end
+	self.services.Players.GetPlayerFromCharacter = function(_, c) return c == player.Character and player or nil end
+	self.game.BindToClose = nothing
+	local remote, event = Gui.make("RemoteFunction", "GarageRemote"), Gui.make("RemoteEvent", "GarageEvent")
+	remote.Parent, event.Parent = RS, RS
+	remote.InvokeServer = function(_, ...) return remote.OnServerInvoke(player, ...) end
+	event.OnClientEvent, self.vehicleEvent.OnServerEvent, player.Chatted = Signal(), Signal(), Signal()
+	self.vehicleEvent.FireClient = function(_, _, ...) self.vehicleEvent.OnClientEvent:Fire(...) end
+	if not player.Character then player.Character = Gui.make("Model", "Tester77") end
+	local root = Gui.make("Part", "HumanoidRootPart")
+	root.Position, root.Parent = Vector3.zero, player.Character
+	local SERVER = "src/place/ServerScriptService/"
+	Gui.read(SERVER .. "SpeedingVibesGarage.server.luau") Gui.read(SERVER .. "RaptorGratis.server.luau")
+	-- (tail: what the tests look at, and the counter in front of the player)
+	self.garage = self.script(SERVER .. "SpeedingVibesGarage.server.luau", "\nreturn { data = gdata, open = openShop, vehicles = VEHICLES, item = ITEM, price = price, pending = pending, apply = apply }")
+	self.garage.names = {}
+	for _, v in self.garage.vehicles do self.garage.names[v.key] = v.name end
+	self.garage.open[player] = { shop = opt.shop or "McAllen", pos = Vector3.zero }
+	self.carMenu = self.script(SERVER .. "RaptorGratis.server.luau", "\nreturn { choices = choices, open = openMenu }")
+	self:hud("GarageUI", "CarPicker")
+	function self.openGarage() event.OnClientEvent:Fire("open", opt.shop or "McAllen") Gui.run(0.05) return self.playerGui.GarageShop end
+	function self.openCars() self.carMenu.open(player) Gui.run(0.05) return self.playerGui.CarPicker end
+	return self
 end
 
 -- fingers (points on the screen)

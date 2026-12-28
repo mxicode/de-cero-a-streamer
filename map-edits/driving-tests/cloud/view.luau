@@ -61,14 +61,14 @@ for _, kind in string.split(OPT.CARS or "Toro", ",") do
 				v.rpm, engine(fx), fx and fx.squeal.level or -1, tostring(fx and fx.braking), v.distance))
 		end
 	end
-	-- nitro: the flames and their sound on the viewer's device
+	-- nitro: the flames and their sound on the viewer's device, in the colors of its level (Chuy's, then the garage's level 2)
 	local v, burned = viewer.cars[model], ""
 	if v and v.fx then
 		local part = Instance.new("Part") part.Name = "PuntoNitro" part.Transparency = 1 part.CanCollide = false part.Massless = true part.Size = Vector3.one * 0.2 part.CFrame = chassis.CFrame * CFrame.new(0, 0, 5)
 		local extras = model:FindFirstChild("GarageExtras") or Instance.new("Folder") extras.Name = "GarageExtras" extras.Parent = model
 		local weld = Instance.new("WeldConstraint") weld.Part0, weld.Part1, weld.Parent = chassis, part, part part.Parent = extras
 		local tip = Instance.new("Attachment") tip.Name = "Flama" tip.Parent = part
-		model:SetAttribute("NitroPower", 1.35)
+		model:SetAttribute("NitroNivel", 4) model:SetAttribute("NitroPower", 1.35)
 		local function frames(n, nitro)
 			for _ = 1, n do
 				World.pad(0, 1, 0, nitro and { "ButtonX" } or nil)
@@ -77,12 +77,18 @@ for _, kind in string.split(OPT.CARS or "Toro", ",") do
 			end
 		end
 		frames(70, false) frames(45, true)
-		local fire = v.fx.fire
+		local fire, burns = v.fx.fire, v.fx.fireLevel
 		local on = fire and #fire == 1 and fire[1].body.Enabled
 		local loud = v.fx.jet and v.fx.jet.flame.Volume or 0
 		frames(45, false)
-		burned = string.format("nitro seen: flames %s, sound %.2f, afterwards flames %s, sound %.2f", tostring(on), loud, tostring(fire and fire[1].body.Enabled), v.fx.jet and v.fx.jet.flame.Volume or 0)
-		if not (on and loud > 0.05 and not fire[1].body.Enabled and v.fx.jet.flame.Volume < 0.02) then burned = "!!! " .. burned end
+		burned = string.format("nitro seen: flames %s of level %s, sound %.2f, afterwards flames %s, sound %.2f", tostring(on), tostring(burns), loud, tostring(fire and fire[1].body.Enabled), v.fx.jet and v.fx.jet.flame.Volume or 0)
+		if not (on and burns == 4 and loud > 0.05 and not fire[1].body.Enabled and v.fx.jet.flame.Volume < 0.02) then burned = "!!! " .. burned end
+		model:SetAttribute("NitroNivel", 2)
+		frames(20, false) frames(30, true) -- (soon: the server only tells players who are near)
+		local now, jets = v.fx.fire, 0
+		for _, d in model:GetDescendants() do if d:IsA("Beam") and d.Name == "Chorro" then jets += 1 end end
+		burned ..= string.format("; then level %s, flames %s, %d jets on the car", tostring(v.fx.fireLevel), tostring(now[1].body.Enabled), jets)
+		if not (v.fx.fireLevel == 2 and now[1].body.Enabled and now[1] ~= fire[1] and jets == 2) then burned = "!!! " .. burned end -- (the driver's and the viewer's)
 		World.pad(0, 0, 0)
 	end
 	local seen = viewer.cars[model]

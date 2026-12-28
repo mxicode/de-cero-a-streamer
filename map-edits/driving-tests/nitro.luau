@@ -1,26 +1,21 @@
 -- What the nitro does to a vehicle: how much faster it gets, and does it stay under control?
---   lune run nitro.luau [vehicle ...] [fabrica | grande | chuy] [full] [power= accel= time=]
--- fabrica = the bottle it comes with, grande = the one from the shop, chuy = Chuy's (their numbers are read from the garage's
--- script); full = with every other garage upgrade as well; or any numbers you like.
+--   lune run nitro.luau [vehicle ...] [1 | 2 | 3 | 4] [full] [power= accel= time= push=]
+-- 1 = the nitro it comes with, 2 and 3 = the levels the garage sells, 4 = Chuy's (their numbers: NITRO in Specs); full = with
+-- every other garage upgrade as well; or any numbers you like.
 local process = require("@lune/process")
-local fs = require("@lune/fs")
 local Sim = require("./sim")
-local garage = fs.readFile("../../src/place/ServerScriptService/SpeedingVibesGarage.server.luau")
-local BOTTLES = { fabrica = "FABRICA", grande = "NITRO", chuy = "CASERO" }
-local which, own = "fabrica", {}
+local level, own = 1, {}
 local keys, full = {}, false
 for _, a in process.args do
 	local k, v = string.match(a, "^(%a+)=([%d%.]+)$")
 	if k then own[k] = tonumber(v)
 	elseif a == "full" then full = true
-	elseif BOTTLES[a] then which = a
+	elseif string.match(a, "^[1-4]$") then level = tonumber(a)
 	else table.insert(keys, a) end
 end
 local N = {}
-for k, v in string.gmatch(assert(string.match(garage, "\nlocal " .. BOTTLES[which] .. " = (%b{})"), "the garage has no such bottle"), "(%a+) = ([%d%.]+)") do N[k] = tonumber(v) end
 local function bottleFor(key)
-	N.time = own.time or which ~= "fabrica" and N.time or tonumber(string.match(garage, 'key = "' .. key .. '"[^\n]- nitro = ([%d%.]+)')) or 3
-	N.power, N.accel = own.power or N.power, own.accel or N.accel
+	for k, v in Sim.Specs.bottle(key, level) do N[k] = own[k] or v end
 end
 if #keys == 0 then keys = Sim.Layouts.order end
 local HZ = 1 / 60
@@ -37,7 +32,7 @@ end
 local function go(v, seconds, input, each)
 	for i = 1, math.floor(seconds * 60 + 0.5) do
 		local q = type(input) == "function" and input(i * HZ) or input
-		if q.nitro then q.nitroPower, q.nitroAccel = N.power, N.accel end
+		if q.nitro then q.nitroPower, q.nitroAccel, q.nitroPush = N.power, N.accel, N.push end
 		Sim.frame(v, HZ, q)
 		if each then each(i * HZ) end
 	end
@@ -110,7 +105,7 @@ for _, key in keys do
 	end
 	local dirt = Sim.worlds.flat("dirt")
 	local bumps = function(x, z) return 0.35 * math.sin(z / 9) + 0.2 * math.sin(z / 4.3 + x / 7), "dirt" end
-	watch("lane change", flat, top, N.time, function(t) return { gas = 1, nitro = true, steer = t < 0.5 and 0.6 or (t < 1 and -0.6 or 0) } end, 14)
+	watch("lane change", flat, top, N.time, function(t) return { gas = 1, nitro = true, steer = t < 0.5 and 0.6 or (t < 1 and -0.6 or 0) } end, key == "Resortera" and 18 or 14) -- (three wheels; it is straight again in half a second)
 	watch("corner", flat, top * 0.6, N.time, function(t) return { gas = 1, nitro = true, steer = 1 } end, 25)
 	watch("lane change on dirt", dirt, top * 0.8, N.time, function(t) return { gas = 1, nitro = true, steer = t < 0.5 and 0.6 or (t < 1 and -0.6 or 0) } end, 40)
 	-- (so fast that it flies from wave to wave: it may land a bit sideways, but not turn around)

@@ -87,7 +87,7 @@ function Gui.load()
 		return c
 	end
 	for n in raw do build(n) end
-	for _, n in { "RemoteEvent", "BindableEvent", "Part", "Camera", "Model", "Humanoid", "Seat" } do CLASS[n] = { any = true, set = {}, read = {}, events = {}, isa = { [n] = true, Instance = true } } end
+	for _, n in { "RemoteEvent", "RemoteFunction", "BindableEvent", "Part", "Camera", "Model", "Humanoid", "Seat", "Attachment", "Beam" } do CLASS[n] = { any = true, set = {}, read = {}, events = {}, isa = { [n] = true, Instance = true } } end
 end
 
 local GREY = Color3.fromRGB(163, 162, 165)
@@ -100,7 +100,7 @@ local TEXT = { Text = "Label", TextColor3 = Color3.new(), TextSize = 14, TextSca
 local DEFAULTS = {
 	Frame = OBJECT, CanvasGroup = { GroupTransparency = 0, GroupColor3 = Color3.new(1, 1, 1) }, TextLabel = TEXT, TextButton = TEXT,
 	ImageLabel = { Image = "", ImageColor3 = Color3.new(1, 1, 1), ImageTransparency = 0 },
-	ScrollingFrame = { ScrollBarThickness = 12, CanvasSize = UDim2.new(0, 0, 2, 0), CanvasPosition = Vector2.new(), ScrollBarImageColor3 = Color3.new() },
+	ScrollingFrame = { ClipsDescendants = true, ScrollBarThickness = 12, CanvasSize = UDim2.new(0, 0, 2, 0), CanvasPosition = Vector2.new(), ScrollBarImageColor3 = Color3.new() },
 	ScreenGui = { DisplayOrder = 0, Enabled = true, IgnoreGuiInset = false, ResetOnSpawn = true, ZIndexBehavior = Enum.ZIndexBehavior.Sibling, ClipToDeviceSafeArea = true },
 	UICorner = { CornerRadius = UDim.new(0, 8) },
 	UIStroke = { ApplyStrokeMode = Enum.ApplyStrokeMode.Contextual, Color = Color3.new(), Enabled = true, LineJoinMode = Enum.LineJoinMode.Round, Thickness = 1, Transparency = 0, ZIndex = 1 },
@@ -108,6 +108,7 @@ local DEFAULTS = {
 	UIScale = { Scale = 1 },
 	UIPadding = { PaddingTop = UDim.new(), PaddingBottom = UDim.new(), PaddingLeft = UDim.new(), PaddingRight = UDim.new() },
 	UIListLayout = { Padding = UDim.new(), FillDirection = Enum.FillDirection.Vertical, SortOrder = Enum.SortOrder.Name, HorizontalAlignment = Enum.HorizontalAlignment.Left, VerticalAlignment = Enum.VerticalAlignment.Top },
+	UIGridLayout = { CellSize = UDim2.fromOffset(100, 100), CellPadding = UDim2.fromOffset(5, 5), FillDirection = Enum.FillDirection.Horizontal, SortOrder = Enum.SortOrder.Name, HorizontalAlignment = Enum.HorizontalAlignment.Left, VerticalAlignment = Enum.VerticalAlignment.Top },
 	UIAspectRatioConstraint = { AspectRatio = 1, AspectType = Enum.AspectType.FitWithinMaxSize, DominantAxis = Enum.DominantAxis.Width },
 	UITextSizeConstraint = { MaxTextSize = 100, MinTextSize = 1 },
 	Sound = { SoundId = "", Volume = 0.5, PlaybackSpeed = 1 },
@@ -236,7 +237,7 @@ Gui.Instance = { new = function(class, parent) local o = make(class) if parent t
 ---------------------------------------------------------------------
 -- where everything lands (points on the screen)
 ---------------------------------------------------------------------
-Gui.W, Gui.H = 750, 344
+Gui.W, Gui.H, Gui.TOP = 750, 344, 58 -- (TOP = Roblox's own bar: a ScreenGui with IgnoreGuiInset reaches under it)
 function Gui.width(text, font, size)
 	local t = LETTERS[(string.find(tostring(font), "Black") and "900") or (string.find(tostring(font), "Bold") and "700") or "500"]
 	local w = 0
@@ -256,6 +257,14 @@ local function lines(text, font, size, room)
 	end
 	return n
 end
+-- does all of its text show? (a word that has no room is cut off on the phone)
+function Gui.fits(o)
+	local r, room = Gui.rect(o), 0
+	local pad = o:FindFirstChildOfClass("UIPadding")
+	if pad then room = (pad.PaddingLeft.Offset + pad.PaddingRight.Offset) * r.s end
+	if o.TextWrapped then return lines(o.Text, o.Font, o.TextSize * r.s, r.w - room) * o.TextSize * r.s <= r.h + 0.5 end
+	return Gui.width(o.Text, o.Font, o.TextSize * r.s) <= r.w - room + 0.5
+end
 local cache, cacheVersion = {}, -1
 local function child(o, class) return o:FindFirstChildOfClass(class) end
 function Gui.rect(o)
@@ -265,7 +274,8 @@ function Gui.rect(o)
 	local st = STATE[o]
 	local p = st.parent
 	if CLASS[st.class].isa.LayerCollector then
-		r = { x = 0, y = 0, w = Gui.W, h = Gui.H, s = 1 }
+		local over = st.class == "ScreenGui" and o.IgnoreGuiInset and Gui.TOP or 0
+		r = { x = 0, y = -over, w = Gui.W, h = Gui.H + over, s = 1 }
 	elseif not p or not CLASS[st.class].isa.GuiObject then
 		r = { x = 0, y = 0, w = 0, h = 0, s = 1 }
 	else
@@ -300,8 +310,21 @@ function Gui.rect(o)
 			if w / math.max(h, 1e-6) > ar.AspectRatio then w = h * ar.AspectRatio else h = w / ar.AspectRatio end
 		end
 		local x, y = px + pw * pos.X.Scale + pos.X.Offset * q.s - w * anchor.X, py + ph * pos.Y.Scale + pos.Y.Offset * q.s - h * anchor.Y
-		local list = child(p, "UIListLayout")
-		if list then
+		local list, grid = child(p, "UIListLayout"), child(p, "UIGridLayout")
+		if grid then
+			local size, gap = grid.CellSize, grid.CellPadding
+			w, h = pw * size.X.Scale + size.X.Offset * q.s, ph * size.Y.Scale + size.Y.Offset * q.s
+			local gx, gy = pw * gap.X.Scale + gap.X.Offset * q.s, ph * gap.Y.Scale + gap.Y.Offset * q.s
+			local across, n = math.max(1, math.floor((pw + gx) / (w + gx) + 1e-3)), 0 -- (how many are before it)
+			for i, c in ipairs(st.parent and STATE[p].kids or {}) do
+				if c ~= o and CLASS[STATE[c].class].isa.GuiObject and c.Visible then
+					local before = c.LayoutOrder < o.LayoutOrder or c.LayoutOrder == o.LayoutOrder and i < table.find(STATE[p].kids, o)
+					if grid.SortOrder == Enum.SortOrder.Name and c.Name ~= o.Name then before = c.Name < o.Name end
+					if before then n += 1 end
+				end
+			end
+			x, y = px + n % across * (w + gx), py + n // across * (h + gy)
+		elseif list then
 			local rowwise = list.FillDirection == Enum.FillDirection.Horizontal
 			local gap = (list.Padding.Offset * q.s) + list.Padding.Scale * (rowwise and pw or ph)
 			local order = {}

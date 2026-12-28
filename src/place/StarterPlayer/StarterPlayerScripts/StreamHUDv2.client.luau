@@ -326,6 +326,11 @@ local LINES = {
 	aguanta = { "NO LA BAJES NO LA BAJES", "AGUANTAAAA", "one wheel!! 😮", "keep it up keep it up", "sigue sigue sigue 🔥", "míralo nomás 👀", "ya se va a caer jaja", "{me} no la sueltes", "cuántos segundos lleva??" },
 	mortal = { "¡¡DIO LA VUELTA!! 🤯", "BACKFLIP 🤯🤯", "NO MAMES 😱", "{me} ESTÁS LOCO", "eso fue de película 🎬", "W BACKFLIP", "¿¿VIERON ESO??", "CLIP CLIP CLIP", "se me cayó el taco 🌮", "WHAT WAS THAT 💀", "ese vato no le tiene miedo a nada", "OTRA VEZ OTRA VEZ 🔥" },
 	nitro = { "¡¡NITROOOO!! 🔥", "le picó al botón azul 😮", "ZOOOOOM 🚀", "¡VUELA COMPA VUELA!", "eso no es legal jaja", "ya ni se ve 💨", "{me} se te van a caer las placas", "W NITRO", "¿¿a cuánto va??", "saca lumbre por el escape 🔥", "clip it!!", "OTRA VEZ EL NITRO", "bro hit the nitro 💀", "puro modo película 🎬" },
+	-- blue flames (level 3), Chuy's purple ones, and the motorcycle with nitro
+	nitroazul = { "¡¡LUMBRE AZUL!! 🔥", "ese ya trae nitro del bueno 😮", "esa flama azul está bien chida", "blue flames!! 😱", "{me} se te va a derretir el escape", "nivel 3, se nota compa 👀", "ese no es el nitro de a gratis jaja" },
+	nitrochuy = { "¡ES EL DE CHUY! 💜🔥", "lumbre MORADA 😱", "ese lo hizo Chuy en el patio jaja", "{me} se te va a calentar ese nitro", "eso SÍ que no es legal 😂", "purple flames!! 💜", "el casero nunca falla... casi nunca 💀", "que no te vea la policía con ese" },
+	nitromoto = { "¡¡NITRO EN LA MOTO!! 🤯", "¿¿a una moto le puso nitro??", "AGÁRRATE COMPA", "{me} no te vayas a caer 😭", "esa moto parece cohete 🚀", "who puts nitro on a motorcycle 💀", "mi abuelita decía que no, pero dale", "W moto" },
+	paracaidas = { "¡¡TRAE PARACAÍDAS!! 😱", "jajaja le salió paracaídas como a los dragsters", "a esa velocidad ya no frena, vuela 🚀", "PARACAÍDAS EN LOS MOCHIS jaja", "{me} eso ya es de profesionales 👏", "he has a PARACHUTE?? 💀", "mi carro no trae de eso 😭", "W paracaídas", "¿eso viene en el paquete? jaja" },
 	choque = { "jajaja F", "se le olvidó el freno 💀", "RIP troca", "L", "eso dolió 😭", "¿quién te enseñó a manejar?", "{me} el seguro no cubre eso", "bro no tiene licencia", "pagas tú eso 💀", "F en el chat", "ayyy cabrón", "that was ROUGH" },
 	rapido = { "va volando 🚀", "pisale pisale", "speed!!", "que no te agarren jaja", "esa troca corre 🔥", "{me} no te mates plebe", "se va a cansar el motor", "ZOOOOM", "así se maneja compa", "dale gas!!" },
 	idle = { "¿y luego?", "haz algo jaja", "aburrido 😴", "¿sigues ahí?", "me voy a otro stream...", "{me} hay que hacer algo mijo", "lag?", "¿se durmió?", "wake up streamer", "😴😴😴", "vamos a la arena!!" },
@@ -731,8 +736,14 @@ remote.OnClientEvent:Connect(function(d)
 		say("mortal", math.random(4, 6))
 		if d.seguidores and d.seguidores > 0 then addChat("⭐", "+" .. d.seguidores .. " seguidores (" .. ((d.vueltas or 1) > 1 and d.vueltas .. " vueltas en el aire" or "mortal") .. ")", GOLD, true) end
 	elseif k == "nitro" then
-		say("nitro", math.random(2, 3))
-		if d.seguidores and d.seguidores > 0 then addChat("⭐", "+" .. d.seguidores .. " seguidores (nitro)", GOLD, true) end
+		local own = {} -- what is special about this one
+		if d.moto then table.insert(own, "nitromoto") end
+		if d.nivel == 4 then table.insert(own, "nitrochuy") elseif d.nivel == 3 then table.insert(own, "nitroazul") end
+		say("nitro", #own > 0 and 1 or math.random(2, 3))
+		if #own > 0 then say(own[math.random(1, #own)], math.random(1, 2)) end
+		if d.seguidores and d.seguidores > 0 then
+			addChat("⭐", "+" .. d.seguidores .. " seguidores (" .. (d.nivel == 4 and "nitro de Chuy" or "nitro nivel " .. (d.nivel or 1)) .. ")", GOLD, true)
+		end
 	elseif k == "choque" then
 		say("choque", math.random(2, 4))
 	elseif k == "donacion" then
@@ -798,6 +809,13 @@ local function cooled(kind, secs)
 	lastKindAt[kind] = t
 	return true
 end
+-- the parachute behind the finish line of the drag strip opened (`vehicle client` counts them)
+player:GetAttributeChangedSignal("Paracaidas"):Connect(function()
+	if cooled("paracaidas", 20) then
+		bump()
+		say("paracaidas", math.random(2, 3), 1)
+	end
+end)
 
 while true do
 	task.wait(0.25)
@@ -821,7 +839,8 @@ while true do
 			-- just got on something
 		elseif seat and lastRide == nil and cooled("ride", 40) then
 			local m = seat.Parent
-			local isMoto = (seat:GetAttribute("IsMoped") or (m and m.Name == "Motoneta")) and true or false
+			-- (every vehicle is "IsMoped"; only the motorcycle has neither of these two)
+			local isMoto = m ~= nil and m:GetAttribute("VehicleKey") == nil and m:GetAttribute("RentalKind") == nil
 			say(isMoto and "moto" or "troca", 1)
 		elseif speed < 1 and now - lastActivity > 25 and math.random() < 0.55 then
 			say("idle")

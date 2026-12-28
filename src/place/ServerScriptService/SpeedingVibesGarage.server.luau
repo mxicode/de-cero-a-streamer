@@ -1,8 +1,10 @@
 --[[
-  DE CERO A STREAMER - Speeding Vibes Garage (server) v5
-  v5: every car comes with nitro from the factory (all but the motorcycle, which has its tricks). The one sold here is a
-      bigger bottle, Chuy's is the strongest. The flames come out of each car's own exhaust (EXHAUSTS); drawing them,
-      and everything else about the nitro, happens on the players' devices (Nitro, Physics and Effects in Vehicle).
+  DE CERO A STREAMER - Speeding Vibes Garage (server) v6
+  v6: every vehicle comes with nitro, the motorcycle too, and the nitro has levels: 1 is the one it comes with, 2 and 3 are
+      sold here, and Chuy's is the strongest. What each level does to each kind of vehicle is in Specs (NITRO), and so are
+      the top speeds and launches they come with (STOCK).
+  v5: every car comes with nitro. The flames come out of each car's own exhaust (EXHAUSTS); drawing them, and everything
+      else about the nitro, happens on the players' devices (Nitro, Physics and Effects in Vehicle).
       The pipes sold here sit on that exhaust (they used to float behind the car).
   v4: new cars: Toro V12, Pony GT3, Resortera, Razer XP, and La Mamalona (was "Raptor") + Mamalona Usada.
       Expensive cars pay more for upgrades (Toro 1.6x, Pony 1.4x, Resortera 0.8x, Razer XP 0.6x).
@@ -21,8 +23,8 @@
   - Upgrades are saved per vehicle and come back every time you take that vehicle out.
   - Feria comes from the Mission System (v4.3+) through ServerStorage > Economia.
 
-  ADDING A NEW CAR LATER: add it to VEHICLES below (key = its VehicleName / RentalKind attribute)
-  with its base speed / accel, a price multiplier, the seconds of its nitro and the upgrades it can take.
+  ADDING A NEW CAR LATER: add it to VEHICLES below (key = its VehicleName / RentalKind attribute) with a price
+  multiplier and the upgrades it can take, to EXHAUSTS, and to STOCK in Specs (top speed, launch, kind of nitro).
 ]]
 
 local Players = game:GetService("Players")
@@ -32,6 +34,7 @@ local DataStoreService = game:GetService("DataStoreService")
 local CollectionService = game:GetService("CollectionService")
 local TweenService = game:GetService("TweenService")
 local RunService = game:GetService("RunService")
+local Specs = require(ReplicatedStorage:WaitForChild("Shared"):WaitForChild("Vehicle"):WaitForChild("Specs"))
 
 ---------------------------------------------------------------------
 -- CATALOG (prices are for the Raptor; other vehicles use their multiplier)
@@ -40,7 +43,8 @@ local ITEMS = {
 	-- performance
 	{ id = "Motor", tab = "perf", name = "Motor", desc = "Más velocidad máxima", levels = { 1500, 4000, 9000 }, speed = { 0.10, 0.20, 0.33 } },
 	{ id = "Turbo", tab = "perf", name = "Turbo", desc = "Arranque más rápido", levels = { 2000, 5000 }, accel = { 0.25, 0.55 } },
-	{ id = "Nitro", tab = "perf", name = "Nitro grande", desc = "Botella más grande que la de fábrica: 5 segundos, empuja más y se llena más rápido", levels = { 6000 } },
+	-- (comes = the levels every vehicle comes with: what is sold here are levels 2 and 3)
+	{ id = "Nitro", tab = "perf", name = "Nitro", desc = "Más velocidad y más tiempo, y se llena más rápido", comes = 1, levels = { 6000, 10000 } },
 	{ id = "Llantas", tab = "perf", name = "Llantas todo terreno", desc = "Más agarre en arena y dunas, gira mejor", levels = { 1500 } },
 	{ id = "Suspension", tab = "perf", name = "Suspensión / lift kit", desc = "Más alta, pasa mejor los brincos", levels = { 2500 } },
 	-- style
@@ -61,14 +65,14 @@ local ITEMS = {
 			{ id = "Rojo", color = { 255, 40, 40 } }, { id = "Morado", color = { 160, 70, 255 } },
 		} },
 	{ id = "Aleron", tab = "style", name = "Alerón", desc = "Alerón negro atrás", levels = { 1000 } },
-	{ id = "Escape", tab = "style", name = "Escape deportivo", desc = "Puntas cromadas en tus escapes, y más flama con el nitro", levels = { 1000 } },
+	{ id = "Escape", tab = "style", name = "Escape deportivo", desc = "Puntas cromadas y más flama con el nitro", levels = { 1000 } },
 	-- Chuy's mods: only at the Los Mochis taller ("only"), marked illegal
-	{ id = "NitroCasero", tab = "chuy", only = "Mochis", ilegal = true, name = "Nitro casero", desc = "Más fuerte que el de agencia, recarga más rápido... pero a veces se calienta el motor", levels = { 7000 } },
+	{ id = "NitroCasero", tab = "chuy", only = "Mochis", ilegal = true, name = "Nitro casero", desc = "El más fuerte y el que más rápido se llena... pero a veces se calienta el motor", levels = { 7000 } },
 	{ id = "EscapeDirecto", tab = "chuy", only = "Mochis", ilegal = true, name = "Escape directo", desc = "Petardea y echa flamazos cuando sueltas el acelerador", levels = { 2000 } },
 	{ id = "Polarizado", tab = "chuy", only = "Mochis", ilegal = true, name = "Polarizado 100%", desc = "Vidrios negros, nadie ve quién maneja", levels = { 1500 } },
-	{ id = "Estrobos", tab = "chuy", only = "Mochis", ilegal = true, name = "Estrobos", desc = "Luces que parpadean rojo, azul y blanco (botón LUCES / tecla L)", levels = { 2000 } },
+	{ id = "Estrobos", tab = "chuy", only = "Mochis", ilegal = true, name = "Estrobos", desc = "Luces roja, azul y blanca (botón LUCES / L)", levels = { 2000 } },
 	{ id = "Corneta", tab = "chuy", only = "Mochis", ilegal = true, name = "Corneta musical", desc = "Toca La Cucaracha (botón CORNETA / tecla H)", levels = { 1500 } },
-	{ id = "Bocinas", tab = "chuy", only = "Mochis", ilegal = true, name = "Bocinas en la caja", desc = "Sonido en la caja de la troca con luces (botón MÚSICA / tecla M)", levels = { 4000 } },
+	{ id = "Bocinas", tab = "chuy", only = "Mochis", ilegal = true, name = "Bocinas en la caja", desc = "Sonido y luces en la caja (botón MÚSICA / M)", levels = { 4000 } },
 }
 -- the songs / sounds (change these IDs to any sound you own or got from the Creator Store)
 local CORNETA_SOUND = "rbxasset://sounds/electronicpingshort.wav" -- one tone, the script plays the melody with it
@@ -81,33 +85,33 @@ local ALL = { "Motor", "Turbo", "Nitro", "Llantas", "Suspension", "Wrap", "Rines
 	"NitroCasero", "EscapeDirecto", "Polarizado", "Estrobos", "Corneta", "Bocinas" }
 local NOBED = {}
 for _, id in ipairs(ALL) do if id ~= "Bocinas" then table.insert(NOBED, id) end end
--- nitro = seconds in the bottle it comes with (none on the motorcycle: it has its tricks, and can buy one)
+-- (their top speed, launch and nitro: Specs)
 local VEHICLES = {
-	{ key = "Raptor", name = "Mamalona", speed = 78, accel = 30, mult = 1.0, lift = 1.0, nitro = 3, items = ALL },
-	{ key = "MamalonaUsada", name = "Mamalona Usada", speed = 70, accel = 27, mult = 1.0, lift = 1.0, nitro = 3, items = ALL },
-	{ key = "Toro", name = "Toro V12", speed = 118, accel = 42, mult = 1.6, lift = 0.4, nitro = 4, items = NOBED },
-	{ key = "Pony", name = "Pony GT3", speed = 104, accel = 38, mult = 1.4, lift = 0.4, nitro = 3.5, items = NOBED },
-	{ key = "Resortera", name = "Resortera", speed = 86, accel = 34, mult = 0.8, lift = 0.5, nitro = 3, items = NOBED },
-	{ key = "RazerXP", name = "Razer XP", speed = 66, accel = 33, mult = 0.6, lift = 0.6, nitro = 3, items = NOBED },
-	{ key = "Moto", name = "Moto", speed = 48, accel = 26, mult = 0.4, lift = 0, items = { "Motor", "Turbo", "Nitro", "Wrap", "Rines", "Neon", "Escape", "NitroCasero", "EscapeDirecto", "Estrobos", "Corneta" } },
-	{ key = "Razer", name = "Razer", speed = 62, accel = 30, mult = 0.6, lift = 0.6, nitro = 3, items = NOBED },
-	{ key = "Canam", name = "Canam", speed = 68, accel = 32, mult = 0.6, lift = 0.6, nitro = 3, items = NOBED },
-	{ key = "Cuatrimoto", name = "Cuatrimoto", speed = 56, accel = 30, mult = 0.6, lift = 0.5, nitro = 3, items = NOBED },
-	{ key = "Arenero", name = "Arenero", speed = 64, accel = 28, mult = 0.6, lift = 0.6, nitro = 3, items = NOBED },
+	{ key = "Raptor", name = "Mamalona", mult = 1.0, lift = 1.0, items = ALL },
+	{ key = "MamalonaUsada", name = "Mamalona Usada", mult = 1.0, lift = 1.0, items = ALL },
+	{ key = "Toro", name = "Toro V12", mult = 1.6, lift = 0.4, items = NOBED },
+	{ key = "Pony", name = "Pony GT3", mult = 1.4, lift = 0.4, items = NOBED },
+	{ key = "Resortera", name = "Resortera", mult = 0.8, lift = 0.5, items = NOBED },
+	{ key = "RazerXP", name = "Razer XP", mult = 0.6, lift = 0.6, items = NOBED },
+	{ key = "Moto", name = "Moto", mult = 0.4, lift = 0, items = { "Motor", "Turbo", "Nitro", "Wrap", "Rines", "Neon", "Escape", "NitroCasero", "EscapeDirecto", "Estrobos", "Corneta" } },
+	{ key = "Razer", name = "Razer", mult = 0.6, lift = 0.6, items = NOBED },
+	{ key = "Canam", name = "Canam", mult = 0.6, lift = 0.6, items = NOBED },
+	{ key = "Cuatrimoto", name = "Cuatrimoto", mult = 0.6, lift = 0.5, items = NOBED },
+	{ key = "Arenero", name = "Arenero", mult = 0.6, lift = 0.6, items = NOBED },
 }
 local VEH = {}
 for _, v in ipairs(VEHICLES) do
 	VEH[v.key] = v
+	v.speed, v.accel = Specs.Stock[v.key].speed, Specs.Stock[v.key].accel
 	v.allowed = {}
 	for _, id in ipairs(v.items) do v.allowed[id] = true end
 end
 local SHOPS = { McAllen = { name = "Speeding Vibes · Garage", mult = 1.0 }, Mochis = { name = "Speeding Vibes · Taller", mult = 0.5 } }
 
--- NITRO: power = how much higher the top speed goes, accel = how much harder the engine pulls, time = seconds in a full
--- bottle, recharge = seconds until it is full again (4 times faster while drifting or flying: see Nitro in Vehicle)
-local FABRICA = { power = 1.35, accel = 2.2, recharge = 20 } -- its time: `nitro` in VEHICLES
-local NITRO = { power = 1.42, accel = 2.4, time = 5, recharge = 16 }
-local CASERO = { power = 1.55, accel = 2.8, time = 4.5, recharge = 12 } -- 1 in 4 full bottles overheats the engine (client)
+-- The nitro it drives with: Chuy's (level 4; now and then it overheats the engine, see the vehicle client), or level 1 and
+-- the ones the shop put on top of it
+local CHUY = 4
+local function nitroLevel(inst) return (inst.NitroCasero or 0) > 0 and CHUY or ITEM.Nitro.comes + (inst.Nitro or 0) end
 -- Where the exhaust of each vehicle ends, seen from its Chassis (x right, y up, z back): the flames come out there, and the
 -- pipes sold here go on it.
 --   wide = how thick it is;  aim = where it points, if not straight back;  pipe = its model shows none, so it gets a short one
@@ -331,8 +335,8 @@ local function apply(model, v, vkey)
 	if not (spec and chassis) then return end
 	-- base numbers (kept the first time)
 	if model:GetAttribute("BaseMaxSpeed") == nil then
-		model:SetAttribute("BaseMaxSpeed", model:GetAttribute("MaxSpeed") or spec.speed)
-		model:SetAttribute("BaseAccel", model:GetAttribute("Accel") or spec.accel)
+		model:SetAttribute("BaseMaxSpeed", spec.speed)
+		model:SetAttribute("BaseAccel", spec.accel)
 		model:SetAttribute("BaseRideHeight", model:GetAttribute("RideHeight") or 1.4)
 	end
 	local inst = v.ilv
@@ -343,11 +347,12 @@ local function apply(model, v, vkey)
 	local lift = (inst.Suspension or 0) > 0 and spec.lift or 0
 	model:SetAttribute("RideHeight", model:GetAttribute("BaseRideHeight") + lift)
 	model:SetAttribute("Grip", (inst.Llantas or 0) > 0 and GRIP or 1)
-	-- the strongest nitro it has: Chuy's, the big bottle, or the one it came with
-	local nitro = (inst.NitroCasero or 0) > 0 and CASERO or (inst.Nitro or 0) > 0 and NITRO or spec.nitro and FABRICA or {}
-	model:SetAttribute("NitroCasero", nitro == CASERO or nil)
+	local nitro = Specs.bottle(vkey, nitroLevel(inst))
+	model:SetAttribute("NitroCasero", nitro.level == CHUY or nil)
+	model:SetAttribute("NitroNivel", nitro.level)
 	model:SetAttribute("NitroAccel", nitro.accel)
-	model:SetAttribute("NitroTime", nitro == FABRICA and spec.nitro or nitro.time)
+	model:SetAttribute("NitroPush", nitro.push)
+	model:SetAttribute("NitroTime", nitro.time)
 	model:SetAttribute("NitroRecharge", nitro.recharge)
 	model:SetAttribute("NitroPower", nitro.power)
 	-- looks
@@ -591,14 +596,14 @@ end
 -- What the shop screen asks for
 ---------------------------------------------------------------------
 local function stateFor(player, shop)
-	local out = { cash = econ("get", player), shop = shop, shopName = (SHOPS[shop] or SHOPS.McAllen).name, vehicles = {}, items = {}, nitro = NITRO, grip = GRIP }
+	local out = { cash = econ("get", player), shop = shop, shopName = (SHOPS[shop] or SHOPS.McAllen).name, vehicles = {}, items = {}, grip = GRIP }
 	for _, it in ipairs(ITEMS) do
 		local opts = nil
 		if it.options then
 			opts = {}
 			for _, o in ipairs(it.options) do table.insert(opts, { id = o.id, color = o.color }) end
 		end
-		table.insert(out.items, { id = it.id, tab = it.tab, name = it.name, desc = it.desc, choice = it.choice, maxLevel = it.levels and #it.levels or 1,
+		table.insert(out.items, { id = it.id, tab = it.tab, name = it.name, desc = it.desc, choice = it.choice, maxLevel = it.levels and #it.levels or 1, comes = it.comes,
 			options = opts, speed = it.speed, accel = it.accel, only = it.only, ilegal = it.ilegal })
 	end
 	for _, spec in ipairs(VEHICLES) do
@@ -612,7 +617,9 @@ local function stateFor(player, shop)
 				for l = 1, #it.levels do prices[id][l] = price(spec.key, id, l, shop) end
 			end
 		end
-		table.insert(out.vehicles, { key = spec.key, name = spec.name, speed = spec.speed, accel = spec.accel, lift = spec.lift, nitro = spec.nitro ~= nil, items = spec.items,
+		local nitro = {}
+		for l = 1, CHUY do nitro[l] = Specs.bottle(spec.key, l) end
+		table.insert(out.vehicles, { key = spec.key, name = spec.name, speed = spec.speed, accel = spec.accel, lift = spec.lift, nitro = nitro, items = spec.items,
 			prices = prices, lv = v.lv, ilv = v.ilv, own = v.own, sel = v.sel, isel = v.isel, pending = pending(v) })
 	end
 	return out
@@ -718,7 +725,7 @@ local function runBay(bay, model, player, key)
 	task.wait(INSTALL_TIME)
 	sparks(bay, false)
 	local names = {}
-	for id, l in pairs(v.lv) do if (v.ilv[id] or 0) ~= l then v.ilv[id] = l; table.insert(names, ITEM[id].name .. ((#(ITEM[id].levels or {}) > 1) and (" " .. l) or "")) end end
+	for id, l in pairs(v.lv) do if (v.ilv[id] or 0) ~= l then v.ilv[id] = l; table.insert(names, ITEM[id].name .. ((#(ITEM[id].levels or {}) > 1) and (" " .. l + (ITEM[id].comes or 0)) or "")) end end
 	for id, s in pairs(v.sel) do if v.isel[id] ~= s then v.isel[id] = s; table.insert(names, ITEM[id].name .. " " .. s) end end
 	for id, s in pairs(v.isel) do if v.sel[id] == nil then v.isel[id] = nil; table.insert(names, "sin " .. ITEM[id].name) end end
 	dirty[player] = true

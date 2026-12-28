@@ -1,8 +1,9 @@
 --[[
-  DE CERO A STREAMER - Car picker (LocalScript) v1.1
+  DE CERO A STREAMER - Car picker (LocalScript) v1.2
   Made by DeCeroAStreamer_CarSetup (StarterPlayer > StarterPlayerScripts > "CarPicker").
   The TROCA button (or /carro in chat) opens this menu. Tap a vehicle to bring it.
 
+  v1.2: says how fast each one is, by itself and with its nitro, in the unit of your gauges.
   v1.1: the X is drawn (phones showed an empty box) and easier to hit; the window is on top of the driving screen.
 ]]
 
@@ -60,12 +61,15 @@ new("UIGridLayout", { CellSize = UDim2.fromOffset(170, 112), CellPadding = UDim2
 local function show(list, free)
 	for _, c in ipairs(grid:GetChildren()) do if c:IsA("GuiObject") then c:Destroy() end end
 	sub.Text = free and "PRUEBA GRATIS: todos los carros disponibles" or "Tus vehículos"
+	local miles = player:GetAttribute("Origin") == "McAllen" -- (like the gauges: Dash)
+	local function shown(speed) return math.floor((speed or 0) * (miles and 0.621 or 1) + 0.5) end
 	for i, v in ipairs(list) do
 		local card = new("TextButton", { LayoutOrder = i, BackgroundColor3 = CARD, AutoButtonColor = true, Text = "" }, grid)
 		corner(card, 10)
 		new("TextLabel", { Position = UDim2.fromOffset(10, 8), Size = UDim2.new(1, -20, 0, 24), BackgroundTransparency = 1, Font = Enum.Font.GothamBlack, TextSize = 18, TextColor3 = WHITE, TextXAlignment = Enum.TextXAlignment.Left, TextScaled = false, Text = v.name }, card)
-		new("TextLabel", { Position = UDim2.fromOffset(10, 34), Size = UDim2.new(1, -20, 0, 18), BackgroundTransparency = 1, Font = Enum.Font.GothamBold, TextSize = 13, TextColor3 = GREY, TextXAlignment = Enum.TextXAlignment.Left, Text = "Velocidad " .. tostring(v.speed) .. "  ·  " .. money(v.price) }, card)
-		new("TextLabel", { Position = UDim2.fromOffset(10, 52), Size = UDim2.new(1, -20, 0, 16), BackgroundTransparency = 1, Font = Enum.Font.Gotham, TextSize = 11, TextColor3 = GREY, TextXAlignment = Enum.TextXAlignment.Left, TextTruncate = Enum.TextTruncate.AtEnd, Text = v.where or "" }, card)
+		new("TextLabel", { Position = UDim2.fromOffset(10, 31), Size = UDim2.new(1, -20, 0, 16), BackgroundTransparency = 1, Font = Enum.Font.GothamBold, TextSize = 13, TextColor3 = WHITE, TextXAlignment = Enum.TextXAlignment.Left, Text = shown(v.speed) .. (miles and " mph" or " km/h") .. "  ·  nitro " .. shown(v.nitro) }, card)
+		new("TextLabel", { Position = UDim2.fromOffset(10, 47), Size = UDim2.new(1, -20, 0, 14), BackgroundTransparency = 1, Font = Enum.Font.GothamBold, TextSize = 12, TextColor3 = GREY, TextXAlignment = Enum.TextXAlignment.Left, Text = money(v.price) }, card)
+		new("TextLabel", { Position = UDim2.fromOffset(10, 60), Size = UDim2.new(1, -20, 0, 14), BackgroundTransparency = 1, Font = Enum.Font.Gotham, TextSize = 11, TextColor3 = GREY, TextXAlignment = Enum.TextXAlignment.Left, TextTruncate = Enum.TextTruncate.AtEnd, Text = v.where or "" }, card)
 		local tag = new("TextLabel", { Position = UDim2.new(0, 10, 1, -36), Size = UDim2.new(1, -20, 0, 28), BackgroundColor3 = v.owned and RED or Color3.fromRGB(60, 60, 70), Font = Enum.Font.GothamBlack, TextSize = 14, TextColor3 = WHITE, Text = v.owned and "SACAR" or "🔒 CÓMPRALO" }, card)
 		corner(tag, 6)
 		card.Activated:Connect(function()

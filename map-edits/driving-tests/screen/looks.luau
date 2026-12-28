@@ -1,6 +1,7 @@
 -- Pictures of the driving screen on many devices:   lune run looks.luau <repo> <out.json> [KEY=VALUE ...]
---   DEVICES=iphone16pro,ipad   STATE=drive,rest,nitro,burn,bike,wheelie,bikenitro,left,big,small,pill,options,clip,clips,menu,mission,walk,store,first   BACK=<picture behind>
+--   DEVICES=iphone16pro,ipad   STATE=drive,rest,nitro,burn,chute,bike,wheelie,bikenitro,left,big,small,pill,options,clip,clips,menu,mission,walk,store,first,garage,chuy,cars   BACK=<picture behind>
 --   CHOICE="tamano=chico;lado=derecha"      what the player picked in the window CONTROLES
+--   NITRO=1..4   the level of the nitro    CAR=Toro   the car in the garage    ORIGIN=Mochis
 -- then:   node draw.js <out.json> <folder> [scale] [font folder]
 local process = require("@lune/process")
 local Stage = require("./stage")
@@ -16,14 +17,30 @@ for name in string.gmatch(OPT.DEVICES or "iphone16pro", "[^,]+") do
 		s.player:SetAttribute("StreamSeguidores", 96)
 		local choice = OPT.CHOICE or CHOICE[state] -- what the player picked in the window CONTROLES, as the server keeps it
 		if choice then s.player:SetAttribute("Controles", choice) end
+		if OPT.ORIGIN then s.player:SetAttribute("Origin", OPT.ORIGIN) end
 		if state == "first" then s.player:SetAttribute("Origin", "") s.player:SetAttribute("Loaded", true) end
 		s:hud("StreamHUDv2", "HUD menu", "CarPicker", "mission hud")
+		local level = tonumber(OPT.NITRO or "1")
+		if state == "garage" or state == "chuy" or state == "cars" then
+			local car = OPT.CAR or "Toro"
+			local lv = { Nitro = level > 1 and math.min(level, 3) - 1 or nil, NitroCasero = level == 4 and 1 or nil }
+			s:shops({ shop = state == "chuy" and "Mochis" or "McAllen", saved = { [car] = { lv = lv, ilv = state == "chuy" and lv or {} } } })
+			if state == "cars" then s.openCars() else
+				local shop = s.openGarage()
+				for _, word in { s.garage.names[car], state == "chuy" and "DE CHUY" or "RENDIMIENTO" } do
+					for _, o in shop:GetDescendants() do if o:IsA("TextButton") and string.sub(o.Text, 1, #word) == word then s:tapOn(o) break end end
+				end
+			end
+			table.insert(out, s:picture(name .. "-" .. state, OPT.BACK))
+			errors += #Gui.errors
+			continue
+		end
 		local bike = state == "bike" or state == "wheelie" or state == "bikenitro"
-		local mods = (state == "nitro" or state == "bikenitro") and { NitroPower = 1.4, NitroTime = 3, Corneta = true, Estrobos = true, Bocinas = true } or {}
-		if state == "burn" then mods = { NitroPower = 1.35, NitroTime = 3.5 } end -- the thumb on NITRO
+		local mods = (state == "nitro" or state == "bikenitro") and { NitroPower = 1.4, NitroTime = 3, NitroNivel = level, Corneta = true, Estrobos = true, Bocinas = true } or {}
+		if state == "burn" or state == "chute" then mods = { NitroPower = 1.35, NitroTime = 3.5, NitroNivel = level } end -- the thumb on NITRO; behind the drag strip
 		local foot = state == "walk" or state == "store" or state == "first"
 		s:drive({ ride = not foot and (bike and "Moto" or "Raptor"), mods = mods,
-			state = state == "burn" and { speed = 137, forward = 137, gear = 6, engine = 6000, throttle = 1, nitro = 1, extra = 1.35 } or state ~= "rest" and { speed = 68, forward = 68, gear = 3, engine = 5200, throttle = 1, tcs = true } or nil })
+			state = state == "burn" and { speed = 137, forward = 137, gear = 6, engine = 6000, throttle = 1, nitro = 1, extra = 1.35 } or state == "chute" and { speed = 171, forward = 171, gear = 5, engine = 3900 } or state ~= "rest" and { speed = 68, forward = 68, gear = 3, engine = 5200, throttle = 1, tcs = true } or nil })
 		Gui.run(30)
 		if state == "clip" or state == "clips" or state == "leftclip" then
 			s.streamRemote.OnClientEvent:Fire({ tipo = "grabar", motivo = "arrancones" })
@@ -45,10 +62,11 @@ for name in string.gmatch(OPT.DEVICES or "iphone16pro", "[^,]+") do
 			end
 			if state == "burn" then
 				Gui.run(0.7)
-				s.streamRemote.OnClientEvent:Fire({ tipo = "nitro", seguidores = 2 })
+				s.streamRemote.OnClientEvent:Fire({ tipo = "nitro", seguidores = 2, nivel = level })
 				Gui.run(0.6)
 			end
-			s:finger(r.Thumb.x + r.Thumb.w * 0.68, r.Steer.y + r.Steer.h / 2)
+			if state == "chute" then s.player:SetAttribute("Paracaidas", 1) Gui.run(1.2) end
+			s:finger(r.Thumb.x + r.Thumb.w * (state == "chute" and 0.5 or 0.68), r.Steer.y + r.Steer.h / 2)
 			Gui.run(0.4)
 		end
 		if state == "mission" then

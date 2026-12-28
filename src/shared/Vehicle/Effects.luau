@@ -376,6 +376,10 @@ end
 function Effects:land(size)
 	self:oneShot(CRASH[math.random(#CRASH)], 0.12 + 0.25 * size, 0.55 + math.random() * 0.1, 120)
 end
+-- a parachute that catches the air (Chute): a deep breath out
+function Effects:chute()
+	self:shoot(Engines.Blow, 3, 0.5)
+end
 
 ---------------------------------------------------------------------
 -- Lamps: brake lights glow when braking, white lamps in reverse
@@ -600,9 +604,19 @@ end
 -- pipes on the model (attachments "Flama" in GarageExtras: their back side points where the gas goes, the attribute Ancho
 -- says how wide the pipe is). What is drawn there exists on this device only. The jet itself is a pair of beams: phones on
 -- low graphics leave out most particles, so those are only the loose bits of fire around it.
+-- Everybody can see the level of a nitro (attribute NitroNivel): each one burns longer, and level 3 burns blue almost to the
+-- tip, as very hot gas does. Whatever Chuy puts in his burns purple.
 ---------------------------------------------------------------------
 local WHITE, PALE, BLUE = Color3.new(1, 1, 1), Color3.fromRGB(190, 220, 255), Color3.fromRGB(70, 135, 255)
 local YELLOW, ORANGE, RED = Color3.fromRGB(255, 214, 130), Color3.fromRGB(255, 150, 56), Color3.fromRGB(255, 84, 24)
+local VIOLET, PINK, ROSE = Color3.fromRGB(160, 64, 255), Color3.fromRGB(255, 96, 226), Color3.fromRGB(255, 206, 250)
+-- by level: how long it is, the colors from the pipe to the tip, the ones of the loose fire and of the burst, and its glow
+local LEVELS = {
+	{ size = 1, body = { { 0, PALE }, { 0.25, BLUE }, { 0.45, BLUE }, { 0.65, ORANGE }, { 1, RED } }, loose = { BLUE, ORANGE, RED }, burst = { YELLOW, ORANGE, RED }, glow = Color3.fromRGB(150, 185, 255) },
+	{ size = 1.2, body = { { 0, PALE }, { 0.3, BLUE }, { 0.58, BLUE }, { 0.78, ORANGE }, { 1, RED } }, loose = { BLUE, ORANGE, RED }, burst = { YELLOW, ORANGE, RED }, glow = Color3.fromRGB(140, 180, 255) },
+	{ size = 1.4, body = { { 0, WHITE }, { 0.25, PALE }, { 0.5, BLUE }, { 0.86, BLUE }, { 1, ORANGE } }, loose = { PALE, BLUE, ORANGE }, burst = { PALE, BLUE, ORANGE }, glow = Color3.fromRGB(120, 170, 255) },
+	{ size = 1.5, body = { { 0, ROSE }, { 0.3, PINK }, { 0.6, VIOLET }, { 1, VIOLET } }, core = { ROSE, PINK }, loose = { ROSE, PINK, VIOLET }, burst = { ROSE, PINK, VIOLET }, glow = Color3.fromRGB(214, 130, 255) },
+}
 local function colors(list)
 	local out = {}
 	for i, k in ipairs(list) do out[i] = ColorSequenceKeypoint.new(k[1], k[2]) end
@@ -638,10 +652,25 @@ local function spot(at, name)
 	a.Parent = at.Parent
 	return a
 end
+-- The shape of one flame, seen from the chassis: `mouth` = the end of its pipe, `wide` = the pipe, `pipes` = how many there
+-- are (a single one gets a bigger flame), `size` = of its level, `road` = how high the road is there (below the chassis: < 0).
+-- Returns how long it is, the way its tip points and how thick it is. The wind takes one that would run into the road and
+-- sweeps it back just above it
+function Effects.lick(mouth, wide, pipes, size, road)
+	local alone = pipes == 1 and 1.25 or 1
+	local thick = wide * alone
+	local long = math.min(4.5, (2.2 + 3 * thick) * alone) * size
+	local back = -mouth.LookVector
+	local low = math.clamp((road + 0.7 - mouth.Position.Y) / long, -1, 0)
+	if back.Y < low then back = Vector3.new(back.X, 0, back.Z).Unit * math.sqrt(1 - low * low) + Vector3.new(0, low, 0) end
+	return long, back, thick
+end
 
 function Effects:pipes()
+	local level = self.model:GetAttribute("NitroNivel") or 1
+	local look = LEVELS[level] or LEVELS[1]
 	if self.fire then
-		local whole = #self.fire > 0
+		local whole = #self.fire > 0 and self.fireLevel == level
 		for _, f in ipairs(self.fire) do whole = whole and f.at:IsDescendantOf(self.model) end
 		if whole then return end -- (the garage builds new ones when it changes something)
 	end
@@ -651,38 +680,48 @@ function Effects:pipes()
 		if d.Name == "Flama" and d:IsA("Attachment") then table.insert(ends, d) end
 	end
 	if #ends == 0 then return end
-	local share, alone = 1 / math.sqrt(#ends), #ends == 1 and 1.25 or 1 -- more pipes, fewer particles each; a single one gets it all
-	self.fire, self.lights, self.heat = {}, {}, 0
+	local share = 1 / math.sqrt(#ends) -- more pipes, fewer particles each
+	local road = -(self.model:GetAttribute("RideHeight") or 1.35) -- (the motorcycle has none)
+	self.fire, self.lights, self.heat, self.fireLevel = {}, {}, 0, level
 	self.tail = Vector3.new(0, math.huge, 0) -- where the flames end, seen from the chassis: lowest and furthest back (for the camera)
 	local left, right = {}, {}
 	for i, at in ipairs(ends) do
-		local w = (at:GetAttribute("Ancho") or 0.5) * alone
-		local f = { at = at, wide = w, long = (2.2 + 3 * w) * alone, seed = i * 7.3 }
+		local mouth = self.chassis.CFrame:ToObjectSpace(at.WorldCFrame)
+		local long, back, w = Effects.lick(mouth, at:GetAttribute("Ancho") or 0.5, #ends, look.size, road)
+		local f = { at = at, wide = w * (0.6 + 0.4 * look.size), long = long, seed = i * 7.3 }
+		f.to = mouth:VectorToObjectSpace(back) -- the way it goes, seen from the pipe
 		f.from, f.mid, f.tip = spot(at, "Dentro"), spot(at, "Medio"), spot(at, "Punta")
 		f.body = jet(f.from, f.tip, "Chorro", 1.6)
-		f.body.Color = colors({ { 0, PALE }, { 0.25, BLUE }, { 0.45, BLUE }, { 0.65, ORANGE }, { 1, RED } })
+		f.body.Color = colors(look.body)
 		f.body.Transparency = keys({ { 0, 0.05 }, { 0.6, 0.15 }, { 1, 0.7 } })
 		f.core = jet(f.from, f.mid, "Nucleo", 2.5)
-		f.core.Color = colors({ { 0, WHITE }, { 0.6, PALE }, { 1, BLUE } })
+		f.core.Color = look.core and colors({ { 0, WHITE }, { 0.6, look.core[1] }, { 1, look.core[2] } }) or colors({ { 0, WHITE }, { 0.6, PALE }, { 1, BLUE } })
 		f.core.Transparency = keys({ { 0, 0 }, { 1, 0.35 } })
 		f.core.ZOffset = 0.05
-		f.loose = flame(at, "Lumbre", 75 * share, { 0.08, 0.16 }, { 18, 28 })
+		-- one that the wind bends leaves the pipe the way the pipe points (a beam's curve follows the X axis of its ends)
+		f.start, f.stop, f.bend = CFrame.identity, CFrame.identity, f.to.Z < 0.998
+		if f.bend then
+			f.start = CFrame.lookAlong(Vector3.zero, Vector3.zAxis) * CFrame.Angles(0, math.pi / 2, 0)
+			f.stop = CFrame.lookAlong(Vector3.zero, f.to) * CFrame.Angles(0, math.pi / 2, 0)
+			f.mouth = spot(at, "Boca")
+			f.mouth.CFrame = at.CFrame * CFrame.lookAlong(Vector3.zero, -f.to)
+		end
+		f.loose = flame(f.mouth or at, "Lumbre", 75 * share, { 0.08, 0.16 }, { 18 * look.size, 28 * look.size })
 		f.loose.SpreadAngle = Vector2.new(4, 4)
 		f.loose.Brightness = 1.6
-		f.loose.Color = colors({ { 0, BLUE }, { 0.45, ORANGE }, { 1, RED } })
+		f.loose.Color = colors({ { 0, look.loose[1] }, { 0.45, look.loose[2] }, { 1, look.loose[3] } })
 		f.loose.Size = keys({ { 0, w * 0.8 }, { 0.5, w * 1.7, w * 0.4 }, { 1, w * 0.7 } })
 		f.loose.Transparency = keys({ { 0, 0.5 }, { 0.5, 0.35 }, { 1, 1 } })
-		f.burst = flame(at, "Flamazo", 20, { 0.12, 0.3 }, { 9, 24 })
+		f.burst = flame(f.mouth or at, "Flamazo", 20, { 0.12, 0.3 }, { 9, 24 })
 		f.burst.SpreadAngle = Vector2.new(14, 14)
 		f.burst.Brightness = 1.8
-		f.burst.Color = colors({ { 0, YELLOW }, { 0.4, ORANGE }, { 1, RED } })
+		f.burst.Color = colors({ { 0, look.burst[1] }, { 0.4, look.burst[2] }, { 1, look.burst[3] } })
 		f.burst.Size = keys({ { 0, w * 1.6 }, { 0.4, w * 3.8, w * 0.8 }, { 1, w * 1.4 } })
 		f.burst.Transparency = keys({ { 0, 0.15 }, { 0.5, 0.45 }, { 1, 1 } })
 		self.fire[i] = f
 		-- (where its light shines from: the middle of the flame)
-		local p = self.chassis.CFrame:PointToObjectSpace((at.WorldCFrame * CFrame.new(0, 0, 0.5 * f.long)).Position)
+		local p, tip = mouth.Position + back * 0.5 * long, mouth.Position + back * 0.9 * long
 		table.insert(p.X < -1 and left or right, p)
-		local tip = self.chassis.CFrame:PointToObjectSpace((at.WorldCFrame * CFrame.new(0, 0, 0.9 * f.long)).Position)
 		self.tail = Vector3.new(0, math.min(self.tail.Y, tip.Y), math.max(self.tail.Z, tip.Z))
 	end
 	-- one light for all of them, or one at each side, so the road and the back of the car glow too
@@ -695,7 +734,7 @@ function Effects:pipes()
 			shine.Position = middle
 			shine.Parent = self.chassis
 			local light = Instance.new("PointLight")
-			light.Color, light.Range, light.Enabled = Color3.fromRGB(150, 185, 255), 12, false
+			light.Color, light.Range, light.Enabled = look.glow, 12 * look.size, false
 			light.Parent = shine
 			table.insert(self.lights, { at = shine, light = light })
 		end
@@ -720,7 +759,11 @@ function Effects:flames(dt, state)
 		local long = f.long * size * (1 + 0.3 * shiver)
 		local wide = f.wide * (0.45 + 0.55 * heat) * (1 + 0.25 * math.noise(now * 23, f.seed + 40))
 		local at = f.at.CFrame
-		f.from.CFrame, f.tip.CFrame, f.mid.CFrame = at * CFrame.new(0, 0, -0.3 * long), at * CFrame.new(0, 0, long), at * CFrame.new(0, 0, 0.5 * long)
+		f.from.CFrame, f.tip.CFrame, f.mid.CFrame = at * (f.start + Vector3.new(0, 0, -0.3 * long)), at * (f.stop + f.to * long), at * (f.stop + f.to * 0.5 * long)
+		if f.bend then
+			f.body.CurveSize0, f.body.CurveSize1 = 0.43 * long, 0.43 * long
+			f.core.CurveSize0, f.core.CurveSize1 = 0.27 * long, 0.27 * long
+		end
 		f.body.Width0, f.body.Width1 = wide * 2.6, wide * 1.7
 		f.core.Width0, f.core.Width1 = wide * 1.6, wide * 1.1
 		local show = heat > 0.02
@@ -734,7 +777,7 @@ end
 
 function Effects:cold()
 	for _, f in ipairs(self.fire or {}) do
-		for _, x in ipairs({ f.body, f.core, f.loose, f.burst, f.from, f.mid, f.tip }) do x:Destroy() end
+		for _, x in ipairs({ f.body, f.core, f.loose, f.burst, f.from, f.mid, f.tip, f.mouth }) do x:Destroy() end
 	end
 	for _, l in ipairs(self.lights or {}) do l.at:Destroy() end
 	self.fire, self.lights, self.heat = nil, nil, 0

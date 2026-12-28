@@ -1,10 +1,10 @@
--- Tests of the driving screen and the clips, on made-up phones:   lune run check.luau <repo> [places|fingers|clips|sizes|letters] [1/4]
--- Runs the game's real scripts (see stage.luau). Prints every problem; the last line says how many. `places` and `fingers`
--- are slow: "1/4" does only the first of four parts, so they can run side by side.
+-- Tests of the driving screen, the clips and the shops, on made-up phones:   lune run check.luau <repo> [places|fingers|clips|sizes|letters|flames|numbers|shops] [1/4]
+-- Runs the game's real scripts (see stage.luau). Prints every problem; the last line says how many. `places`, `fingers` and
+-- `flames` are slow: "1/4" does only the first of four parts, so they can run side by side.
 local process, fs, roblox = require("@lune/process"), require("@lune/fs"), require("@lune/roblox")
 local Stage = require("./stage")
 local Gui = Stage.Gui
-local Vector2, Vector3, CFrame, Enum = roblox.Vector2, roblox.Vector3, roblox.CFrame, roblox.Enum
+local Vector2, Vector3, CFrame, Color3, Enum = roblox.Vector2, roblox.Vector3, roblox.CFrame, roblox.Color3, roblox.Enum
 local ROOT, ONLY = process.args[1], process.args[2]
 local PART, OF = string.match(process.args[3] or "1/1", "(%d+)/(%d+)")
 local turn = 0
@@ -711,11 +711,13 @@ local function clips()
 end
 
 ---------------------------------------------------------------------
--- flames: with the nitro on, the camera shows the fire at the exhaust above the gauges and not behind them
+-- flames: with the nitro on, the camera shows the fire at the exhaust above the gauges and not behind them; behind the
+-- finish line of the drag strip it shows the parachute
 ---------------------------------------------------------------------
 local function flames()
-	-- (attribute HalfLength of each model, and the exhausts from the garage's script)
-	local HALF = { Toro = 5.03, Pony = 5.07, Resortera = 4.97, Raptor = 6.69, RazerXP = 4.25, Razer = 3.5, Canam = 3.9, Arenero = 3.7, Cuatrimoto = 2.1 }
+	-- (attributes HalfLength and RideHeight of each model, and the exhausts from the garage's script)
+	local HALF = { Toro = 5.03, Pony = 5.07, Resortera = 4.97, Raptor = 6.69, RazerXP = 4.25, Razer = 3.5, Canam = 3.9, Arenero = 3.7, Cuatrimoto = 2.1, Moto = 2.1 }
+	local HIGH = { Toro = 1.871, Pony = 1.89, Resortera = 1.905, Raptor = 2.473, RazerXP = 2.026, Razer = 2.3, Canam = 2.1, Arenero = 2.2, Cuatrimoto = 1.8, Moto = 1.35 }
 	local garage = fs.readFile(ROOT .. "/src/place/ServerScriptService/SpeedingVibesGarage.server.luau")
 	local list = assert(string.match(garage, "\nlocal EXHAUSTS = {(.-)\n}\n"), "no EXHAUSTS in the garage")
 	local function vec(text) local x, y, z = string.match(text, "([%-%d%.]+), ([%-%d%.]+), ([%-%d%.]+)") return Vector3.new(tonumber(x), tonumber(y), tonumber(z)) end
@@ -727,10 +729,25 @@ local function flames()
 			table.insert(ends[car], { at = vec(string.match(e, "at = Vector3%.new%((.-)%)")), wide = tonumber(string.match(e, "wide = ([%d%.]+)")), aim = aim and vec(aim).Unit or Vector3.new(0, 0, 1) })
 		end
 	end
-	local tops = {}
-	for car, speed in string.gmatch(garage, 'key = "(%w+)"[^\n]- speed = (%d+)') do tops[car] = tonumber(speed) end
+	-- (the motorcycle's model says where its exhaust ends: PipeAt)
+	local pipe = string.match(fs.readFile(ROOT .. "/map-edits/013_motorcycle/export.luau"), "PipeAt = CFrame%.lookAt(%b())")
+	local from, to = string.match(assert(pipe, "no PipeAt in the motorcycle"), "V(%b()), V(%b())")
+	ends.Moto = { { at = vec(from), wide = 0.3, aim = (vec(from) - vec(to)).Unit } }
+	-- with both of the garage's exhausts, one on the other: longer and thicker (as in its script)
+	local function longer(car)
+		local own, room = ends[car], math.huge
+		for i, e in own do for k = i + 1, #own do room = math.min(room, (e.at - own[k].at).Magnitude) end end
+		local moto, out = car == "Moto", {}
+		for i, e in own do out[i] = { at = e.at + e.aim * (moto and 0.5 or 1), wide = (moto and 0.44 or math.min(e.wide + 0.25, room)) + 0.06, aim = e.aim } end
+		return out
+	end
+	-- how much longer the fire of each level is (LEVELS in Effects)
+	local sizes = {}
+	for size in string.gmatch(string.match(fs.readFile(ROOT .. "/src/shared/Vehicle/Effects.luau"), "\nlocal LEVELS = {(.-)\n}\n") or "", "size = ([%d%.]+)") do table.insert(sizes, tonumber(size)) end
+	ok(#sizes == 4, "the flames have " .. #sizes .. " levels")
 	for car in HALF do ok(ends[car] ~= nil and #ends[car] > 0, "no exhaust for " .. car) end
 	for _, device in Stage.DEVICES do
+		if not mine() then continue end
 		local s = Stage.new(ROOT, device)
 		s:hud("StreamHUDv2", "HUD menu", "CarPicker", "mission hud")
 		s:drive({ ride = "Raptor", mods = { NitroPower = 1.35, NitroTime = 3 } })
@@ -739,17 +756,20 @@ local function flames()
 		local low = dash.y + device.top
 		dash = { x = dash.x + device.left - 3, y = low - 3, w = dash.w + 6, h = dash.h + 6 }
 		ok(near(s.dash:top(), low, 1.5), device.name .. ": the gauges are not where the camera thinks")
-		local Camera = s.real(s.shared.Vehicle.Camera)
-		for car, half in HALF do
-			local e, tail = ends[car], Vector3.new(0, 1e9, 0)
-			local alone = #e == 1 and 1.25 or 1
-			local function long(x) return (2.2 + 3 * x.wide * alone) * alone end -- (as in Effects)
-			for _, x in e do
-				local tip = x.at + x.aim * long(x) * 0.9
+		local Camera, Effects, Specs = s.real(s.shared.Vehicle.Camera), s.real(s.shared.Vehicle.Effects), s.require(s.shared.Vehicle.Specs)
+		for car, half in HALF do for level, size in sizes do for _, pipes in { "", " with the garage's pipes" } do
+			if pipes ~= "" and level > 1 and level < 4 then continue end
+			local e, tail, licks = pipes == "" and ends[car] or longer(car), Vector3.new(0, 1e9, 0), {}
+			local top = Specs.Stock[car].speed * Specs.bottle(car, level).power
+			for i, x in e do
+				local long, back = Effects.lick(CFrame.lookAt(x.at, x.at - x.aim), x.wide, #e, size, -HIGH[car])
+				local tip = x.at + back * long * 0.9
 				tail = Vector3.new(0, math.min(tail.Y, tip.Y), math.max(tail.Z, tip.Z))
+				licks[i] = { at = x.at, step = back * long / 20 }
+				ok(x.at.Y + back.Y * long > -HIGH[car] + 0.3 and math.abs(back.Magnitude - 1) < 1e-3 and back.Z > 0.7, car .. pipes .. " level " .. level .. ": its flames run into the road")
 			end
 			for view = 1, 2 do
-				for _, speed in { 45, 80, tops[car] * 1.35 } do
+				for _, speed in { math.min(45, top), math.min(80, top), top } do
 					local model = { GetAttribute = function(_, n) return n == "HalfLength" and half or nil end }
 					local chassis = { CFrame = CFrame.new(0, 3, 0), Parent = model }
 					local cam = Camera.new()
@@ -757,29 +777,158 @@ local function flames()
 					if view == 2 then cam:next() end
 					local function run(seconds, nitro)
 						for _ = 1, seconds * 60 do
-							cam:update(1 / 60, { vel = Vector3.new(0, 0, -speed), up = Vector3.new(0, 1, 0), forward = speed, latAcc = 0, longAcc = speed <= 80 and 35 * nitro or 0, airTime = 0, nitro = nitro, offroad = 0, steep = 0, ground = Vector3.new(0, 1, 0), tail = tail, low = low },
+							cam:update(1 / 60, { vel = Vector3.new(0, 0, -speed), up = Vector3.new(0, 1, 0), forward = speed, latAcc = 0, longAcc = speed <= 80 and 35 * nitro or 0, airTime = 0, nitro = nitro, level = level, bike = car == "Moto", offroad = 0, steep = 0, ground = Vector3.new(0, 1, 0), tail = tail, low = low },
 								{ yaw = 0, pitch = 0, zoom = 0 })
 						end
 					end
 					run(2, 0) run(0.8, 1)
 					local eye, scale = s.camera.CFrame, device.H / 2 / math.tan(math.rad(s.camera.FieldOfView) / 2)
 					local all, seen = 0, 0
-					for _, x in e do
+					for _, x in licks do
 						for i = 0, 17 do
-							local p = eye:PointToObjectSpace(chassis.CFrame.Position + x.at + x.aim * long(x) * i / 20)
+							local p = eye:PointToObjectSpace(chassis.CFrame.Position + x.at + x.step * i)
 							local px, py = device.W / 2 - p.X / p.Z * scale, device.H / 2 + p.Y / p.Z * scale
 							all += 1
 							if p.Z < -0.5 and px > 0 and px < device.W and py > 0 and py < device.H and not (px > dash.x and px < dash.x + dash.w and py > dash.y and py < dash.y + dash.h) then seen += 1 end
 						end
 					end
-					ok(seen / all >= 0.9, string.format("%s, %s, view %d at %.0f: only %.0f%% of the flames shows", device.name, car, view, speed, seen / all * 100))
+					ok(seen / all >= 0.9, string.format("%s, %s%s level %d, view %d at %.0f: only %.0f%% of the flames shows", device.name, car, pipes, level, view, speed, seen / all * 100))
 				end
+			end
+		end end end
+		-- the parachute: the real one, on a car that comes over the line and is slowed down by it
+		local Chute = s.real(s.shared.Vehicle.Chute)
+		for _, car in { "Toro", "Pony", "Resortera" } do for _, pipes in { "", " with the garage's pipes" } do for view = 1, 2 do for _, speed in { 155, 210, 285 } do
+			local chassis, list = Gui.make("Part", "Chassis"), {}
+			chassis.Parent = s.model -- (the camera lets go of a car that is gone)
+			for _, e in pipes == "" and ends[car] or longer(car) do
+				table.insert(list, setmetatable({ Name = "Flama", IsA = function() return true end }, { __index = function(_, k) return k == "WorldPosition" and chassis.CFrame:PointToWorldSpace(e.at) or nil end }))
+			end
+			local extras = { GetDescendants = function() return list end }
+			local model = { GetAttribute = function(_, n) return n == "HalfLength" and HALF[car] or n == "RideHeight" and HIGH[car] or nil end, FindFirstChild = function(_, n) return n == "GarageExtras" and extras or nil end }
+			local cam, chute = Camera.new(), Chute.new(model, chassis)
+			local x, v, dt = 560, speed, 1 / 60
+			local function put() local at = CFrame.lookAt(Vector3.new(x, 3, 389), Vector3.new(x + 10, 3, 389)) chassis.CFrame, chassis.Position, chassis.AssemblyLinearVelocity = at, at.Position, Vector3.new(v, 0, 0) end
+			put() cam:start(model, chassis) if view == 2 then cam:next() end
+			local frames, sum, least, open, near = 0, 0, 1, 0, 1e9
+			while v > 40 and x < 1020 do
+				local pull = chute:update(dt)
+				cam:update(dt, { vel = chassis.AssemblyLinearVelocity, up = Vector3.new(0, 1, 0), forward = v, latAcc = 0, longAcc = -pull, airTime = 0, nitro = 0, level = 1, bike = false, offroad = 0, steep = 0, ground = Vector3.new(0, 1, 0), chute = chute.tail, low = low },
+					{ yaw = 0, pitch = 0, zoom = 0 })
+				if chute.open and chute.age > 0.35 then
+					local eye, scale = s.camera.CFrame, device.H / 2 / math.tan(math.rad(s.camera.FieldOfView) / 2)
+					local function shows(at)
+						local p = eye:PointToObjectSpace(at)
+						local px, py = device.W / 2 - p.X / p.Z * scale, device.H / 2 + p.Y / p.Z * scale
+						return p.Z < -0.5 and px > 0 and px < device.W and py > 0 and py < device.H and not (px > dash.x and px < dash.x + dash.w and py > dash.y and py < dash.y + dash.h)
+					end
+					local cloth = 0
+					for _, p in chute.panels do if shows(p.CFrame.Position) then cloth += 1 / #chute.panels end end
+					frames, sum, least = frames + 1, sum + cloth, math.min(least, cloth)
+					if chute.age > 0.55 then near = math.min(near, -eye:PointToObjectSpace(chassis.CFrame:PointToWorldSpace(chute.tail)).Z) end
+				end
+				if chute.open then open += 1 end
+				x, v = x + v * dt, v - pull * dt
+				put()
+			end
+			local name = string.format("%s, %s%s view %d at %d", device.name, car, pipes, view, speed)
+			ok(chute.opened == 1 and not chute.open and math.abs(v - 58) < 6, string.format("%s: the parachute opened %d times and left %.0f km/h", name, chute.opened, v))
+			ok(frames > 15, name .. ": the parachute is out for " .. open .. " pictures only")
+			ok(sum / frames >= 0.7 and least >= 0.6, string.format("%s: %.0f%% of the parachute shows, at the worst moment %.0f%%", name, sum / frames * 100, least * 100))
+			ok(near > 7.5, string.format("%s: the parachute is only %.1f studs in front of the camera", name, near))
+			chute:destroy()
+		end end end end
+		scriptErrors()
+	end
+end
+
+---------------------------------------------------------------------
+-- shops: the garage and the car menu say the right levels, speeds and prices, and all of their text shows
+---------------------------------------------------------------------
+local function shops()
+	local Specs = Stage.new(ROOT, Stage.device("iphone16pro"))
+	Specs = Specs.require(Specs.shared.Vehicle.Specs)
+	local function labels(root)
+		for _, o in root:GetDescendants() do
+			if (o:IsA("TextLabel") or o:IsA("TextButton")) and o.Text ~= "" and Gui.shown(o) and o.TextTruncate == Enum.TextTruncate.None then ok(Gui.fits(o), "no room for \"" .. o.Text .. "\"") end
+		end
+	end
+	local function named(root, text) for _, o in root:GetDescendants() do if o:IsA("TextButton") and o.Text == text and Gui.shown(o) then return o end end return nil end
+	local function card(root, name) for _, o in root:GetDescendants() do if o:IsA("TextLabel") and o.Text == name and o.Parent.Parent:IsA("ScrollingFrame") then return o.Parent end end error("no card " .. name) end
+	local function button(c) return c:FindFirstChildOfClass("TextButton") end
+	local function pips(c, color) local n = 0 for _, o in c:GetChildren() do if o.ClassName == "Frame" and o.Size.Y.Offset == 8 and o.BackgroundColor3 == color then n += 1 end end return n end
+	local GREEN, AMBER = Color3.fromRGB(40, 190, 100), Color3.fromRGB(255, 190, 40)
+	local FULL = { Motor = 3, Turbo = 2, Nitro = 2, Llantas = 1, Suspension = 1, Escape = 1 }
+	local HAS = { -- what the player has bought, and what of it is on the vehicle
+		nothing = {}, waiting = { lv = FULL, ilv = {} }, all = { lv = FULL, ilv = FULL },
+		chuy = { lv = { Motor = 3, NitroCasero = 1 }, ilv = { Motor = 3, NitroCasero = 1 } }, ["chuy waiting"] = { lv = { Motor = 3, Nitro = 1, NitroCasero = 1 }, ilv = { Nitro = 1 } },
+	}
+	for _, name in { "iphone16pro", "iphone-se", "android-small", "ipad", "pc" } do
+		for _, origin in { "McAllen", "Mochis" } do
+			for has, saved in HAS do
+				where = "shops, " .. name .. " " .. origin .. " " .. has
+				local s = Stage.new(ROOT, Stage.device(name))
+				s.player:SetAttribute("Origin", origin)
+				local all = {}
+				for key in Specs.Stock do all[key] = { lv = table.clone(saved.lv or {}), ilv = table.clone(saved.ilv or {}) } end
+				s:shops({ saved = all, shop = origin })
+				Gui.run(0.1)
+				local gui = s.openGarage()
+				ok(gui.Enabled, "the garage does not open")
+				local k, per = origin == "McAllen" and 0.621 or 1, origin == "McAllen" and "mph" or "km/h"
+				local function shown(v) return tostring(math.floor(v * k + 0.5)) end
+				for _, v in s.garage.vehicles do
+					s:tapOn(named(gui, v.name) or named(gui, v.name .. "  •"))
+					for _, tab in { "ESTILO", "DE CHUY", "RENDIMIENTO" } do s:tapOn(named(gui, tab)) labels(gui) end
+					-- the numbers on the left: what it does now
+					local texts = {}
+					for _, o in gui:GetDescendants() do if o:IsA("TextLabel") then texts[o.Text] = true end end
+					local lv, ilv = saved.lv or {}, saved.ilv or {}
+					local top = v.speed * (1 + (s.garage.item.Motor.speed[ilv.Motor or 0] or 0))
+					local topThen = v.speed * (1 + (s.garage.item.Motor.speed[lv.Motor or 0] or 0))
+					ok(texts[shown(top) .. (topThen > top and " → " .. shown(topThen) or "") .. " " .. per], v.name .. ": wrong top speed")
+					local level, levelThen = ilv.NitroCasero and 4 or 1 + (ilv.Nitro or 0), lv.NitroCasero and 4 or 1 + (lv.Nitro or 0)
+					local now = level == 4 and "De Chuy" or "Nivel " .. level
+					local more = "+" .. shown(top * (Specs.bottle(v.key, level).power - 1)) .. " " .. per
+					ok(texts[now .. (levelThen > level and " → " .. (levelThen == 4 and "de Chuy" or levelThen) or " · " .. more)], v.name .. ": wrong nitro, should be " .. now)
+					-- the card: green = on the car (level 1 always is), yellow = bought
+					local c = card(gui, "Nitro")
+					ok(pips(c, GREEN) == 1 + (ilv.Nitro or 0) and pips(c, AMBER) == (lv.Nitro or 0) - (ilv.Nitro or 0), v.name .. ": wrong lights on the nitro's card")
+					local text = button(c).Text
+					local nextOne = (lv.Nitro or 0) + 1
+					if nextOne > 2 then ok(text == (ilv.Nitro and "INSTALADO ✓" or "PENDIENTE"), v.name .. ": the button says " .. text)
+					else ok(string.find(text, "Nivel " .. nextOne + 1 .. "  $", 1, true) == 1 and string.find((string.gsub(text, ",", "")), "$" .. s.garage.price(v.key, "Nitro", nextOne, origin), 1, true) ~= nil, v.name .. ": the button says " .. text) end
+				end
+				if has == "nothing" and name == "iphone16pro" then
+					-- buying level 2 of the Toro: two taps, the money goes, it waits for the bay, and there it goes on
+					s:tapOn(named(gui, "Toro V12"))
+					local cash, cost = s.cash, s.garage.price("Toro", "Nitro", 1, origin)
+					s:tapOn(button(card(gui, "Nitro"))) ok(s.cash == cash, "one tap already buys")
+					s:tapOn(button(card(gui, "Nitro"))) ok(s.cash == cash - cost, "two taps do not buy")
+					local toro = s.garage.data[s.player].vehicles.Toro
+					ok(toro.lv.Nitro == 1 and s.garage.pending(toro), "the level that was bought is not waiting")
+					ok(pips(card(gui, "Nitro"), AMBER) == 1 and string.find(button(card(gui, "Nitro")).Text, "Nivel 3", 1, true) == 1, "the card does not show what was bought")
+					labels(gui)
+				end
+				ok(true, "")
+				gui.Enabled = false
+				-- the car menu
+				local menu = s.openCars()
+				ok(menu.Enabled, "the car menu does not open")
+				labels(menu)
+				for _, c in s.carMenu.choices(s.player) do
+					local seen = false
+					local want = shown(Specs.Stock[c.key].speed) .. " " .. per .. "  ·  nitro " .. shown(Specs.Stock[c.key].speed * Specs.bottle(c.key, 1).power)
+					for _, o in menu:GetDescendants() do if o:IsA("TextLabel") and o.Text == want then seen = true end end
+					ok(seen, "the car menu does not say " .. want .. " for the " .. c.name)
+				end
+				scriptErrors()
 			end
 		end
 	end
 end
 
-local PARTS = { letters = letters, places = places, sizes = sizes, fingers = fingers, clips = clips, flames = flames, numbers = numbers }
-for _, name in { "letters", "places", "sizes", "fingers", "clips", "flames", "numbers" } do if not ONLY or ONLY == name then PARTS[name]() end end
+local PARTS = { letters = letters, places = places, sizes = sizes, fingers = fingers, clips = clips, flames = flames, numbers = numbers, shops = shops }
+for _, name in { "letters", "places", "sizes", "fingers", "clips", "flames", "numbers", "shops" } do if not ONLY or ONLY == name then PARTS[name]() end end
 print(string.format("%d checks, %d problems", done, bad))
 if bad > 0 then process.exit(1) end

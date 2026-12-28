@@ -1,5 +1,6 @@
 --[[
-  DE CERO A STREAMER - Raptor (TROCA button) v5 · VEHÍCULOS
+  DE CERO A STREAMER - Raptor (TROCA button) v5.1 · VEHÍCULOS
+  v5.1: the menu shows how fast each one is with its nitro. Top speeds and nitro come from Specs (STOCK, NITRO).
   v5: the TROCA button now opens a menu to pick your vehicle:
       La Mamalona (the old Raptor), Mamalona Usada, Toro V12, Pony GT3, Resortera, Razer XP.
       FREE_CARS = true -> everybody can take every vehicle (testing). Set false at launch: then only
@@ -12,14 +13,14 @@
 
 local FREE_CARS = true -- <<< set to false at launch: then players need to own the vehicle first
 
--- key, template in ServerStorage > Vehicles, name on screen, price at the dealer, where it is sold
+-- key, template in ServerStorage > Vehicles, name on screen, price at the dealer, where it is sold (how fast it is: Specs)
 local CARS = {
-	{ key = "Raptor", template = "OldPickup", name = "La Mamalona", speed = 78, price = 8000, where = "Speeding Vibes McAllen" },
-	{ key = "MamalonaUsada", template = "MamalonaUsada", name = "Mamalona Usada", speed = 70, price = 4500, where = "Taller de Chuy (seminuevos)" },
-	{ key = "Toro", template = "Toro", name = "Toro V12", speed = 118, price = 100000, where = "Speeding Vibes McAllen" },
-	{ key = "Pony", template = "Pony", name = "Pony GT3", speed = 104, price = 40000, where = "Speeding Vibes McAllen" },
-	{ key = "Resortera", template = "Resortera", name = "Resortera", speed = 86, price = 12000, where = "Speeding Vibes McAllen" },
-	{ key = "RazerXP", template = "RazerXP", name = "Razer XP", speed = 66, price = 6000, where = "Speeding Vibes McAllen" },
+	{ key = "Raptor", template = "OldPickup", name = "La Mamalona", price = 8000, where = "Speeding Vibes McAllen" },
+	{ key = "MamalonaUsada", template = "MamalonaUsada", name = "Mamalona Usada", price = 4500, where = "Taller de Chuy (seminuevos)" },
+	{ key = "Toro", template = "Toro", name = "Toro V12", price = 100000, where = "Speeding Vibes McAllen" },
+	{ key = "Pony", template = "Pony", name = "Pony GT3", price = 40000, where = "Speeding Vibes McAllen" },
+	{ key = "Resortera", template = "Resortera", name = "Resortera", price = 12000, where = "Speeding Vibes McAllen" },
+	{ key = "RazerXP", template = "RazerXP", name = "Razer XP", price = 6000, where = "Speeding Vibes McAllen" },
 }
 local CAR = {}
 for _, c in ipairs(CARS) do CAR[c.key] = c end
@@ -28,6 +29,7 @@ local Players = game:GetService("Players")
 local ServerStorage = game:GetService("ServerStorage")
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
 local Workspace = game:GetService("Workspace")
+local Specs = require(ReplicatedStorage:WaitForChild("Shared"):WaitForChild("Vehicle"):WaitForChild("Specs"))
 
 -- open areas used when there is no room around the player (Lote de Trocas of each side, then the highway)
 local FALLBACK = {
@@ -62,7 +64,8 @@ local function choices(player)
 	local out = {}
 	for _, c in ipairs(CARS) do
 		if template(c.key) then
-			table.insert(out, { key = c.key, name = c.name, speed = c.speed, price = c.price, where = c.where, owned = owns(player, c.key) })
+			local top = Specs.Stock[c.key].speed
+			table.insert(out, { key = c.key, name = c.name, speed = top, nitro = top * Specs.bottle(c.key, 1).power, price = c.price, where = c.where, owned = owns(player, c.key) })
 		end
 	end
 	return out

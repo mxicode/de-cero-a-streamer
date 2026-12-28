@@ -47,7 +47,7 @@ function html(n, i) {
   for (const p of screens) {
     const page = await b.newPage({ viewport: { width: p.W, height: p.H }, deviceScaleFactor: +scale });
     const back = p.back && fs.existsSync(p.back) ? `url(data:image/png;base64,${fs.readFileSync(p.back).toString('base64')}) center/cover` : p.back || 'linear-gradient(#5c9be0 0%,#bfdcf2 46%,#8f8a72 47%,#3a3f48 56%,#20242c 100%)';
-    await page.setContent(`<style>${face}</style><body style="margin:0"><div style="position:relative;width:${p.W}px;height:${p.H}px;overflow:hidden;background:${back}">${p.extra || ''}${list(p.layers).map((l, i) => `<div style="position:absolute;left:${p.left || 0}px;top:${p.top || 0}px;width:0;height:0;z-index:${i + 1}">${html({ ...l, x: 0, y: 0 }, 0)}</div>`).join('')}</div>
+    await page.setContent(`<style>${face}</style><body style="margin:0"><div style="position:relative;width:${p.W}px;height:${p.H}px;overflow:hidden;background:${back}">${p.extra || ''}${list(p.layers).map((l, i) => `<div style="position:absolute;left:${p.left || 0}px;top:${p.top || 0}px;width:0;height:0;z-index:${i + 1}">${html({ ...l, x: 0 }, 0)}</div>`).join('')}</div>
 <script>for (const s of document.querySelectorAll('.fit')) { const c = s.firstChild; let z = Math.min(+s.dataset.max, s.clientHeight); const set = () => { s.style.fontSize = z * 0.82 + 'px'; s.style.lineHeight = z + 'px'; }; set(); while (z > 4 && (c.offsetWidth > s.clientWidth + 0.5 || c.offsetHeight > s.clientHeight + 0.5 || c.scrollWidth > s.clientWidth + 0.5)) { z -= 0.5; set(); } }</script>`);
     await page.evaluate(() => document.fonts.ready);
     await page.screenshot({ path: path.join(out, p.name + '.png') });

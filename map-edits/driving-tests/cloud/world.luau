@@ -276,6 +276,15 @@ function World.floor(x, z, from)
 	return r and r.Position.Y or 0, r
 end
 
+-- the drag strip as the server leaves it: without its sand, and with the wall behind its net
+function World.strip()
+	local text = SRC["src/place/ServerScriptService/ArranconesCarrera.server.luau"]
+	local from = string.find(text, "\ndo\n", string.find(text, "-- The dunes were", 1, true), true)
+	SRC.sand = string.sub(text, from, string.find(text, "\nlocal START_X", from, true))
+	World.run("sand", RS)
+	task.wait(0.6)
+end
+
 -- a big empty floor high above the map
 function World.slab()
 	for x = -1, 1 do
@@ -452,7 +461,7 @@ function World.client()
 	World.run("src/place/StarterPlayer/StarterPlayerScripts/vehicle client.client.luau", RS, {
 		['ReplicatedStorage:WaitForChild("VehicleEvent")'] = "MOCK.event",
 		['ReplicatedStorage:WaitForChild("VehicleState", 60)'] = "MOCK.state",
-	}, "MOCK.client = { car = function() return car end, fx = function() return fx end, box = function() return box end, driving = function() return driving end, cam = cam, controls = controls, dash = dash, others = others, screen = screen, options = options, haptics = haptics, toast = toastLabel, getOff = getOff, park = park }")
+	}, "MOCK.client = { car = function() return car end, fx = function() return fx end, chute = function() return chute end, box = function() return box end, driving = function() return driving end, cam = cam, controls = controls, dash = dash, others = others, screen = screen, options = options, haptics = haptics, toast = toastLabel, getOff = getOff, park = park, bottle = function() return bottle end }")
 	return MOCK.client
 end
 
@@ -494,6 +503,7 @@ function World.crowd()
 			if e[1] == "salto" then table.insert(out, "JUMP " .. tostring(e[2]) .. " s")
 			elseif e[1] == "mortal" then table.insert(out, string.format("FLIP x%d %s s", e[3].vueltas, tostring(e[2])))
 			elseif e[1] == "caballito" then table.insert(out, string.format("WHEELIE %s s%s", tostring(e[3].tiempo), e[3].record and " (record)" or ""))
+			elseif e[1] == "nitro" then table.insert(out, "NITRO " .. tostring(e[3].nivel) .. (e[3].moto and " (moto)" or ""))
 			elseif e[1] == "pays" then table.insert(out, "$" .. e[2] .. " (" .. e[3] .. ")")
 			elseif e[1] ~= "hype" and e[1] ~= "grabar" then table.insert(out, e[1]) end
 		end

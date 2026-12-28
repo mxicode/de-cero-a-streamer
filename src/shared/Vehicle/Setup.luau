@@ -259,9 +259,16 @@ function Setup.prepare(model)
 			w.Parent = chassis
 		end
 	end
+	-- top speed and launch: its stock numbers (the garage puts its upgrades on top of them a moment later)
+	local kind = { VehicleKey = model:GetAttribute("VehicleKey"), RentalKind = model:GetAttribute("RentalKind") }
+	local stock = Specs.Stock[Specs.keyOf(kind)]
+	if stock and model:GetAttribute("BaseMaxSpeed") == nil then
+		model:SetAttribute("MaxSpeed", stock.speed)
+		model:SetAttribute("Accel", stock.accel)
+	end
 	-- how far each wheel can hang down: the stream uses it to tell when the vehicle is really flying
 	if plan then
-		local sheet = Specs.forVehicle({ VehicleKey = model:GetAttribute("VehicleKey"), RentalKind = model:GetAttribute("RentalKind") })
+		local sheet = Specs.forVehicle(kind)
 		for _, j in ipairs(model[Rig.FolderName]:GetChildren()) do
 			if j:GetAttribute("Kind") == "wheel" then j:SetAttribute("Hang", (j:GetAttribute("Front") and sheet.front or sheet.rear).droop) end
 		end

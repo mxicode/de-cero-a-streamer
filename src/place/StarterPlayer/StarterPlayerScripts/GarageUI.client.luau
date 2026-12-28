@@ -1,5 +1,6 @@
 --[[
-  DE CERO A STREAMER - Speeding Vibes Garage shop screen (LocalScript) v2
+  DE CERO A STREAMER - Speeding Vibes Garage shop screen (LocalScript) v2.2
+  v2.2: the levels of the nitro, and what each one does to the vehicle on the screen. Speeds in the unit of your gauges.
   v2.1: NITRO says which bottle a vehicle has (every car comes with one now).
   v2: third tab DE CHUY (mods only sold at the Los Mochis taller, marked ILEGAL).
   Made by DeCeroAStreamer_GarageSetup (it goes in StarterPlayer > StarterPlayerScripts as "GarageUI").
@@ -103,7 +104,7 @@ local statRows = {}
 local function statRow(i, name)
 	local y = 40 + (i - 1) * 46
 	text(stats, name, Enum.Font.GothamBold, 13, UDim2.fromOffset(12, y), UDim2.fromOffset(120, 16), GREY)
-	local val = text(stats, "", Enum.Font.GothamBold, 13, UDim2.fromOffset(100, y), UDim2.fromOffset(120, 16), WHITE, Enum.TextXAlignment.Right)
+	local val = text(stats, "", Enum.Font.GothamBold, 13, UDim2.fromOffset(60, y), UDim2.fromOffset(160, 16), WHITE, Enum.TextXAlignment.Right)
 	local bg = new("Frame", { Position = UDim2.fromOffset(12, y + 20), Size = UDim2.fromOffset(208, 10), BackgroundColor3 = CARD2, BorderSizePixel = 0 }, stats)
 	corner(bg, 5)
 	local after = new("Frame", { Size = UDim2.fromScale(0, 1), BackgroundColor3 = AMBER, BorderSizePixel = 0 }, bg)
@@ -152,6 +153,13 @@ local function setMsg(t, color)
 	msg.TextColor3 = color or WHITE
 end
 
+-- speeds in what the player's gauges say (Dash): miles for those from McAllen
+local function unit()
+	if player:GetAttribute("Origin") == "McAllen" then return 0.621, "mph" end
+	return 1, "km/h"
+end
+
+local CHUY = 4 -- the level of his nitro: 1 comes with every vehicle, 2 and 3 are sold here
 local function statsFor(v, useOwned)
 	local lv = useOwned and v.lv or v.ilv
 	local m = item("Motor").speed[lv.Motor or 0] or 0
@@ -161,9 +169,13 @@ local function statsFor(v, useOwned)
 		accel = v.accel * (1 + t),
 		grip = (lv.Llantas or 0) > 0 and state.grip or 1,
 		lift = (lv.Suspension or 0) > 0 and v.lift or 0,
-		-- 0 none, 1 the one it came with, 2 the big bottle, 3 Chuy's
-		nitro = (lv.NitroCasero or 0) > 0 and 3 or (lv.Nitro or 0) > 0 and 2 or v.nitro and 1 or 0,
+		nitro = (lv.NitroCasero or 0) > 0 and CHUY or item("Nitro").comes + (lv.Nitro or 0),
 	}
+end
+-- what this level of nitro adds to the top speed it has
+local function nitroGain(v, level, speed)
+	local k, per = unit()
+	return "+" .. math.floor(speed * (v.nitro[level].power - 1) * k + 0.5) .. " " .. per
 end
 local function drawStats(v)
 	statTitle.Text = string.upper(v.name)
@@ -174,12 +186,13 @@ local function drawStats(v)
 		r.after.Size = UDim2.fromScale(math.clamp(after / maxv, 0, 1), 1)
 		r.val.Text = shown
 	end
-	set("VELOCIDAD", a.speed, b.speed, 110, math.floor(a.speed + 0.5) .. (b.speed > a.speed + 0.5 and (" → " .. math.floor(b.speed + 0.5)) or "") .. " km/h")
-	set("ARRANQUE", a.accel, b.accel, 50, math.floor(a.accel + 0.5) .. (b.accel > a.accel + 0.5 and (" → " .. math.floor(b.accel + 0.5)) or ""))
+	local k, per = unit()
+	set("VELOCIDAD", a.speed, b.speed, 195, math.floor(a.speed * k + 0.5) .. (b.speed > a.speed + 0.5 and (" → " .. math.floor(b.speed * k + 0.5)) or "") .. " " .. per)
+	set("ARRANQUE", a.accel, b.accel, 72, math.floor(a.accel + 0.5) .. (b.accel > a.accel + 0.5 and (" → " .. math.floor(b.accel + 0.5)) or ""))
 	set("AGARRE", a.grip, b.grip, 1.3, (a.grip > 1 and "Todo terreno" or "Normal") .. ((b.grip > a.grip) and " → TT" or ""))
 	set("ALTURA", 1 + a.lift, 1 + b.lift, 2.1, (a.lift > 0 and "Levantada" or "Normal") .. ((b.lift > a.lift) and " → Lift" or ""))
-	local bottles = { [0] = "No", "De fábrica", "Grande", "De Chuy" }
-	set("NITRO", a.nitro, b.nitro, 3, b.nitro > a.nitro and ((a.nitro == 1 and "Fábrica" or bottles[a.nitro]) .. " → " .. bottles[b.nitro]) or bottles[a.nitro])
+	local now = a.nitro == CHUY and "De Chuy" or "Nivel " .. a.nitro
+	set("NITRO", a.nitro, b.nitro, CHUY, now .. (b.nitro > a.nitro and " → " .. (b.nitro == CHUY and "de Chuy" or b.nitro) or " · " .. nitroGain(v, a.nitro, a.speed)))
 end
 
 local draw -- forward
@@ -212,8 +225,16 @@ local function levelCard(v, it, order)
 	local card = new("Frame", { Size = UDim2.new(1, -10, 0, 70), BackgroundColor3 = CARD, LayoutOrder = order }, list)
 	corner(card, 10)
 	text(card, it.name, Enum.Font.GothamBlack, 16, UDim2.fromOffset(12, 6), UDim2.new(1, -170, 0, 22))
-	text(card, it.desc, Enum.Font.Gotham, 13, UDim2.fromOffset(12, 28), UDim2.new(1, -170, 0, 18), GREY)
 	local owned, inst = v.lv[it.id] or 0, v.ilv[it.id] or 0
+	local comes = it.comes or 0 -- levels it came with: they are not for sale, but they count
+	-- the nitro says what the next level does to this vehicle
+	local desc = it.desc
+	if it.id == "Nitro" or it.id == "NitroCasero" then
+		local level = it.id == "NitroCasero" and CHUY or comes + math.min(owned + 1, it.maxLevel)
+		local n, gain = v.nitro[level], nitroGain(v, level, statsFor(v, true).speed)
+		desc = level == CHUY and string.format("%s por %g s, pero a veces se calienta", gain, n.time) or string.format("Nivel %d: %s por %g s, se llena en %d s", level, gain, n.time, n.recharge)
+	end
+	text(card, desc, Enum.Font.Gotham, 13, UDim2.fromOffset(12, 28), UDim2.new(1, -170, 0, 18), GREY)
 	if it.ilegal then
 		local badge = text(card, "ILEGAL", Enum.Font.GothamBlack, 11, UDim2.new(1, -214, 0, 8), UDim2.fromOffset(52, 16), WHITE, Enum.TextXAlignment.Center)
 		badge.BackgroundTransparency = 0
@@ -221,8 +242,8 @@ local function levelCard(v, it, order)
 		corner(badge, 4)
 	end
 	-- level pips
-	for l = 1, it.maxLevel do
-		local col = (l <= inst) and GREEN or ((l <= owned) and AMBER or CARD2)
+	for l = 1, comes + it.maxLevel do
+		local col = (l <= comes + inst) and GREEN or ((l <= comes + owned) and AMBER or CARD2)
 		local pip = new("Frame", { Position = UDim2.fromOffset(12 + (l - 1) * 30, 52), Size = UDim2.fromOffset(24, 8), BackgroundColor3 = col, BorderSizePixel = 0 }, card)
 		corner(pip, 4)
 	end
@@ -244,10 +265,10 @@ local function levelCard(v, it, order)
 		end
 	else
 		local cost = v.prices[it.id][owned + 1]
-		btn.Text = (it.maxLevel > 1 and ("Nivel " .. (owned + 1) .. "  ") or "") .. money(cost)
+		btn.Text = (it.maxLevel > 1 and ("Nivel " .. (comes + owned + 1) .. "  ") or "") .. money(cost)
 		btn.BackgroundColor3 = (state.cash or 0) >= cost and GREEN or CARD2
 		btn.Activated:Connect(function()
-			local label = it.name .. (it.maxLevel > 1 and (" nivel " .. (owned + 1)) or "")
+			local label = it.name .. (it.maxLevel > 1 and (" nivel " .. (comes + owned + 1)) or "")
 			tryBuy(v.key .. it.id .. (owned + 1), label, cost, function() call("buy", v.key, it.id) end)
 		end)
 	end
@@ -296,7 +317,7 @@ draw = function()
 	-- vehicle chips
 	for _, c in ipairs(vRow:GetChildren()) do if c:IsA("GuiObject") then c:Destroy() end end
 	for i, v in ipairs(state.vehicles) do
-		local b = new("TextButton", { Size = UDim2.fromOffset(112, 38), LayoutOrder = i, BackgroundColor3 = (v.key == curV) and RED or CARD2,
+		local b = new("TextButton", { Size = UDim2.fromOffset(math.max(112, 34 + 9 * #v.name), 38), LayoutOrder = i, BackgroundColor3 = (v.key == curV) and RED or CARD2,
 			Text = v.name .. (v.pending and "  •" or ""), Font = Enum.Font.GothamBlack, TextSize = 15, TextColor3 = v.pending and AMBER or WHITE }, vRow)
 		if v.key == curV then b.TextColor3 = WHITE end
 		corner(b, 8)

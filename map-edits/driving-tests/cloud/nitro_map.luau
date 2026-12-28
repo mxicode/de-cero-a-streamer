@@ -4,13 +4,7 @@
 World.run("src/place/ServerScriptService/SpeedingVibesGarage.server.luau", game:GetService("ServerScriptService"), {}, "MOCK.garage = { apply = apply, key = vehicleKey, vehicles = VEH }")
 local G = MOCK.garage
 local client = World.client()
-do -- the drag strip without its sand, and with the wall behind its net
-	local text = SRC["src/place/ServerScriptService/ArranconesCarrera.server.luau"]
-	local from = string.find(text, "\ndo\n", string.find(text, "-- The dunes were", 1, true), true)
-	SRC.sand = string.sub(text, from, string.find(text, "\nlocal START_X", from, true))
-	World.run("sand", RS)
-	task.wait(0.6)
-end
+World.strip()
 local parts = {}
 for name, level in string.gmatch(OPT.WITH or "", "(%a+)(%d)") do parts[name] = tonumber(level) end
 local nitro, pad = false, World.pad
@@ -42,6 +36,7 @@ for _, kind in string.split(OPT.CARS or "Toro", ",") do
 	local car = client.car()
 	local trap = car.sim.forward
 	local far, slow, high = 0, nil, 0
+	local chute = client.chute()
 	for _ = 1, math.floor((tonumber(OPT.LATE) or 0) * 60) do
 		World.pad(0, 1, 0) World.step(1 / 60)
 		far, high = math.max(far, car.chassis.Position.X), math.max(high, car.chassis.Position.Y)
@@ -53,7 +48,7 @@ for _, kind in string.split(OPT.CARS or "Toro", ",") do
 		if not slow and car.sim.speed < 2 then slow = i / 60 end
 	end
 	local p = car.chassis.Position
-	print(string.format("== %s, top speed %d: strip %s in %.2f s, %.0f km/h at META; brakes: stops in %s s at x %.0f (z %.0f, y %.1f), furthest x %.0f, highest %.1f, upright %.2f; hits %s", kind, model:GetAttribute("MaxSpeed"), how, t, trap, slow and string.format("%.1f", slow) or "-", p.X, p.Z, p.Y, far, high, car.chassis.CFrame.UpVector.Y, touched()))
+	print(string.format("== %s, top speed %d: strip %s in %.2f s, %.0f km/h at META%s; brakes: stops in %s s at x %.0f (z %.0f, y %.1f), furthest x %.0f, highest %.1f, upright %.2f; hits %s", kind, model:GetAttribute("MaxSpeed"), how, t, trap, chute.opened > 0 and ", parachute" or "", slow and string.format("%.1f", slow) or "-", p.X, p.Z, p.Y, far, high, car.chassis.CFrame.UpVector.Y, touched()))
 	away(model)
 	if OPT.LATE then continue end
 	-- the big ramp, already at top speed when the nitro opens
