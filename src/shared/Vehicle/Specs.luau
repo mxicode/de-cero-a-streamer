@@ -270,10 +270,12 @@ end
 
 -- STOCK: the numbers a vehicle comes with. The menus show them and the garage's upgrades go on top of them.
 --   speed = top speed (studs/s = km/h), accel = launch, nitro = the kind of nitro it takes (NITRO)
+--   climb = { speed, accel }: up a mountain it has the gears and the pull of a car like that (its low range). More would only
+--           spin the wheels and make it hop at the foot of every steep wall
 local STOCK = {
-	Toro = { speed = 145, accel = 46, nitro = "super" },
-	Pony = { speed = 122, accel = 40, nitro = "sport" },
-	Resortera = { speed = 100, accel = 38, nitro = "sling" },
+	Toro = { speed = 145, accel = 46, nitro = "super", climb = { 118, 42 } },
+	Pony = { speed = 122, accel = 40, nitro = "sport", climb = { 104, 38 } },
+	Resortera = { speed = 100, accel = 38, nitro = "sling", climb = { 86, 34 } },
 	Raptor = { speed = 78, accel = 30, nitro = "truck" },
 	MamalonaUsada = { speed = 70, accel = 27, nitro = "truck" },
 	RazerXP = { speed = 66, accel = 33, nitro = "offroad" },
@@ -320,6 +322,7 @@ function Specs.forVehicle(attr)
 	s.key = V[key] and key or "RazerXP"
 	s.maxSpeed = attr.MaxSpeed or (stock and stock.speed) or 60
 	s.accel = attr.Accel or (stock and stock.accel) or 28
+	s.low = stock and stock.climb and { gear = stock.climb[1] / stock.speed, pull = stock.climb[2] / stock.accel } or nil
 	s.grip = attr.Grip or 1
 	local base = attr.BaseRideHeight
 	s.lift = (base and attr.RideHeight) and math.max(0, attr.RideHeight - base) or 0

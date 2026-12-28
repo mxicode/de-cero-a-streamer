@@ -108,11 +108,12 @@ function Physics.new(spec, wheels, shell)
 	self.reverseHold, self.stopping = 0, false
 	self.nitro, self.drift, self.airTime, self.fresh = 0, 0, 0, true
 	self.nitroPower, self.nitroAccel, self.nitroPush, self.sag = 1, 1, 0, 0
+	self.range, self.pull = 1, 1                      -- climbing: how much shorter the gears are (low range), how much of its pull the engine gives
 	self.reach, self.extra, self.long = 0, 1, 1       -- nitro: how open the speed limit is (0..1), how much higher that makes it, how much longer the gears are
 	-- the driver in a slide (only vehicles with a `slide` part in their sheet)
 	self.pilot = { mix = 0, feet = 0, want = 0, aim = 0, aimRate = 0, side = 0, loss = 0, loose = 0, speedAsked = 0, angle = 0, rim = 0, over = 0, yank = 0, held = false, donut = false, pulled = false, more = 0, spin = 1, dig = 0, foot = 0, brake = 0, melt = 0, late = 0, keep = 0 }
 	-- steep ground (only vehicles with a `climb` part in their sheet)
-	self.climb = { n = WORLD_UP, turn = ZERO, steep = 0, dig = 0, still = 0, wall = 0, bite = 0, rough = 0, hold = 0, extra = 0, away = 0, down = 0, normal = WORLD_UP, face = false, alert = 0, near = false, grope = 0 }
+	self.climb = { n = WORLD_UP, turn = ZERO, steep = 0, dig = 0, still = 0, wall = 0, bite = 0, rough = 0, hold = 0, extra = 0, away = 0, down = 0, normal = WORLD_UP, face = false, alert = 0, near = false, grope = 0, low = 0 }
 	-- tricks (only vehicles with a `trick` part in their sheet)
 	self.trick = { mode = nil, mix = 0, angle = 0, rate = 0, n = WORLD_UP, wild = false, time = 0, flying = false, left = 0, turns = 1, wait = 0, land = 0, landN = WORLD_UP, look = 0, axis = vec(1, 0, 0), flips = 0 }
 	self.throttle, self.brake, self.hand, self.burn = 0, 0, 0, false
@@ -242,7 +243,8 @@ function Physics:tune(spec)
 	local a1 = spec.accel * spec.power
 	self.launchCap = spec.accel * spec.launch
 	self.peakTorque = a1 * R / (self.gearRatio[1] * eff)
-	self.engineJ = 0.16 * R * R / (self.gearRatio[1] ^ 2)
+	self.flywheel = 0.16 * R * R / (self.gearRatio[1] ^ 2)
+	self.engineJ = self.flywheel * self.range * self.range
 	self.engineDrag = self.peakTorque * (spec.engineBrake or 0.22)
 	self.clutchMax = self.peakTorque * 2.2
 	local topThrust = self.peakTorque * tq * self.topThrustRatio * eff / R
@@ -283,10 +285,12 @@ function Physics:reset()
 	self.steer, self.lean, self.drift, self.airTime, self.cut = 0, 0, 0, 0, 1
 	self.level, self.upright = WORLD_UP, 1
 	self.nitro, self.reach, self.extra, self.long, self.sag = 0, 0, 1, 1, 0
+	self.range, self.pull = 1, 1
 	local p = self.pilot
 	p.mix, p.feet, p.want, p.aim, p.aimRate, p.side, p.loss, p.angle, p.rim, p.over, p.yank, p.held, p.more, p.dig, p.foot, p.brake, p.melt, p.late, p.keep = 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, false, 0, 0, 0, 0, 0, 0, 0
 	local k = self.climb
 	k.n, k.turn, k.steep, k.dig, k.still, k.wall, k.bite, k.rough, k.hold, k.extra, k.away, k.down, k.face = self.up, ZERO, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, false
+	k.low = 0
 	k.alert, k.near, k.grope = 25, false, 0
 	local t = self.trick
 	t.mode, t.mix, t.angle, t.rate, t.n, t.time, t.flying = nil, 0, 0, 0, WORLD_UP, 0, true
@@ -358,7 +362,7 @@ function Physics:ratio()
 	if self.gear == -1 then return -self.reverseRatio end
 	if self.gear == 0 then return 0 end
 	if self.spec.gearbox == "CVT" then r = self.cvt else r = self.gearRatio[self.gear] end
-	return r / self.long
+	return r / (self.long * self.range)
 end
 
 function Physics:rpm() return self.engine * RPM end
@@ -376,17 +380,18 @@ local function engineTorque(self, throttle)
 	-- fuel cut at the redline
 	if x > 1 then t = t * clamp(1 - (x - 1) * 40, 0, 1) end
 	local boost = 1 + self.nitro * (self.nitroAccel - 1)
-	local full = t * boost * self.peakTorque * (self.limp and 0.5 or 1)
+	local torque = self.peakTorque * self.pull * self.range
+	local full = t * boost * torque * (self.limp and 0.5 or 1)
 	if not self.burn then
 		-- low gears push harder than the tires can take: hold the torque back
-		full = min(full, self.launchCap * boost * self.driveRadius / (max(abs(self:ratio()), 0.1) * self.eff))
+		full = min(full, self.launchCap * self.pull * boost * self.driveRadius / (max(abs(self:ratio()), 0.1) * self.eff))
 	end
 	if self.burn then full *= self.spec.burnPower end
 	local drive = throttle * full
-	local dragT = (1 - throttle) * self.engineDrag * (0.35 + 0.65 * x)
+	local dragT = (1 - throttle) * self.engineDrag * self.pull * self.range * (0.35 + 0.65 * x)
 	-- idle control keeps it from stalling
 	if self.engine < self.idle then
-		drive = max(drive, self.peakTorque * clamp((self.idle - self.engine) / (self.idle * 0.15), 0, 1) * 0.5)
+		drive = max(drive, torque * clamp((self.idle - self.engine) / (self.idle * 0.15), 0, 1) * 0.5)
 		dragT = 0
 	end
 	return drive - dragT
@@ -411,7 +416,7 @@ local function chooseGear(self, dt, forward, input)
 	local p = self.pilot
 	if p.feet > 0.4 and p.rim > 0 and not input.manual then
 		-- sliding on the power: the engine sits high in its revs at the wheel speed the slide needs
-		local rim = p.rim / R / self.long
+		local rim = p.rim / R / (self.long * self.range)
 		if spec.gearbox == "CVT" then
 			self.cvt += (clamp(self.redline * 0.9 / rim, self.cvtHigh * 0.7, self.cvtLow) - self.cvt) * min(1, dt * 9)
 			return
@@ -441,7 +446,7 @@ local function chooseGear(self, dt, forward, input)
 		-- belt drive: hold the engine where the driver's foot asks and let the ratio follow the speed
 		local want = self.redline * (0.42 + 0.53 * self.throttle)
 		if self.nitro > 0 then want = self.redline * 0.96 end
-		local v = max(abs(forward), 2) / self.long
+		local v = max(abs(forward), 2) / (self.long * self.range)
 		-- (in a slide the belt may follow the spinning wheel, so there is power left to keep it spinning)
 		if p.mix > 0 and spec.slide.rev then v = clamp(self.driven[1].omega * R, v, v * (1 + spec.slide.rev * p.mix)) end
 		local r = clamp(want * R / v, self.cvtHigh, self.cvtLow)
@@ -470,7 +475,7 @@ local function chooseGear(self, dt, forward, input)
 		if to ~= self.gear and self.sinceShift > 0.25 then shift(to, spec.shiftTime) end
 		return
 	end
-	local road = max(forward, 0) / R / self.long     -- wheel speed from the road, so wheelspin does not cause shifts
+	local road = max(forward, 0) / R / (self.long * self.range) -- wheel speed from the road, so wheelspin does not cause shifts
 	local here = road * self.gearRatio[self.gear] / self.redline
 	local up = 0.55 + 0.42 * self.throttle
 	if self.gear < n and here > up and self.sinceShift > 0.18 and self.throttle > 0.05 then
@@ -1139,6 +1144,16 @@ local function planClimb(self, dt, gas, hand, speed)
 	k.still = stuck and k.still + dt or 0
 	k.dig = approach(k.dig, k.still > 0.25 and 1 or 0, dt * (stuck and 2 or hand > 0.1 and 4 or 0.3 + 2.5 * smooth(c.crawl, c.crawl * 2, speed)))
 	k.bite = max(k.steep, k.dig)
+	-- low range (only cars that got faster gears than a mountain can use: `low`). In before it gets steep, and it stays in over a hop
+	local low = self.spec.low
+	if low then
+		local into = k.dig
+		if wild > 0 then into = max(into, max(smooth(8, 18, angle), smooth(0.02, 0.2, lifted)) * (1 - smooth(c.fast, c.fast + 25, speed)))
+		elseif near == 0 and k.away < 1 then into = max(into, k.low) end
+		k.low = approach(k.low, into, dt * (into > k.low and 12 or 2))
+		self.range, self.pull = 1 + (low.gear - 1) * k.low, 1 + (low.pull - 1) * k.low
+		self.engineJ = self.flywheel * self.range * self.range
+	end
 	-- slowly against a wall, on the gas
 	k.wall = approach(k.wall, (k.face and gas > 0.3 and speed < c.crawl * 2) and 1 or 0, dt * 5)
 	-- uneven ground at climbing speed: springs squeezed very differently, or a tire in the air
@@ -1551,7 +1566,7 @@ function Physics:step(dt, input)
 			self.twist = 0
 		else
 			local gs = wheelSpeed * ratio
-			local cap = self.clutchMax * (1 + self.nitro * (self.nitroAccel - 1))
+			local cap = self.clutchMax * self.pull * self.range * (1 + self.nitro * (self.nitroAccel - 1))
 			-- pulling away: the clutch slips so the engine stays in its power
 			local bite = self.idle + (self.launchRpm - self.idle) * throttle
 			if gs < bite then

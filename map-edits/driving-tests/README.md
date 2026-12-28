@@ -161,6 +161,9 @@ everything else that is built works as if the table weren't there, and vehicles 
 - On uneven ground, where the springs are squeezed very differently or a tire hangs in the air, the wheels turn together
   too and may spin. Otherwise traction control cuts the engine at every bump.
 - Gas on and still not moving: after a moment it digs in harder until it moves.
+- A car that got faster than a mountain can use (Toro, Pony, slingshot) climbs with shorter gears and less pull, those of `climb`
+  in its line of `STOCK`. Without that it spins its wheels at the foot of a steep wall and hops there: in version 187 the Toro
+  failed on 6 of 20 ways up the Cerro until it got this. Everywhere else that code does nothing.
 
 | In `climb` | What it does |
 |---|---|
@@ -180,7 +183,10 @@ everything else that is built works as if the table weren't there, and vehicles 
 
 After a change run `cloud/climb.luau` for that vehicle on the Cerro, the sierra and the dunes, stock and with `UP=full`, and
 `smoke.luau`. `over` = it got to the other side; `SLOW` with a hard crash at the end usually means that it went over and hit a
-building or a post at the bottom (`KNOCKS=1` says which). The sierra from behind (`HILL=Back`) is a cliff: the off-roaders get
+building or a post at the bottom (`KNOCKS=1` says which). One path says little: a few studs further it can end differently. So
+compare a whole grid (`FROM=` with a dozen or more places) with the same grid in the live version. Leave out the ways where
+something built stands: the Cerro from 180, 195, 255, 270 and 285, the sierra at x -645 and from -425 to -365 (tree, plaza), the
+dunes at z 264 to 290. The sierra from behind (`HILL=Back`) is a cliff: the off-roaders get
 up most of it, the cars about half and the pickups hardly ever.
 
 ## Tricks
@@ -209,7 +215,8 @@ goes for the player's record (`caballito`, saved with the rest), but no money. A
 
 `STOCK` at the end of `Specs` holds what each vehicle comes with: top speed, launch and kind of nitro. The car menu, the garage and
 `Setup` read it there, so one line changes everything. After changing one: the slides are measured in shares of the top speed
-(`pace`, `paceLoose`), so scale them the other way; and the drag strip has 180 studs behind its finish line to stop in.
+(`pace`, `paceLoose`), so scale them the other way; it needs a `climb` with the numbers it climbed well with (see "Climbing"); and
+the drag strip has 180 studs behind its finish line to stop in.
 
 ## Nitro
 
