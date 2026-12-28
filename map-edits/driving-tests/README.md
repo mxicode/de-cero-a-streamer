@@ -74,6 +74,7 @@ cars push each other, how it feels) has to be tried in the game.
 |---|---|
 | `smoke.luau` | the whole life of a vehicle: get on, launch, brake, reverse, hit a wall, on its roof, in the river, under the map, on a pole, get off while rolling, back on, park |
 | `routes.luau` | every vehicle over the streets of both cities, the oval, the drag strip and its return lane, ramps and motocross (`ROUTES=McAllen,Strip`). All but the two sports cars and the Razer XP get stuck at the motocross landing wall (x -724): known, not a driving problem. That first gap needs about 47 studs/s at the lip |
+| `wide_streets.luau` | the wide streets (map edit 014): every lane of every street both ways, free and flat? (`WHAT=lanes`), and how fast every corner goes on the best line, both ways (`WHAT=corners`, `ALL=1` lists each one). `ONLY=Boulevard,Main` picks streets, `CARS=OldPickup` another vehicle. "Beside the palms" = the median leaves half of the boulevard; "short street" = the street ends soon, so the bend is as wide as it allows |
 | `climb.luau` | every vehicle over the mountains: the Cerro from twelve sides, the sierra from the front and from behind, the dunes, or any line (`CARS=RazerXP HILL=Sierra`, `LINE=232,225,160,225`, `UP=full` = with every upgrade; all options are at the top of the file). `PROPS=1` leaves cactuses and lamp posts as they are in the place. Known: from 180 it meets the river railing, from 270 a building, and on the way down from 60 a post and from 120 a building; the sierra at x -380 a pool, at -300 and -260 a fence and the stands, at -100 posts; the dunes at 264 a trailer, at 282 tires, at 298 a sign |
 | `phone.luau` | fingers on a phone (`TOUCH=1 CAR=Pony`): pedals, the button that slides to steer (also with the choices Eze had saved when it was gone), sliding onto DERRAPE and NITRO, looking around, extras, BAJAR, and the window CONTROLES up to what the server keeps (a made-up store; tests never touch saved data) |
 | `screens.luau` | the real engine builds the other screens (`TOUCH=1`): stream panel, clips from recording to closing, MENÚ, vehicle picker, missions |
@@ -90,6 +91,10 @@ cars push each other, how it feels) has to be tried in the game.
 | `rig_check.luau` (with `bundle.py`) | that putting wheels and arms on joints moves nothing |
 | `trace.luau` | one vehicle on one route, frame by frame, to find out why something happened |
 | `drive_map.luau` (with `bundle.py`) | the physics alone on the real map, without the game's scripts |
+
+The tests run on the map with wide streets and on the one before it (versions up to 187): `World.WIDE` says which one it is,
+`World.at("strip", x, z)` where a place of the old map is on this one (places: strip, dunes, cerro, sierra, speedway, jump,
+burnout, street). Coordinates in this file are those of the old map.
 
 Vehicle names: `Toro Pony Resortera OldPickup MamalonaUsada RazerXP Moto Renta_Razer Renta_Canam Renta_Arenero
 Renta_Cuatrimoto`. Give each run two vehicles at most (it has to finish in about a minute) and start at most five runs

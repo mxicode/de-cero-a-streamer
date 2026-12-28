@@ -38,10 +38,11 @@ for _, kind in string.split(OPT.CARS or "Toro", ",") do
 		chassis.CFrame = CFrame.lookAt(Vector3.new(x, height, z), Vector3.new(x + dx, height, z + dz))
 		chassis.AssemblyLinearVelocity, chassis.AssemblyAngularVelocity = Vector3.new(dx, 0, dz) * speed, Vector3.zero
 		World.bodies[model].hits = {}
+		for _, w in car.sim.wheels do w.omega = speed / w.radius end -- rolling, not with locked wheels
 	end
 	-- what is wrong while it drives: wheels that leave the asphalt, bumps, things it touches
-	local found, minUp, low, last
-	local function fresh() found, minUp, low, last = {}, 1, math.huge, nil end
+	local found, minUp, low, last, air
+	local function fresh() found, minUp, low, last, air = {}, 1, math.huge, nil, 0 end
 	local function eyes(c, t)
 		if t < 0.35 then return end -- it is put down a little above the street
 		local v = chassis.AssemblyLinearVelocity
@@ -49,6 +50,7 @@ for _, kind in string.split(OPT.CARS or "Toro", ",") do
 		minUp = math.min(minUp, chassis.CFrame.UpVector.Y)
 		if last and math.abs(v.Y - last) * 60 > 60 then found.jolt = found.jolt or string.format("jolt at %.0f, %.0f", chassis.Position.X, chassis.Position.Z) end
 		last = v.Y
+		local flying = 0
 		for _, w in c.sim.wheels do
 			local p = w.contactPos
 			if w.contact and (p.Y > 0.55 or p.Y < 0.3) then
@@ -56,8 +58,11 @@ for _, kind in string.split(OPT.CARS or "Toro", ",") do
 				local name = r and r.Instance.Name or "?"
 				if name == "Tope" then continue end
 				found[name] = found[name] or string.format("wheel on %s, %.2f high, at %.0f, %.0f", name, p.Y, p.X, p.Z)
-			elseif not w.contact then found.air = found.air or string.format("wheel in the air at %.0f, %.0f", chassis.Position.X, chassis.Position.Z) end
+			elseif not w.contact then flying += 1 end
 		end
+		-- a light wheel at the inside of a fast corner does not count, nor the hop over a speed bump
+		air = flying > 1 and air + 1 or 0
+		if air > 15 then found.air = found.air or string.format("in the air at %.0f, %.0f", chassis.Position.X, chassis.Position.Z) end
 	end
 	local function report()
 		local t = {}
@@ -92,7 +97,10 @@ for _, kind in string.split(OPT.CARS or "Toro", ",") do
 		end
 		print(string.format("   %d lanes, %d studs driven", n, sum))
 	else
-		local m = half + 1.5 -- this far the middle of the car stays from curbs and palms
+		local m, out = half + 1.5, half + 2.5 -- this far the middle of the car stays from the curb it turns around, and from the outer one
+		-- first a stretch straight on, until the gearbox is in the gear for this speed
+		fresh() start(-640, 24, 1, 0, 100)
+		World.follow(client, { speed = 140, corner = 140, pts = { { -640, 24 }, { -200, 24 } } }, 1 / 60, nil, 8)
 		local kinds, order = {}, { "between avenues", "from and to the boulevard", "beside the palms", "short street" }
 		for _, k in order do kinds[k] = { n = 0, low = math.huge, bend = math.huge } end
 		for _, sx in STREETS do
@@ -115,25 +123,25 @@ for _, kind in string.split(OPT.CARS or "Toro", ",") do
 					for _, way in { 1, 2 } do
 						-- way 1: out of the street along z into the one along x. The block is on the right or on the left of the car.
 						local right = (east * north > 0) == (way == 1)
-						local a, b = sz[4] - sz[3] - m, sx[6] - sx[5] - m
+						local a, b = sz[4] - sz[3] - out, sx[6] - sx[5] - out
 						-- beside the palms a car has its own half: the one next to the block when it turns right
-						if palms and right then b = 44 - 3.1 - m end
+						if palms and right then b = 44 - 3.1 - out end
 						-- best line: from the outer edge past the corner to the outer edge. (R - rc - m)^2 = (R - a - rc)^2 + (R - b - rc)^2
 						local A, B, C = rc + m, a + rc, b + rc
 						local half_b, c = B + C - A, B * B + C * C - A * A
 						local R = half_b + math.sqrt(math.max(half_b * half_b - c, 0))
-						-- turning left it has to be on the far half where the palms begin
-						if palms and not right then while palms + a - R < 0 and R - math.sqrt(R * R - (palms + a - R) ^ 2) > b - 44 - 3.1 - m do R -= 1 end end
+						-- turning left it has to pass the end of the median, which is on the inside then
+						if palms and not right then while (R - a - palms) ^ 2 + (R - b + 47.1) ^ 2 > (R - m) ^ 2 do R -= 1 end end
 						local full = R
-						R = math.min(R, armZ - 12 + b, armX - 12 + a)
+						R = math.min(R, armZ - 18 + b, armX - 18 + a) -- it has to be straight again before a street ends
 						local kind = R < full - 3 and order[4] or palms and order[3] or blvd and order[2] or order[1]
 						local ox, oz = cx - east * a + east * R, cz - north * b + north * R -- middle of the bend
 						local arc = {}
 						for i = 0, 24 do local w = math.rad(i * 90 / 24) table.insert(arc, { ox - east * R * math.cos(w), oz - north * R * math.sin(w) }) end
 						local inZ, inX = math.min(armZ + b - R, 90), math.min(armX + a - R, 90)
-						local pts = { { arc[1][1], arc[1][2] + north * (inZ - 8) } }
+						local pts = { { arc[1][1], arc[1][2] + north * (inZ - 14) } }
 						for _, p in arc do table.insert(pts, p) end
-						table.insert(pts, { arc[25][1] + east * (inX - 8), arc[25][2] })
+						table.insert(pts, { arc[25][1] + east * (inX - 14), arc[25][2] })
 						if way == 2 then local t = {} for i = #pts, 1, -1 do table.insert(t, pts[i]) end pts = t end
 						local speed = math.min(tonumber(OPT.SPEED or 140), model:GetAttribute("MaxSpeed"), math.sqrt(R * 92))
 						local p, q = pts[1], pts[2]

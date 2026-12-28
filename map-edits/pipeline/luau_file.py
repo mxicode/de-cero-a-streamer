@@ -2,7 +2,7 @@
 its latest version, unless said otherwise) and saves what it returns as a file. The script has to end with
     return { BinaryOutput = <buffer> }      -- e.g. SerializationService:SerializeInstancesAsync({ model })
 Nothing changes in the place."""
-import json,sys,time,urllib.request,urllib.parse
+import json,sys,time,urllib.request,urllib.parse,urllib.error
 U='https://apis.roblox.com/cloud/v2/'
 def call(url,body=None):
     r=urllib.request.Request(url,data=json.dumps(body).encode() if body is not None else None,headers={'Content-Type':'application/json'} if body is not None else {})
@@ -10,7 +10,11 @@ def call(url,body=None):
 src=open(sys.argv[1],encoding='utf-8').read()
 place=sys.argv[3] if len(sys.argv)>3 else '136078190015044'; version=sys.argv[4] if len(sys.argv)>4 else 'latest'
 at='universes/10772182760/places/'+place+('' if version=='latest' else '/versions/'+version)
-t=call(U+at+'/luau-execution-session-tasks',{'script':src,'enableBinaryOutput':True})
+for attempt in range(12): # Roblox starts five a minute; when that is used up its answer says when the next one may start
+    try: t=call(U+at+'/luau-execution-session-tasks',{'script':src,'enableBinaryOutput':True}); break
+    except urllib.error.HTTPError as e:
+        if e.code!=429 or attempt==11: raise
+        wait=e.headers.get('x-ratelimit-reset','').split(',')[0].strip(); time.sleep((int(wait) if wait.isdigit() else 14)+1+attempt%3)
 p=t['path']; t0=time.time()
 while time.time()-t0<100:
     d=call(U+p)

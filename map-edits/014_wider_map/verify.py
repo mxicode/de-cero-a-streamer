@@ -121,8 +121,14 @@ for k, n in (file - there).items():
     if any(there[o] for o in [k]): continue
     fail(f'in the file {n}x, not in the game: {k}')
 print(f'{sum(file.values())} parts in the file, {sum(there.values())} in the game')
-# models: the pivot went with one of the parts inside
-key2 = lambda q: (q[0], q[1], q[4], q[5], q[6])
+# models: the pivot went with one of the parts inside, and so did a place they keep as an attribute (Base)
+def own(q):
+    p = vec(q[2])
+    def one(x):
+        key, _, v = x.partition('=')
+        return x if key != 'Base' else 'Base at ' + ' '.join('%.2f' % (float(c) - p[i] + 0.0) for i, c in enumerate(v.split(' ')))
+    return ';'.join(one(x) for x in q[4].split(';'))
+key2 = lambda q: (q[0], q[1], own(q), q[5], q[6])
 pool = collections.defaultdict(list)
 for q in B:
     if q[1] == 'Model': pool[key2(q)].append(q)

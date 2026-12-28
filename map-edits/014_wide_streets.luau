@@ -89,6 +89,8 @@ for _, m in instances do
 				table.insert(later, function() (m :: any).ModelMeshCFrame = mesh + best exact(mesh, (m :: any).ModelMeshCFrame) end)
 				stand += 1
 			end
+			local base = m:GetAttribute("Base") -- the inflatable dancers of the dealership stand where this says
+			if typeof(base) == "Vector3" then local to = base + best table.insert(later, function() m:SetAttribute("Base", to) end) attributes += 1 end
 		end
 	elseif m:IsA("BasePart") and plan[m] then
 		local v
@@ -106,6 +108,15 @@ for _, m in instances do
 		end
 	elseif m:IsA("CFrameValue") or m:IsA("Vector3Value") or m:IsA("Attachment") and not m.Parent:IsA("BasePart") then
 		error("holds a place: " .. m:GetFullName())
+	end
+end
+
+-- (any other stored place would be a surprise)
+local KNOWN = { Base = true }
+for _, m in game:GetDescendants() do
+	for name, v in m:GetAttributes() do
+		local at = typeof(v) == "Vector3" and v or typeof(v) == "CFrame" and v.Position or nil
+		assert(not at or at.Magnitude < 20 or KNOWN[name], "holds a place: " .. m:GetFullName() .. " " .. name)
 	end
 end
 
