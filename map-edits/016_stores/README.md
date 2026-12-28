@@ -1,10 +1,75 @@
-# Stores of the city: what is there and what gets replaced (plan, nothing built yet)
+# Stores of the city (map edit 016 and the scripts that belong to it)
 
-Eze, 2026-12-28: "I'd like for everything that's on the map to have use for", "an equally set city on both sides but each having its own essence".
-Counted in the live map (version 191). Before building: Eze's yes to the swaps. Before publishing: another yes.
+Eze, 2026-12-28: "I'd like for everything that's on the map to have use for", "an equally set city on both sides but each having its
+own essence". Then, to the proposal: "Yes let's do Clamatos & wings instead of beer" = the four swaps below, drinks without alcohol,
+and the alcohol signs and bottles off the rest of the map. Built from live 191; on the real place as Saved 193 (192 = the new map with
+the old scripts: **never publish that one**). Publishing needs Eze's yes.
 
-## The count
-37 businesses in Texas, 37 in Sinaloa; 4 and 8 of them do something today. "(goes)" = replaced in the proposal below.
+## What was built
+| | Texas | Sinaloa |
+|---|---|---|
+| **Cell Connect**: first phone, better phones, streaming gear | in the north wall of the mall, what one sees at the start: x -198 to -146, z -439 to -412 (Perfumes, Lentes and Moda behind it went) | corner by the plaza: x 448 to 483, z 47 to 84, two fronts. Barbería Los Plebes moved next door, Electrónica Digital went |
+| **Mini games** | arcade in The Whiskey Room: x -472 to -429, z -392 to -346. 18 machines (TRAFICAZO, LLUVIA DE TACOS, ¡PÉGALE AL TOPO!), two air hockey tables, boards with the records | billar in Mueblería El Fuerte and Llantera y Taller, joined: x 419 to 481, z -84 to -47. Four tables to play on, against the house or a friend |
+| **Restaurant** | Michelabs in Cantina El Tequilazo: x -404 to -366, z -366 to -316, with the game PREPÁRALO TÚ | Clamatos & Wings in Mariscos La Palma: x 329 to 361, z -84 to -47, with the game ALITAS DEL DIABLO |
+| **Stream studio** | in Celulares y Accesorios: x -275 to -240, z 268 to 297. Classes start there (`a_mentor`) | was there (x 384 to 417, z 47 to 84); its door is open now |
+
+Also: new job spots `Pad_a_cell` (-184, -440), `Pad_b_cell` (459, 48) and `Pad_a_mentor` (-276, 280); the street lamp in front of the
+billar's door stands 6.6 studs further west (x 443); the attribute `Tiendas = 1` on `Workspace.Map`.
+Off the rest of the map (`no_alcohol.luau`): bottles became glasses of juice or went; the words beer, bar, cantina, wine and tequila went
+from the signs of the Rooftop, El Gol, La Hacienda Prime, the clubs, the border, the horse track (`Carpa_BEER` is `Carpa_AGUAS` now),
+SIXSEVEN (sodas and snacks) and the birria truck.
+
+## How it works
+- **The numbers of everything** (prices, what a phone or a dish brings, what a game pays) are in `src/shared/Stores/Goods.luau`.
+- **The first phone.** Somebody who has never played has no phone: nobody watches yet. The green light leads to a first job at Cell
+  Connect that pays 300, the first phone costs 300, and with it they are EN VIVO. **Whoever has played before keeps everything and has
+  the first phone already** (`Streaming`: `tel` in the save; `MissionSystem`: attribute `SinPartida`). Without the store on the map
+  everybody has a phone, as before. Eze has a button VER COMO NUEVO at the counter (only the owner sees it): the game as somebody new
+  sees it, nothing of it is saved.
+- **Eating on stream** brings 15 to 50 % more people for 3 or 4 minutes; the last dish counts.
+- **Games are free to play** and pay feria for points, all together at most 600 a day (`Goods.GAMES_A_DAY`). The server throws out
+  scores nobody can make.
+- What the scripts look for on the map (CollectionService tags):
+
+| Tag | On | Attribute | Script in `src/server`, `src/client` |
+|---|---|---|---|
+| `CellConnect` | 6 counters, 2 walls | `Ver` = celulares, equipo | `CellConnect` |
+| `Comida` | 3 registers in each restaurant | `Menu` = michelabs, clamatos | `Comida` |
+| `ArcadeCabinet` | 18 machines, 2 hockey tables, `MesaLab`, `MesaReto` | `Juego` = trafico, tacos, topos, hockey, preparado, alitas | `Juegos` (the games: `src/shared/Stores/Games`) |
+| `ArcadeRecords` | 3 boards | `Juego` | `Juegos` |
+| `MesaBillar` | the cloth of 4 tables | | `Billar` (balls and the house: `Stores/Pool`, the screen: `PoolScreen`, sounds: `PoolSounds`) |
+
+- The size of a pool table, its pockets and where the balls lie are written twice: in `Pool.luau` and in `billar.luau` here. Change both;
+  `cloud/stores.luau` compares them.
+- A store window closes when one gets on something and hides the other buttons in the world. While the billar is open, the chat ends above
+  the table (attribute `Piso` on `StreamHUD`) and the watermark goes on its wood (`MarcaEn`).
+
+## Files
+`../016_stores.luau` is the edit (`lune run map-edits/016_stores.luau <place.rbxl> <edited.rbxl> <changes.txt>`, `ONLY=billar,...` for one
+part); here are its parts: `kit` (walls, doors, signs, counters), `cell_connect`, `arcade`, `billar`, `food`, `studio`, `no_alcohol`, `pads`.
+`businesses.luau <place.rbxl>` lists the stores with place and size.
+**Check in Roblox**: `python3 -I verify.py before.txt after.txt changes.txt [--scripts <planned>]` compares two dumps (`pipeline/dump.luau`)
+with the list of changes the edit writes: every difference has to be on it. 191 to 192: 980 things removed, 490 changed, 1,988 new, nothing else.
+Then `driving-tests/cloud/stores.luau` (every counter, machine, table and job spot has its button and can be reached on foot) and the parts
+`stores` and `billar` of `driving-tests/screen/check.sh`.
+**Going back** once it is published: version 191 with the `src/` of commit `748d22c`.
+
+## Rules of Roblox that matter here (read in its own documentation)
+- **Alcohol** ([content ratings](https://create.roblox.com/docs/production/promotion/content-ratings)): bottles of beer or wine, or a place that sells
+  alcohol, make a game "Restricted": only for people whose age was checked as 18 or more. So: no bottles, and not the words beer, bar, cantina, wine.
+- **Bets**: playing for stakes is not allowed at any age. The billar and the games cost nothing, pay for points, and nothing is won by chance.
+- **Real brands** ([ad integrations](https://create.roblox.com/docs/production/promotion/ad-integrations)): a store that only carries a name and sells things of
+  the game is no ad and has to be registered nowhere. It turns into an ad (Ads Manager, Ad integrations, Register; then an "Ad" label, and
+  rewards only for players of 13 or more) when it tells about the real thing outside: an address, a phone number, a website, real prices, offers. So
+  the stores carry **names (and later logos) only**.
+
+## What is next (Eze has not decided)
+- 19 of the 74 businesses do something now (12 before). Next step offered: the lap race of the Speedway, then a use for the others.
+- In Sinaloa about nine stores still have a closed door.
+- The logos of Cell Connect and Michelabs: plain letters until Eze sends them.
+
+## The count before the swaps
+Version 191: 37 businesses in Texas, 37 in Sinaloa; 4 and 8 of them did something. "(goes)" = replaced by this edit. The last column was the idea.
 Not counted: houses, parks, offices, library, convention center, museum, church. The missions Car Wash and Escuela have no building.
 
 | Kind | Texas | Sinaloa | Use (idea) |
@@ -24,21 +89,8 @@ Not counted: houses, parks, offices, library, convention center, museum, church.
 
 Valley Speedway has no race, only the ramps in the middle pay. Both gyms have a 16 x 16 boxing ring.
 
-## The proposal
-| | Texas | Sinaloa |
-|---|---|---|
-| Cell Connect: first phone, streaming gear | north wall of the mall, what one sees at the start (-172, -477): blank today, x -216.5 to -133.5, z -433.5, 26 high; the three small shops behind it (Perfumes, Lentes, Moda; z -426) go | corner by the plaza, today Barbería Los Plebes (x 450 to 478, z 47 to 82; the side wall x 478 looks at the plaza); the barber moves next door, where Electrónica Digital is. The start is at (590, 132) |
-| Mini games | arcade in The Whiskey Room (x -472 to -432, z -387 to -351, open front to the east) | billar in Mueblería El Fuerte and Llantera y Taller joined (58 x 35, room for about six tables) |
-| Bar and restaurant | Michelabs in Cantina El Tequilazo | clamatos in Mariscos La Palma (Eze picks the name) |
-| Stream studio | in Celulares y Accesorios (otherwise a second phone store); the Escuela mission could start there | Estudio de Stream, stays |
-| Track | the Speedway needs a lap race | the hidden drag strip has its races |
-
-First phone: a new player starts with 0 feria and is live from the first second today (`Streaming`: "EVERYONE IS ALWAYS LIVE"). Idea: one job (they pay 250 to 600), then the phone, then live. Whoever has played before keeps everything.
-
 ## What is ready for giving every store a use
-- 93 models carry the tag `Business` (attributes `BusinessName`, `BusinessType`, `Side`, `Owner` = empty) and 88 counters the tag `BusinessCounter`; no script uses them yet. `businesses.luau` lists them with place and size: `lune run map-edits/016_stores/businesses.luau <place.rbxl>`.
-- Club Medianoche stands three times on the same spot (327, 239 and 50 objects; the one with 239 holds the VIP floor). Clean it when the Zona Rosa is touched, ask first.
-
-## Rules of Roblox that matter here (read in search results only, the pages do not open from the cloud session)
-- **Alcohol**: showing it, or places that sell it, makes a game "Restricted": nobody under 18 can play it. The game is rated 13+ and shows alcohol in about ten places (Cantina El Tequilazo, The Whiskey Room, Rooftop 956, Sports Bar El Gol, Club Medianoche, Club Las Palmas, the wine sign of La Hacienda Prime, SIXSEVEN, the beer tent of the horse track, the birria truck at the drag strip). Clean that before the game opens to everyone.
-- **Real brands** on signs count as advertising since 2026-05-04: they have to be registered with Roblox before players see them, with stricter rules for players under 13 (`PolicyService`, `AreAdsAllowed`). The game is private today.
+- The models carry the tag `Business` (attributes `BusinessName`, `BusinessType`, `Side`, `Owner` = empty) and their counters the tag
+  `BusinessCounter`; no script uses them yet.
+- Club Medianoche stands three times on the same spot (327, 239 and 50 objects; the one with 239 holds the VIP floor). Clean it when the
+  Zona Rosa is touched again, ask first.

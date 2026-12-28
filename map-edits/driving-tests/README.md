@@ -23,6 +23,8 @@ Roblox needed, and uses the real physics module, so a change can be checked in s
     lune run bottle.luau                # the NITRO button and the bottle: taps, holding, braking, filling up. RESULT: OK
     lune run rider.luau                 # do the rider's hands and feet stay on the motorcycle, for any avatar size?
     lune run sounds/gears.luau          # the five gears you hear on the motorcycle
+    lune run pool.luau 12               # the billar without a screen: do the balls behave, does the line one aims with tell the
+                                        # truth, how good is the house (12 games per level). Last line: checks, 0 problems
 
 `layouts.luau` holds each vehicle's wheel positions, measured from the models in the place; `avatar.luau` the sizes and joints
 of Roblox's own avatar.
@@ -48,12 +50,17 @@ stand-in) and works out where everything lands, so it can be checked and seen wi
 | `places` | every device with every combination of options: nothing on top of anything else, nothing off the screen, everything big enough for a thumb, and the chat as big as it can be |
 | `flames` | while the nitro burns, the game's real camera shows the fire of every vehicle above the gauges, on every device, at any speed and level, with the car's own pipes and the garage's; and behind the drag strip most of the parachute, never too close |
 | `shops` | the garage and the car menu, with the server's own code: the right speeds, nitro levels, lights and prices for every vehicle in both shops, buying a level, and no text without room |
+| `stores` | the stores with the game's own servers (`stores.luau`): somebody new without a phone, first job, first phone, EN VIVO; who played before keeps everything; prices, menus, every little game played by a bot (`games.luau`), the limit of a day, cheated scores; every window on every device |
+| `billar` | the pool tables (`billar.luau`): whole games by touch against the house and between two players, leaving in the middle, a shot that was made up, what the others around see, every screen on every device |
 | `sizes` | the plan alone on thousands of screen sizes, held either way, with every option: no overlaps, nothing squeezed |
 
 Pictures of it (`draw.js` needs Node with Playwright, and Montserrat in place of Roblox's Gotham):
 
     lune run screen/looks.luau <repo> out.json STATE=drive,clip,options DEVICES=iphone16pro,ipad
     node screen/draw.js out.json <folder> 2 <folder with Montserrat-500/700/900.ttf>
+
+(All states are at the top of `looks.luau`, the stores and the games too. For the billar the file says where the table's parts are and
+where the camera stands, so a 3D picture can go behind it.)
 
 They are drawings from the real code, not screenshots: text is a little different, and how it feels in the hands, the
 vibration, whether a text blinks and recording a real video can only be tried on a phone.
@@ -89,6 +96,7 @@ cars push each other, how it feels) has to be tried in the game.
 | `rewards.luau` | which jumps and donuts the stream pays for (donuts begun standing and rolling have to pay in every vehicle; `ONLY=donuts` leaves the drives out) |
 | `tricks.luau` | the motorcycle's tricks: on the back wheel down a road, how the rider holds on, the view over the handlebars (`WHAT=wheelie`); turning over off the ramps (`WHAT=flips ROUTES=Jump,BigRamp,Motocross`, `PRESS=always` = button held all the way); the button held over the dunes, the sierra and the Cerro (`WHAT=wild`). It prints what the stream said and paid |
 | `garage.luau` | puts garage upgrades on a vehicle with the garage's own code and returns the vehicle as a file, to look at it outside Roblox (how to: top of the file) |
+| `stores.luau` (on its own) | the stores of map edit 016: everything the scripts look for is there, every counter, machine, table and job spot gets its button, Roblox's own path finder walks to each one from the street, the pool tables are what `Stores/Pool` thinks they are, and how long the server works on a shot |
 | `inplace.luau` (on its own) | the scripts inside a saved version of the place: every module loads, every vehicle gets prepared, no loose parts |
 | `recordings.luau` (on its own) | may the game play its recordings? Roblox's engine loads every one named in the modules and says why it refuses one; made-up ones have to be refused |
 | `rig_check.luau` (with `bundle.py`) | that putting wheels and arms on joints moves nothing |
