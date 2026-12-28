@@ -3,7 +3,8 @@
   (they were 24), the boulevard 88 (40), round corners; the blocks move apart in one piece and the land grows around them.
 
     python3 -I map-edits/pipeline/luau_file.py map-edits/014_wider_map/corners.luau corners.rbxm      (once: the round corners)
-    lune run map-edits/014_wide_streets.luau <in.rbxl> <out.rbxl> <corners.rbxm> [old_to_new.txt]
+    lune run map-edits/014_wide_streets.luau <in.rbxl> <out.rbxl> <corners.rbxm> <old_to_new.txt>
+    python3 -I map-edits/pipeline/exact.py <out.rbxl> <final.rbxl> <old_to_new.txt>.angles             (Lune rounds angles)
 
   014_wider_map/moves.luau    where everything goes (numbers only)
                 shift.luau    moves what stands on the map
@@ -14,7 +15,7 @@
 ]]
 local fs, process, roblox = require("@lune/fs"), require("@lune/process"), require("@lune/roblox")
 local input, output, shapesFile, listFile = process.args[1], process.args[2], process.args[3], process.args[4]
-assert(shapesFile, "in.rbxl, out.rbxl, corners.rbxm")
+assert(listFile, "in.rbxl, out.rbxl, corners.rbxm, old_to_new.txt")
 local game = roblox.deserializePlace(fs.readFile(input))
 local map = game:GetService("Workspace"):FindFirstChild("Map")
 assert(map:GetAttribute("CallesAnchas") == nil, "this map has the wide streets already")
@@ -25,6 +26,18 @@ local all, instances = {}, {}
 for _, p in map:GetDescendants() do
 	if p:IsA("BasePart") then table.insert(all, p) end
 	table.insert(instances, p)
+end
+
+-- Lune rounds what it sets: what is in the file now, and the angle it should have (for pipeline/exact.py)
+local angles = {}
+local function exact(want, now)
+	local a, b = { want:GetComponents() }, { now:GetComponents() }
+	local differs = false
+	for i = 4, 12 do if a[i] ~= b[i] then differs = true end end
+	if not differs then return end
+	for i = 4, 12 do table.insert(b, a[i]) end
+	for i, v in b do b[i] = string.format("%.9g", v) end
+	table.insert(angles, table.concat(b, " "))
 end
 
 -- 1. where everything goes: every part must have a place
@@ -63,7 +76,7 @@ for _, m in instances do
 				-- goes with the part next to it
 				local near, far
 				for _, d in list do local q = (d.CFrame.Position - pivot.Position).Magnitude if not far or q < far then near, far = d, q end end
-				table.insert(later, function() (m :: any).WorldPivotData = pivot + deltaOf(near) end)
+				table.insert(later, function() (m :: any).WorldPivotData = pivot + deltaOf(near) exact(pivot, (m :: any).WorldPivotData) end)
 				pivots += 1
 			end
 			local mesh = (m :: any).ModelMeshCFrame
@@ -73,7 +86,7 @@ for _, m in instances do
 					print("moves in pieces, no stand-in any more:", m:GetFullName(), n, "of", #list)
 					table.insert(later, function() (m :: any).LevelOfDetail = roblox.Enum.ModelLevelOfDetail.Disabled end)
 				end
-				table.insert(later, function() (m :: any).ModelMeshCFrame = mesh + best end)
+				table.insert(later, function() (m :: any).ModelMeshCFrame = mesh + best exact(mesh, (m :: any).ModelMeshCFrame) end)
 				stand += 1
 			end
 		end
@@ -99,9 +112,17 @@ end
 -- 3. new streets (copies of the old ones, so before those go), more ground
 local streets = require("./014_wider_map/streets").build(roblox, map, shift, shapes)
 local list = {}
-local function line(kind, p, cf, size)
-	local s = size or p.Size
-	table.insert(list, string.format("%s\t%s\t%.3f,%.3f,%.3f\t%.3f,%.3f,%.3f\t%.3f,%.3f,%.3f", kind, p:GetFullName(), p.CFrame.X, p.CFrame.Y, p.CFrame.Z, cf.X, cf.Y, cf.Z, s.X, s.Y, s.Z))
+local function line(kind, p, cf, size) -- the last column: only for what gets a new angle
+	local s, turned = size or p.Size, ""
+	local a, b = { p.CFrame:GetComponents() }, { cf:GetComponents() }
+	for i = 4, 12 do
+		if a[i] ~= b[i] then
+			for k = 4, 12 do b[k] = string.format("%.6f", b[k]) end
+			turned = table.concat(b, ",", 4)
+			break
+		end
+	end
+	table.insert(list, string.format("%s\t%s\t%.3f,%.3f,%.3f\t%.3f,%.3f,%.3f\t%.3f,%.3f,%.3f\t%s", kind, p:GetFullName(), p.CFrame.X, p.CFrame.Y, p.CFrame.Z, cf.X, cf.Y, cf.Z, s.X, s.Y, s.Z, turned))
 end
 for _, c in shift.copies do
 	local p = c.from:Clone()
@@ -116,6 +137,7 @@ for _, f in later do f() end
 for p, q in plan do
 	line(q.size and "sized" or "moved", p, q.cf, q.size)
 	p.CFrame = q.cf
+	exact(q.cf, p.CFrame)
 	if q.size then p.Size = q.size end
 end
 for p in gone do line("gone", p, p.CFrame) end
@@ -137,5 +159,7 @@ table.sort(names)
 print(table.concat(names, ", "))
 assert(now == #all - removed + new + #shift.copies, "the count does not add up")
 fs.writeFile(output, roblox.serializePlace(game))
-if listFile then table.sort(list) fs.writeFile(listFile, table.concat(list, "\n")) end
-print("saved", output)
+table.sort(list)
+fs.writeFile(listFile, table.concat(list, "\n"))
+fs.writeFile(listFile .. ".angles", table.concat(angles, "\n") .. "\n")
+print("saved", output, #angles, "rounded angles")

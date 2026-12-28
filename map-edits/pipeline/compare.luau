@@ -99,7 +99,7 @@ for id, name in { "Water", "Grass", "Slate", "Concrete", "Brick", "Sand", "WoodP
 local AIR, floor = Enum.Material.Air, math.floor
 local CHANNELS = { "SolidMaterial", "SolidOccupancy", "LiquidOccupancy" }
 local side = Vector3.new(128, 128, 128)
-for bx = -11, 10 do for by = -3, 2 do for bz = -10, 9 do
+for bx = -11, 10 do task.wait() for by = -3, 2 do for bz = -10, 9 do -- (a pause per row: a script may not run too long in one go)
 	local corner = Vector3.new(bx, by, bz) * 128
 	local d = t:ReadVoxelChannels(Region3.new(corner, corner + side), 4, CHANNELS)
 	local mats, fills, waters = d.SolidMaterial, d.SolidOccupancy, d.LiquidOccupancy
