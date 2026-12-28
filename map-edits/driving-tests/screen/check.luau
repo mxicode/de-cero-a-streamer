@@ -1,4 +1,4 @@
--- Tests of the driving screen, the clips and the shops, on made-up phones:   lune run check.luau <repo> [places|fingers|clips|sizes|letters|flames|numbers|shops|stores] [1/4]
+-- Tests of the driving screen, the clips and the shops, on made-up phones:   lune run check.luau <repo> [places|fingers|clips|sizes|letters|flames|numbers|shops|stores|billar] [1/4]
 -- Runs the game's real scripts (see stage.luau). Prints every problem; the last line says how many. `places`, `fingers` and
 -- `flames` are slow: "1/4" does only the first of four parts, so they can run side by side.
 local process, fs, roblox = require("@lune/process"), require("@lune/fs"), require("@lune/roblox")
@@ -928,12 +928,17 @@ local function shops()
 	end
 end
 
--- stores: Cell Connect, the restaurants, the arcade and the billar, with their own servers (see stores.luau)
+-- stores: Cell Connect, the restaurants and the arcade, with their own servers (see stores.luau)
 local function stores()
 	require("./stores").check({ root = ROOT, Stage = Stage, ok = ok, where = function(name) where = name end, errors = scriptErrors })
 end
 
-local PARTS = { stores = stores, letters = letters, places = places, sizes = sizes, fingers = fingers, clips = clips, flames = flames, numbers = numbers, shops = shops }
-for _, name in { "letters", "places", "sizes", "fingers", "clips", "flames", "numbers", "shops", "stores" } do if not ONLY or ONLY == name then PARTS[name]() end end
+-- billar: the pool tables (see billar.luau)
+local function billar()
+	require("./billar").check({ root = ROOT, Stage = Stage, ok = ok, where = function(name) where = name end, errors = scriptErrors })
+end
+
+local PARTS = { stores = stores, billar = billar, letters = letters, places = places, sizes = sizes, fingers = fingers, clips = clips, flames = flames, numbers = numbers, shops = shops }
+for _, name in { "letters", "places", "sizes", "fingers", "clips", "flames", "numbers", "shops", "stores", "billar" } do if not ONLY or ONLY == name then PARTS[name]() end end
 print(string.format("%d checks, %d problems", done, bad))
 if bad > 0 then process.exit(1) end

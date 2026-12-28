@@ -11,6 +11,7 @@ local Players = game:GetService("Players")
 local UserInputService = game:GetService("UserInputService")
 local GuiService = game:GetService("GuiService")
 local CollectionService = game:GetService("CollectionService")
+local ProximityPromptService = game:GetService("ProximityPromptService")
 local Ui = require(script.Parent.Parent:WaitForChild("Vehicle"):WaitForChild("Ui")) -- (where the chat ends)
 
 local Window = {}
@@ -115,6 +116,12 @@ function Window.new(opt)
 	Window.round(panel, 14)
 	local edge = make("UIStroke", { Color = opt.color, Thickness = 2 }, panel)
 	local scale = make("UIScale", {}, panel)
+	-- upright a game is under the chat, which then ends above it (see arrange in StreamHUDv2)
+	local function under(y)
+		local hud = player.PlayerGui:FindFirstChild("StreamHUD")
+		if hud then hud:SetAttribute("Piso", y and gui.AbsolutePosition.Y + y - hud.AbsolutePosition.Y or nil) end
+	end
+	self.under = under
 	local function fit()
 		local cam = workspace.CurrentCamera
 		if not cam then return end
@@ -127,9 +134,11 @@ function Window.new(opt)
 				local left = Ui.chat(v) + 8
 				scale.Scale = math.clamp(math.min((W - left - 8) / w, (H - 14) / h), 0.4, 1.4)
 				panel.Position = UDim2.new(0, math.min((left + W - 8) / 2, W - 8 - w * scale.Scale / 2), 0.5, 0)
+				if self.isOpen then under(nil) end
 			else
 				scale.Scale = math.clamp(math.min((W - 12) / w, H * 0.42 / h), 0.4, 1.4)
 				panel.Position = UDim2.new(0.5, 0, 1, -26 - h * scale.Scale / 2)
+				if self.isOpen then under(H - 26 - h * scale.Scale) end
 			end
 			dim.Visible = false -- (the buttons of the stream go on working)
 			return
@@ -170,12 +179,15 @@ function Window:open()
 	self.isOpen, self.gui.Enabled = true, true
 	self.fit()
 	Window.walk(false)
+	ProximityPromptService.Enabled = false -- (what else one could do around here would show through)
 	return true
 end
 function Window:close()
 	if not self.isOpen then return end
 	self.isOpen, self.gui.Enabled = false, false
+	self.under(nil)
 	Window.walk(true)
+	ProximityPromptService.Enabled = true
 	if self.onClose then self.onClose() end
 end
 function Window:say(t, color) if self.line then self.line.Text, self.line.TextColor3 = t or "", color or Window.WHITE end end

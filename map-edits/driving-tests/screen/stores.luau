@@ -24,7 +24,8 @@ function Stores.start(s, opt)
 	opt = opt or {}
 	local Gui, player, services = s.Gui, s.player, s.services
 	local Signal = Gui.Signal
-	local shop = setmetatable({ saved = opt.saved or {}, sounds = {}, s = s }, { __index = Stores })
+	local shop = setmetatable({ saved = opt.saved or {}, sounds = {}, s = s, heard = {} }, { __index = Stores }) -- (heard = what the servers tell other players)
+	if not s.camera.CFrame then s.camera.CFrame, s.camera.FieldOfView, s.camera.CameraType = CFrame.new(0, 12, 0), 70, roblox.Enum.CameraType.Custom end
 	local nothing = function() end
 
 	local storage = Gui.make("Folder", "ServerStorage")
@@ -98,6 +99,18 @@ function Stores.start(s, opt)
 			local _, v = next(p[4])
 			shop.parts[v .. (shop.parts[v] and "2" or "")] = part
 		end
+		-- a table of the billar: the cloth, its balls, the lamp
+		local mesa, x, z = Gui.make("Model", "Mesa"), 434.5, -61.4
+		local function piece(name, where, size, parent)
+			local p = Gui.make("Part", name)
+			p.CFrame, p.Position, p.Size, p.Parent = CFrame.new(where.X, where.Y, where.Z), where, size, parent or mesa
+			return p
+		end
+		shop.parts.billar = piece("Pano", Vector3.new(x, 3.2, z), Vector3.new(10, 0.2, 5))
+		for i = 1, 10 do piece(i == 10 and "BolaBlanca" or "Bola" .. i, Vector3.new(x - 2.5, 3.49, z), Vector3.one * 0.38) end
+		local lamp = Gui.make("Model", "Lampara") lamp.Parent = mesa
+		piece("Pantalla", Vector3.new(x, 9, z), Vector3.new(6.8, 0.6, 1.5), lamp)
+		Collection:AddTag(shop.parts.billar, "MesaBillar")
 		if opt.more then opt.more(shop, Collection) end
 	end
 
@@ -106,7 +119,7 @@ function Stores.start(s, opt)
 	local function wire(o)
 		if o.ClassName == "RemoteEvent" then
 			o.OnClientEvent, o.OnServerEvent = rawget(o, "x") or o.OnClientEvent or Signal(), o.OnServerEvent or Signal()
-			o.FireClient = function(_, _, ...) o.OnClientEvent:Fire(...) end
+			o.FireClient = function(_, p, ...) if p == player then o.OnClientEvent:Fire(...) else table.insert(shop.heard, { p, ... }) end end
 			o.FireAllClients = function(_, ...) o.OnClientEvent:Fire(...) end
 			o.FireServer = function(_, ...) o.OnServerEvent:Fire(player, ...) end
 		elseif o.ClassName == "RemoteFunction" then
@@ -219,12 +232,13 @@ local HAS = { equipo = { seguidores = 960, tel = 2, equipo = { mic = 1, aro = 3 
 function Stores.look(s, state)
 	if HAS[state] == nil then HAS[state] = { seguidores = 960, tel = 2 } end
 	local shop = Stores.start(s, { owner = state == "cel", saved = HAS[state] and had(HAS[state]) or nil })
+	s.table_ = shop.parts.billar
 	if HAS[state] then shop:econ("add", s.player, 2600) end
 	s.missionEvent.OnServerEvent:Fire(s.player, "pickSide", "McAllen")
 	s.Gui.run(2)
 	if state == "envivo" then shop:at(-170, 3, -424) end
 	Stores.STATES[state](shop, s)
-	if state == "envivo" then s.Gui.run(5) elseif not BY[state] then s.Gui.run(1) end
+	if state == "envivo" then s.Gui.run(5) elseif not BY[state] and state ~= "billarp" then s.Gui.run(1) end
 	return shop
 end
 

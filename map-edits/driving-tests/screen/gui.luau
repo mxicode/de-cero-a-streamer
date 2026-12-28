@@ -104,7 +104,7 @@ local DEFAULTS = {
 	Frame = OBJECT, CanvasGroup = { GroupTransparency = 0, GroupColor3 = Color3.new(1, 1, 1) }, TextLabel = TEXT, TextButton = TEXT,
 	ImageLabel = { Image = "", ImageColor3 = Color3.new(1, 1, 1), ImageTransparency = 0 },
 	ScrollingFrame = { ClipsDescendants = true, ScrollBarThickness = 12, CanvasSize = UDim2.new(0, 0, 2, 0), CanvasPosition = Vector2.new(), ScrollBarImageColor3 = Color3.new() },
-	ScreenGui = { DisplayOrder = 0, Enabled = true, IgnoreGuiInset = false, ResetOnSpawn = true, ZIndexBehavior = Enum.ZIndexBehavior.Sibling, ClipToDeviceSafeArea = true },
+	ScreenGui = { DisplayOrder = 0, Enabled = true, IgnoreGuiInset = false, ScreenInsets = Enum.ScreenInsets.CoreUISafeInsets, ResetOnSpawn = true, ZIndexBehavior = Enum.ZIndexBehavior.Sibling, ClipToDeviceSafeArea = true },
 	UICorner = { CornerRadius = UDim.new(0, 8) },
 	UIStroke = { ApplyStrokeMode = Enum.ApplyStrokeMode.Contextual, Color = Color3.new(), Enabled = true, LineJoinMode = Enum.LineJoinMode.Round, Thickness = 1, Transparency = 0, ZIndex = 1 },
 	UIGradient = { Color = roblox.ColorSequence.new(Color3.new(1, 1, 1)), Enabled = true, Offset = Vector2.new(), Rotation = 0, Transparency = roblox.NumberSequence.new(0) },
@@ -244,6 +244,7 @@ Gui.Instance = { new = function(class, parent) local o = make(class) if parent t
 -- where everything lands (points on the screen)
 ---------------------------------------------------------------------
 Gui.W, Gui.H, Gui.TOP = 750, 344, 58 -- (TOP = Roblox's own bar: a ScreenGui with IgnoreGuiInset reaches under it)
+Gui.LEFT, Gui.RIGHT = 0, 0 -- (the notch: only a ScreenGui with ScreenInsets None reaches into it)
 function Gui.width(text, font, size)
 	local t = LETTERS[(string.find(tostring(font), "Black") and "900") or (string.find(tostring(font), "Bold") and "700") or "500"]
 	local w = 0
@@ -282,6 +283,7 @@ function Gui.rect(o)
 	if CLASS[st.class].isa.LayerCollector then
 		local over = st.class == "ScreenGui" and o.IgnoreGuiInset and Gui.TOP or 0
 		r = { x = 0, y = -over, w = Gui.W, h = Gui.H + over, s = 1 }
+		if st.class == "ScreenGui" and o.ScreenInsets == Enum.ScreenInsets.None then r = { x = -Gui.LEFT, y = -Gui.TOP, w = Gui.LEFT + Gui.W + Gui.RIGHT, h = Gui.H + Gui.TOP, s = 1 } end
 	elseif not p or not CLASS[st.class].isa.GuiObject then
 		r = { x = 0, y = 0, w = 0, h = 0, s = 1 }
 	else
@@ -463,7 +465,7 @@ function Gui.env(extra)
 	local env = { Instance = Gui.Instance, task = Gui.task, os = setmetatable({ clock = function() return Gui.clock end }, { __index = os }), UDim2 = UDim2, UDim = UDim, Vector2 = Vector2, Vector3 = Vector3,
 		Color3 = Color3, Enum = Enum, ColorSequence = roblox.ColorSequence, ColorSequenceKeypoint = roblox.ColorSequenceKeypoint, NumberSequence = roblox.NumberSequence,
 		NumberSequenceKeypoint = roblox.NumberSequenceKeypoint, CFrame = roblox.CFrame, Rect = roblox.Rect, NumberRange = roblox.NumberRange, BrickColor = roblox.BrickColor,
-		Random = Random, PhysicalProperties = roblox.PhysicalProperties,
+		Random = Random, PhysicalProperties = roblox.PhysicalProperties, typeof = function(v) return type(v) == "table" and STATE[v] and "Instance" or typeof(v) end,
 		RaycastParams = { new = function() return {} end }, OverlapParams = { new = function() return {} end },
 		TweenInfo = { new = function(...) return { ... } end }, FloatCurveKey = { new = function(t, v) return { t = t, v = v } end }, Content = { fromObject = function(o) return { object = o } end } }
 	for k, v in extra or {} do env[k] = v end

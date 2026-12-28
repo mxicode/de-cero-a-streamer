@@ -94,9 +94,9 @@ end
 ---------------------------------------------------------------------
 local gui = new("ScreenGui", { Name = "StreamHUD", ResetOnSpawn = false, DisplayOrder = 4, ZIndexBehavior = Enum.ZIndexBehavior.Sibling }, playerGui)
 
--- watermark (shows in every clip)
+-- watermark (shows in every clip; at the billar it goes on the wood of the table: Shared/Stores/PoolScreen)
 local mark = new("TextLabel", {
-	AnchorPoint = Vector2.new(0.5, 0), Position = UDim2.new(0.5, 0, 0, 4), Size = UDim2.fromOffset(360, 22),
+	Name = "Marca", AnchorPoint = Vector2.new(0.5, 0), Position = UDim2.new(0.5, 0, 0, 4), Size = UDim2.fromOffset(360, 22),
 	BackgroundTransparency = 1, Font = Enum.Font.GothamBlack, TextSize = 15, TextColor3 = WHITE,
 	TextTransparency = 0.25, TextStrokeTransparency = 0.5, Text = "DE CERO A STREAMER · @" .. player.Name,
 }, gui)
@@ -263,6 +263,8 @@ local function arrange()
 	local floor = cam.ViewportSize.Y * 0.70 - 36
 	local drive = playerGui:FindFirstChild("DriveControls")
 	if drive and drive.Enabled then floor = (drive:GetAttribute("Left") or floor) - 5 end
+	local cut = gui:GetAttribute("Piso") -- upright, a game of the arcade or the billar is under it (Shared/Stores)
+	if cut then floor = math.min(floor, cut - 6) end
 	local wide = math.floor((Ui.chat(cam.ViewportSize) - 10) / K)
 	if chat.Size.X.Offset ~= wide then -- other widths, other heights: all of them are measured again
 		for _, c in ipairs(chat:GetChildren()) do if c:IsA("TextLabel") then c.Visible = true end end
@@ -289,6 +291,11 @@ local function rescale()
 	local sky = Ui.sky(wide, cam.ViewportSize)
 	mark.Position = UDim2.fromOffset(sky.x, sky.y + 4)
 	scales[mark].Scale = math.min(K, sky.w / 300)
+	local at = gui:GetAttribute("MarcaEn") -- at the billar it goes on the wood of the table: its middle, and how high the letters may be
+	if at then
+		scales[mark].Scale = math.min(scales[mark].Scale, at.Z / mark.TextSize)
+		mark.Position = UDim2.fromOffset(math.floor(at.X), math.floor(at.Y - mark.Size.Y.Offset / 2 * scales[mark].Scale))
+	end
 	don.Position = UDim2.fromOffset(sky.x, sky.y + 98)
 	big.Position = UDim2.new(0, W > H and math.max(wide / 2, Ui.chat(cam.ViewportSize) + 8 + 210 * K) or wide / 2, 0.36, 0)
 	arrange()
@@ -296,6 +303,8 @@ end
 rescale()
 if workspace.CurrentCamera then workspace.CurrentCamera:GetPropertyChangedSignal("ViewportSize"):Connect(rescale) end
 gui:GetPropertyChangedSignal("AbsoluteSize"):Connect(rescale)
+gui:GetAttributeChangedSignal("Piso"):Connect(arrange)
+gui:GetAttributeChangedSignal("MarcaEn"):Connect(rescale)
 task.spawn(function()
 	local drive = playerGui:WaitForChild("DriveControls", 120)
 	if not drive then return end
@@ -444,7 +453,7 @@ local function messy(t)
 		t = t:gsub("%.$", "")
 	elseif r < 0.22 and t:lower():find("jaja") then
 		t = t:gsub("[jJ][aA][jJ][aA]+", "jajajaja" .. string.rep("ja", math.random(0, 2)))
-	elseif r < 0.27 and #t < 8 then
+	elseif r < 0.27 and #t < 8 and t:find("%a$") then -- (a plain letter: half an emoji is no letter at all)
 		t = t .. t:sub(-1) .. t:sub(-1)
 	end
 	return t

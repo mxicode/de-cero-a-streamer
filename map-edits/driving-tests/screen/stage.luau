@@ -31,6 +31,7 @@ function Stage.new(root, device, opt)
 	opt = opt or {}
 	Gui.start(root)
 	Gui.W, Gui.H, Gui.TOP = device.W - device.left - device.right, device.H - device.top, device.top
+	Gui.LEFT, Gui.RIGHT = device.left, device.right
 	Gui.clock, Gui.played, Gui.errors = 100, {}, {}
 	local self = { device = device, Gui = Gui, sent = {}, prompts = {} }
 
@@ -47,6 +48,7 @@ function Stage.new(root, device, opt)
 	self.camera = camera
 	local workspace = Gui.make("Model", "Workspace")
 	workspace.CurrentCamera, workspace.Spherecast = camera, function() return nil end
+	self.workspace = workspace
 	local RS = Gui.make("Folder", "ReplicatedStorage")
 	local function remote(name)
 		local r = Gui.make("RemoteEvent", name)

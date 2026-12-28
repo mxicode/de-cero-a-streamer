@@ -131,7 +131,8 @@ return function(K, roblox)
 	K.box(f, "Tapete", 447, 453, 0.62, 0.7, -51.6, -48.6, rgb(60, 20, 18), M.Fabric, OFF)
 
 	-- the tables
-	local BALLS = { rgb(250, 205, 40), rgb(30, 80, 210), rgb(220, 40, 40), rgb(110, 50, 160), rgb(245, 130, 30), rgb(20, 130, 70), rgb(130, 30, 40), rgb(20, 20, 22), rgb(255, 236, 140) }
+	-- (the green one light and the last one pink: dark green gets lost on the cloth, cream next to the white ball)
+	local BALLS = { rgb(250, 205, 40), rgb(50, 110, 240), rgb(225, 45, 40), rgb(150, 75, 215), rgb(250, 130, 30), rgb(150, 235, 110), rgb(140, 32, 44), rgb(20, 20, 22), rgb(255, 135, 195) }
 	local room = K.model(hall, "Mesas")
 	local R = 0.19 -- a ball
 	for _, at in { { 434.5, -61.4 }, { 434.5, -74.2 }, { 465.5, -61.4 }, { 465.5, -74.2 } } do
@@ -141,14 +142,14 @@ return function(K, roblox)
 		local cloth = K.box(t, "Pano", x - 5, x + 5, CLOTH - 0.2, CLOTH, z - 2.5, z + 2.5, rgb(20, 122, 74), M.Fabric)
 		K.tag(cloth, "MesaBillar")
 		K.box(t, "MesaCuerpo", x - 5.5, x + 5.5, 2.2, CLOTH - 0.2, z - 3, z + 3, WOOD, M.Wood)
-		-- rails with cushions: the gaps are the pockets
-		local P = 0.42
+		-- rails with cushions: the gaps are the pockets (the numbers of MID and CORNER in Shared/Stores/Pool: the balls roll by those)
+		local P, C = 0.42, 0.5
 		for s = -1, 1, 2 do
 			for q = -1, 1, 2 do
-				local x1, x2 = x + math.min(q * P, q * (5 - P * 0.75)), x + math.max(q * P, q * (5 - P * 0.75))
+				local x1, x2 = x + math.min(q * P, q * (5 - C)), x + math.max(q * P, q * (5 - C))
 				K.box(t, "Banda", x1, x2, CLOTH, CLOTH + 0.34, z + math.min(s * 2.5, s * 2.8), z + math.max(s * 2.5, s * 2.8), rgb(16, 100, 60), M.Fabric)
 			end
-			K.box(t, "Banda", x + math.min(s * 5, s * 5.3), x + math.max(s * 5, s * 5.3), CLOTH, CLOTH + 0.34, z - 2.5 + P * 0.75, z + 2.5 - P * 0.75, rgb(16, 100, 60), M.Fabric)
+			K.box(t, "Banda", x + math.min(s * 5, s * 5.3), x + math.max(s * 5, s * 5.3), CLOTH, CLOTH + 0.34, z - 2.5 + C, z + 2.5 - C, rgb(16, 100, 60), M.Fabric)
 			K.box(t, "Marco", x - 5.9, x + 5.9, CLOTH - 0.3, CLOTH + 0.4, z + math.min(s * 2.95, s * 3.4), z + math.max(s * 2.95, s * 3.4), WOOD, M.Wood)
 			K.box(t, "Marco", x + math.min(s * 5.45, s * 5.9), x + math.max(s * 5.45, s * 5.9), CLOTH - 0.3, CLOTH + 0.4, z - 2.95, z + 2.95, WOOD, M.Wood)
 			for q = -1, 1, 2 do K.box(t, "Pata", x + s * 4.6 - 0.45, x + s * 4.6 + 0.45, 0.65, 2.2, z + q * 2.2 - 0.45, z + q * 2.2 + 0.45, DARK, M.Wood) end

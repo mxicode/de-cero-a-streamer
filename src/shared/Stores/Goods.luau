@@ -62,12 +62,16 @@ Goods.GAMES = {
 }
 Goods.GAMES_A_DAY = 600 -- feria per day from all the games together (the billar too)
 
--- against the house: how well it aims (degrees it can be off), how far it thinks, what beating it pays
+-- the billar. miss = how often the house misses, pick = it plays any of its best so many shots, plan = it tries so many out first (see
+-- Pool.think); line = how far the line one aims with shows where the ball goes (studs); pay = for winning.
+-- Measured with map-edits/driving-tests/pool.luau: somebody who aims well wins about 85, 65 and 45 of 100 games
 Goods.POOL = {
-	{ id = "facil", name = "FÁCIL", off = 2.6, pay = 40 },
-	{ id = "normal", name = "NORMAL", off = 1.1, pay = 80 },
-	{ id = "dificil", name = "DIFÍCIL", off = 0.35, pay = 150 },
+	{ id = "facil", name = "FÁCIL", miss = 0.6, pick = 4, line = 20, pay = 40, color = rgb(40, 150, 80), text = "La línea te enseña todo el tiro" },
+	{ id = "normal", name = "NORMAL", miss = 0.38, line = 2.4, pay = 80, color = rgb(204, 130, 20), text = "Línea corta y la casa ya sabe jugar" },
+	{ id = "dificil", name = "DIFÍCIL", miss = 0.24, plan = 6, line = 1.1, pay = 150, color = rgb(190, 40, 40), text = "Casi sin línea. La casa piensa sus tiros" },
+	{ id = "amigo", name = "CON UN AMIGO", friend = true, line = 2.4, pay = 100, color = rgb(30, 100, 200), text = "Los dos en la misma mesa" },
 }
+Goods.POOL_WIN, Goods.POOL_BALL = 5, 4 -- balls to win; what each of yours pays if you lose
 
 function Goods.money(n)
 	local s = tostring(math.floor(n or 0)):reverse():gsub("(%d%d%d)", "%1,"):reverse()
