@@ -321,5 +321,45 @@ if on("spurs") then
 		check(math.abs(b[1] - a[1]) < 0.12 and math.abs(b[2] - a[2]) < 1 and math.abs(b[3] - a[3]) < 1.2 and b[4] == a[4], "not as fast and strong as the motorcycle")
 		check(string.find(b[5], "NITRO " .. level, 1, true) ~= nil, "the chat does not see it")
 	end
+	-- now and then Chuy's nitro overheats the engine it is in, which is slow for eight seconds. Only that one: until version
+	-- 193 the next vehicle you got on was slow as well
+	local parts = { Nitro = 2, NitroCasero = 1 }
+	local function make(kind)
+		local m = World.make(kind, 60, 900, 0)
+		G.numbers(m, G.vehicles.Moto, parts, kind)
+		World.sit(m) run(0.2)
+		return m, client.car().sim
+	end
+	local function launch(m, sim) World.key("W", true) local half run(2.5, function(t) if sim.forward >= 40 then half = half or t end end) return half or 99, sim.limp end
+	for _, next in { "Caballo", "Moto" } do
+		MOCK.luck = function() return 0 end -- (it does, this time)
+		local m, sim = make("Moto")
+		table.clear(MOCK.sent)
+		client.bottle().charge = 1
+		World.key("W", true) World.key("N", true) run(m:GetAttribute("NitroTime") + 0.5) World.key("N", nil) run(1)
+		local told = false
+		for _, e in MOCK.sent do told = told or e[1] == "sobrecalentado" end
+		check(told and sim.limp and sim.forward < 48, "it does not get hot: " .. f(sim.forward, 1))
+		away(m)
+		MOCK.luck = nil
+		local other, sim2 = make(next)
+		local half, limp = launch(other, sim2)
+		print(string.format("   the motorcycle's engine got hot (%.1f after a second); the %s that comes next: 0 to 40 in %.2f s", sim.forward, next == "Moto" and "new motorcycle" or "horse", half))
+		check(half < 2.4 and not limp, "it is slow because the other engine was hot")
+		away(other)
+	end
+	-- the same vehicle is still hot when you come back to it at once, and it has cooled down a little later
+	MOCK.luck = function() return 0 end
+	local m, sim = make("Moto")
+	client.bottle().charge = 1
+	World.key("W", true) World.key("N", true) run(m:GetAttribute("NitroTime") + 0.5) World.release() run(0.3)
+	MOCK.luck = nil
+	World.stand(me) run(2) World.sit(m) run(0.3)
+	local soon = client.car().sim.limp
+	World.stand(me) run(7) World.sit(m) run(0.3)
+	local later = client.car().sim.limp
+	print(string.format("   off and on again after 2 s: %s, after 7 more: %s", soon and "still hot" or "cold", later and "still hot" or "cold"))
+	check(soon and not later, "a hot engine does not cool down the way it should")
+	away(m)
 end
 print(bad == 0 and "ALL FINE" or (bad .. " PROBLEMS"))

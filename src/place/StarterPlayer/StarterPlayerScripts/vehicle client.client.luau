@@ -31,7 +31,8 @@
         right stick look, R3 camera
 
   v22: the horse: as fast and as strong as the motorcycle, with everything that one has got in the garage. It walks, trots
-       and gallops, jumps, slides to a stop and stands up. One look for each side of the map.
+       and gallops, jumps, slides to a stop and stands up. One look for each side of the map. And when Chuy's nitro
+       overheats an engine, only that vehicle is slow for a while, not the next one you get on.
   v21: every vehicle has nitro, the motorcycle too, in four levels that fit what it is: 1 comes with it, 2 and 3 are sold in
        the garage, 4 is Chuy's. Small lights on the button and the color of the flames show the level. Three cars are
        faster, and behind the finish line of the drag strip a parachute opens for anybody over 150 km/h.
@@ -273,9 +274,9 @@ if workspace.CurrentCamera then workspace.CurrentCamera:GetPropertyChangedSignal
 ---------------------------------------------------------------------
 -- Nitro and Chuy's extras
 ---------------------------------------------------------------------
-local bottles = setmetatable({}, { __mode = "k" }) -- [vehicle] = its nitro (Nitro), with `left` = when you got off
+local bottles = setmetatable({}, { __mode = "k" }) -- [vehicle] = its nitro (Nitro), with `left` = when you got off, `hot` = until when its engine is too hot
 local bottle = Nitro.new() -- the one of the vehicle you are on
-local overheat = 0 -- seconds of a hot engine
+local function overheated() return (bottle.hot or 0) > os.clock() end -- (this vehicle, not the next one you get on)
 local lastGas, lastPop = 0, 0
 
 -- drifting, flying, on the back wheel: something worth watching fills the bottle up faster
@@ -286,8 +287,7 @@ end
 
 local function extras(model, input, dt)
 	local maxSpeed = car.spec.maxSpeed
-	overheat = math.max(0, overheat - dt)
-	input.limp = overheat > 0
+	input.limp = overheated()
 	-- straight pipes: pop when you lift off the gas going fast
 	if model:GetAttribute("EscapeDirecto") and lastGas > 0.5 and input.gas < 0.1 and car.sim.forward > maxSpeed * 0.55 and os.clock() - lastPop > 0.7 then
 		lastPop = os.clock()
@@ -300,7 +300,7 @@ local function extras(model, input, dt)
 		local opened, closed = bottle.opened, bottle.closed
 		input.nitro = bottle:update(dt, {
 			time = model:GetAttribute("NitroTime") or 3, recharge = model:GetAttribute("NitroRecharge") or 20,
-			held = input.nitro and overheat <= 0, gas = input.gas, brake = chute.open and 1 or input.brake, fun = showing(car.sim),
+			held = input.nitro and not overheated(), gas = input.gas, brake = chute.open and 1 or input.brake, fun = showing(car.sim),
 		})
 		if input.nitro and input.gas < 0.05 then input.gas = 1 end -- after a tap the thumb is on its way back to the gas
 		if bottle.opened ~= opened then
@@ -309,7 +309,7 @@ local function extras(model, input, dt)
 		end
 		-- Chuy's is not made for this engine: the more of it at once, the easier it overheats
 		if bottle.closed ~= closed and model:GetAttribute("NitroCasero") and math.random() < 0.25 * bottle.burnt then
-			overheat = 8
+			bottle.hot = os.clock() + 8
 			event:FireServer("sobrecalentado")
 		end
 	else input.nitro = false end
@@ -753,7 +753,7 @@ RunService:BindToRenderStep("ManejoCamara", Enum.RenderPriority.Camera.Value + 1
 		gear = (box and sim.gear > 0) and box.gear or sim.gear, throttle = lastInput.gas,
 		rpm = gait and 0.3 + 0.68 * math.abs(sim.forward or 0) / (spec.maxSpeed * sim.extra) or box and box.rpm or sim:revs(),
 		cvt = spec.gearbox == "CVT" and not box, last = gait ~= nil or box ~= nil and box.gear == #box.list, manual = lastInput.manual,
-		abs = sim.abs, tcs = sim.tcs, esc = sim.esc, nitro = has.nitro and bottle.charge or nil, nitroOn = bottle.on, level = nitroLevel(driving), hot = overheat > 0,
+		abs = sim.abs, tcs = sim.tcs, esc = sim.esc, nitro = has.nitro and bottle.charge or nil, nitroOn = bottle.on, level = nitroLevel(driving), hot = overheated(),
 	})
 	checkup(dt)
 end)

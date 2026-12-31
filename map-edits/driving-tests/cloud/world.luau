@@ -484,6 +484,7 @@ function World.client()
 	World.run("src/place/StarterPlayer/StarterPlayerScripts/vehicle client.client.luau", RS, {
 		['ReplicatedStorage:WaitForChild("VehicleEvent")'] = "MOCK.event",
 		['ReplicatedStorage:WaitForChild("VehicleState", 60)'] = "MOCK.state",
+		["math.random() < 0.25 * bottle.burnt"] = "(MOCK.luck or math.random)() < 0.25 * bottle.burnt", -- a test can have Chuy's nitro overheat the engine, or never
 	}, "MOCK.client = { car = function() return car end, fx = function() return fx end, chute = function() return chute end, box = function() return box end, driving = function() return driving end, cam = cam, controls = controls, dash = dash, others = others, screen = screen, options = options, haptics = haptics, toast = toastLabel, getOff = getOff, park = park, bottle = function() return bottle end, horse = function() return horse end, trickText = trickText }")
 	return MOCK.client
 end

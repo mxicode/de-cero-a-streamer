@@ -490,7 +490,8 @@ function Stores.check(t)
 		local info = s.require(s.shared.Stores.Goods).GAMES[id]
 		local score = s.playing.score
 		local due = math.min(info.most, math.floor(score * info.pay))
-		ok(score > 0 and s.player.leaderstats.Feria.Value == due, string.format("%d points pay %d (got %d)", score, due, s.player.leaderstats.Feria.Value))
+		-- (at air hockey the player of this test sometimes doesn't get a single one in: then it has to be nothing)
+		ok((score > 0 or id == "hockey") and s.player.leaderstats.Feria.Value == due, string.format("%d points pay %d (got %d)", score, due, s.player.leaderstats.Feria.Value))
 		ok(s.player:GetAttribute("Jugando") == nil, "and one is not playing any more")
 		ok(score < 60 or string.find(list.Text, "1 · Tester77  " .. score, 1, true) ~= nil, "the board on the wall: " .. list.Text)
 		-- again, and out in the middle of it
