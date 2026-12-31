@@ -96,15 +96,16 @@ return function(K, roblox, B)
 	K.sign(meta, "Left", "CARRIL LOS MOCHIS", C.white, { far = 400, font = Font.Bangers, high = 0.12 })
 
 	-------------------------------------------------------------- the boards: one in front of whoever comes in, one for the stands
-	local function results(name, x, z, face, wide, back)
+	local function results(name, x, z, face, wide, up)
+		up = up or 0
 		local m = K.model(B.place, name)
 		local east = face == "Right"
-		local p = east and K.box(m, "Pantalla", x - 0.5, x + 0.5, 8, 23, z - wide / 2, z + wide / 2, rgb(12, 14, 18)) or K.box(m, "Pantalla", x - wide / 2, x + wide / 2, 8, 23, z - 0.5, z + 0.5, rgb(12, 14, 18))
+		local p = east and K.box(m, "Pantalla", x - 0.5, x + 0.5, 8 + up, 23 + up, z - wide / 2, z + wide / 2, rgb(12, 14, 18)) or K.box(m, "Pantalla", x - wide / 2, x + wide / 2, 8 + up, 23 + up, z - 0.5, z + 0.5, rgb(12, 14, 18))
 		for _, k in { -1, 1 } do
 			local off = k * (wide / 2 - 2)
-			if east then K.box(m, "PostePantalla", x - 1.6, x - 0.5, 0, 23.6, z + off - 0.6, z + off + 0.6, C.steel, Metal) else K.box(m, "PostePantalla", x + off - 0.6, x + off + 0.6, 0, 23.6, z + 0.5, z + 1.6, C.steel, Metal) end
+			if east then K.box(m, "PostePantalla", x - 1.6, x - 0.5, 0, 23.6 + up, z + off - 0.6, z + off + 0.6, C.steel, Metal) else K.box(m, "PostePantalla", x + off - 0.6, x + off + 0.6, 0, 23.6 + up, z + 0.5, z + 1.6, C.steel, Metal) end
 		end
-		local frame = { { 22.9, 23.6 }, { 7.4, 8.1 } }
+		local frame = { { 22.9 + up, 23.6 + up }, { 7.4 + up, 8.1 + up } }
 		for _, f in frame do if east then K.box(m, "Marco", x - 0.6, x + 0.62, f[1], f[2], z - wide / 2 - 0.3, z + wide / 2 + 0.3, C.green, Metal, NOCOL) else K.box(m, "Marco", x - wide / 2 - 0.3, x + wide / 2 + 0.3, f[1], f[2], z - 0.62, z + 0.6, C.green, Metal, NOCOL) end end
 		K.board(p, face, rgb(12, 14, 18), {
 			{ "Titulo", "CARRIL LOS MOCHIS · 200 VARAS", rgb(255, 214, 80), 0.03, 0.04, 0.94, 0.14 },
@@ -115,7 +116,7 @@ return function(K, roblox, B)
 		K.tag(p, "CarrilTablero", { Que = "todo" })
 		return m
 	end
-	results("TableroPoniente", 61, (z1 + z2) / 2, "Right", 34)
+	results("TableroPoniente", 61, (z1 + z2) / 2, "Right", 34, 4.6)
 	results("TableroGradas", 292, 738, "Front", 34)
 
 	-------------------------------------------------------------- the winner's circle
@@ -135,9 +136,9 @@ return function(K, roblox, B)
 	local wall = K.box(w, "Mampara", cx - 16, cx + 16, 0.2, 10.4, 595.6, 596.3, C.white)
 	K.board(wall, "Back", C.white, {
 		{ "Nombre", "CÍRCULO DE GANADORES", C.green, 0.03, 0.06, 0.94, 0.26 },
-		{ "Raya", "CARRIL LOS MOCHIS ★ 200 VARAS ★ CARRIL LOS MOCHIS", C.red, 0.03, 0.36, 0.94, 0.12 },
+		{ "Raya", "CARRIL LOS MOCHIS · 200 VARAS · CARRIL LOS MOCHIS", C.red, 0.03, 0.36, 0.94, 0.12 },
 		{ "Raya2", "AQUÍ GANAN LOS CABALLOS, NO LOS HABLADORES", rgb(60, 60, 64), 0.03, 0.52, 0.94, 0.12 },
-		{ "Raya3", "CARRIL LOS MOCHIS ★ 200 VARAS ★ CARRIL LOS MOCHIS", C.red, 0.03, 0.68, 0.94, 0.12 },
+		{ "Raya3", "CARRIL LOS MOCHIS · 200 VARAS · CARRIL LOS MOCHIS", C.red, 0.03, 0.68, 0.94, 0.12 },
 	}, { font = Font.Bangers, far = 260 })
 	for _, x in { cx - 16, cx + 16 } do K.box(w, "MamparaPoste", x - 0.4, x + 0.4, 0, 11, 595.4, 596.5, C.green, Metal) end
 	for i, q in { { 0, 2.4, "1", C.gold }, { -3.4, 1.7, "2", rgb(206, 208, 214) }, { 3.4, 1.2, "3", rgb(176, 112, 60) } } do
@@ -178,17 +179,18 @@ return function(K, roblox, B)
 
 	-------------------------------------------------------------- the big lamps
 	local lights = K.model(B.place, "Torres_Luz")
-	for i, x in { 172, 226, 296, 366, 470, 574, 678, 782, 846 } do
+	for i, x in { 172, 226, 296, 366, 470, 574, 678, 782, 848 } do
 		local z = 636.8
-		if x == 296 then z = 617.5 end
+		local over = 1
+		if x == 296 then z = 617.5 elseif x == 848 then z, over = 735.4, -1 end -- the last one stands behind the gate's yard and looks north
 		K.round(lights, "PosteLuz", x, 0, z, 27, 0.9, C.steel, Metal)
 		K.box(lights, "Cruceta", x - 4.4, x + 4.4, 26.6, 27.1, z - 0.25, z + 0.25, C.steel, Metal, NOCOL)
 		for k = 0, 3 do
-			local at = CF.new(x - 3.6 + k * 2.4, 27.9, z + 0.4) * CF.Angles(math.rad(-38), 0, 0)
+			local at = CF.new(x - 3.6 + k * 2.4, 27.9, z + 0.4 * over) * CF.Angles(0, over < 0 and math.pi or 0, 0) * CF.Angles(math.rad(-38), 0, 0)
 			K.part(lights, "CajaLuz", V3(2.0, 1.5, 0.7), at, C.black, Metal, NOCOL)
 			K.part(lights, "Reflector", V3(1.75, 1.25, 0.12), at * CF.new(0, 0, 0.38), rgb(255, 250, 230), Enum.Material.Neon, NOCOL)
 		end
-		local bulb = K.part(lights, "FocoTorre", V3(0.4, 0.4, 0.4), CF.new(x, 26, z + 3) * CF.Angles(math.rad(-32), 0, 0), C.steel, nil, { Transparency = 1, CanCollide = false, CastShadow = false })
+		local bulb = K.part(lights, "FocoTorre", V3(0.4, 0.4, 0.4), CF.new(x, 26, z + 3 * over) * CF.Angles(math.rad(-32 * over), 0, 0), C.steel, nil, { Transparency = 1, CanCollide = false, CastShadow = false })
 		local l = roblox.Instance.new("SpotLight")
 		l.Face, l.Angle, l.Range, l.Brightness, l.Color, l.Shadows = Enum.NormalId.Bottom, 130, 60, 2.2, rgb(255, 246, 224), false
 		l.Parent = bulb

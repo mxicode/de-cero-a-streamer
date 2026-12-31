@@ -7,7 +7,7 @@ from forge import *
 HERE=os.path.dirname(os.path.abspath(__file__)); OLD=os.path.join(HERE,'..','017_horse')
 import fast_simplification, clay
 GROUP=dict(Cuerpo=('Torso','Cuello','Cabeza','Oreja','Hombro','Antebrazo','Muslo','Pierna'),Patas=('Cana',),Crin=('Crin','Copete','Cola'),Detalle=('Casco',))
-LESS=dict(Torso=.27,Cuello=.27,Cabeza=.26,Oreja=.25,Hombro=.25,Antebrazo=.24,Muslo=.27,Pierna=.25,Cana=.26,Casco=.26,Crin=.26,Copete=.26,Cola=.26)
+LESS=dict(Torso=.17,Cuello=.17,Cabeza=.18,Oreja=.2,Hombro=.16,Antebrazo=.17,Muslo=.17,Pierna=.17,Cana=.2,Casco=.2,Crin=.17,Copete=.2,Cola=.17)
 def pieces():
     at=os.getcwd(); os.chdir(OLD); import dress,bones
     S=pickle.load(open('build/shapes.pkl','rb')); ps=[q for q in dress.pieces('texas',S) if not any(q['name'].startswith(x) for x in('Estribo','Sudadero','Montura','Brida','Plata'))]; B=bones.bones(S); os.chdir(at); return ps,B

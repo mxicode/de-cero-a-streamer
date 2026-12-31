@@ -55,7 +55,7 @@ def head(skin,hair,style,beard,at,R,small=1.):
     f=add(f,egg((0,-.04,-.43),(.075,.12,.11),turn(-18)),.05); f=add(f,egg((0,-.40,.06),(.20,.34,.20)),.07)      # nose, neck
     for k in(-1,1): f=add(f,egg((k*.40,-.02,.05),(.055,.12,.085)),.03)
     f=cut(f,egg((0,-.235,-.41),(.13,.012,.06)),.02)
-    P,N,F=clay.mesh(f,(-.55,-.8,-.65),(.55,.55,.55),.06,300,relax=2); out.append((P,F,skin))
+    P,N,F=clay.mesh(f,(-.55,-.8,-.65),(.55,.55,.55),.065,220,relax=2); out.append((P,F,skin))
     for k in(-1,1):
         e=mf.Manifold.sphere(1,6).scale((.052,.07,.03)).translate((k*.155,.045,-.395)).to_mesh(); out.append((*weld(np.array(e.vert_properties)[:,:3].astype(float),np.array(e.tri_verts).astype(int)),rgb(20,15,13)))
         e=box(-.085,.085,-.016,.016,-.03,.03).rotate((0,0,k*-6)).translate((k*.155,.165,-.40)).to_mesh(); out.append((*weld(np.array(e.vert_properties)[:,:3].astype(float),np.array(e.tri_verts).astype(int)),hair*.8))
@@ -65,7 +65,7 @@ def head(skin,hair,style,beard,at,R,small=1.):
         h=egg((0,.10,.05),(.43,.45,.47)); face=egg((0,-.12,-.42),(.36,.42,.34)); h=cut(h,face,.05); h=cut(h,lambda p:p[:,1]+.16+.25*p[:,2],.04)
         if style=='largo': h=add(h,both(egg((0,-.30,.16),(.40,.62,.30)),lambda p:.02-p[:,2],.05),.06)
         if style=='cola': h=add(h,tube([(0,.16,.44),(0,.10,.66),(0,-.25,.72),(0,-.55,.66)],[.12,.13,.12,.05]),.05)
-        P,N,F=clay.mesh(h,(-.6,-.95,-.5),(.6,.65,.8),.07,130 if style=='corto' else 200,relax=1); out.append((P,F,hair))
+        P,N,F=clay.mesh(h,(-.6,-.95,-.5),(.6,.65,.8),.075,100 if style=='corto' else 150,relax=1); out.append((P,F,hair))
     return [(put(P,at,R,small),F,c) for P,F,c in out]
 
 # where the joints are: shoulders and hips stay, the rest is up to the pose
@@ -80,12 +80,12 @@ def person(arms,legs=None,hat='vaquero',hatc=STRAW,band=None,skin=SKIN[1],hair=H
     for h,(k,an,to) in zip(hip,legs): f=add(f,add(cone(h,k,.325,.235),cone(k,an,.235,.205),.06),.07)
     top=2.74; f=both(f,plane((0,top,0),(0,1,0)),.03)
     lo=np.min([p for l in legs for p in l[:2]],0)-.5; hi=np.maximum(np.max([p for l in legs for p in l[:2]],0)+.5,V(.8,2.95,.6)); lo=np.minimum(lo,V(-.8,1.9,-.6))
-    P,N,F=clay.mesh(f,lo,hi,.08,280); B.append((P,F,pants,r))
+    P,N,F=clay.mesh(f,lo,hi,.085,200); B.append((P,F,pants,r))
     # boots
     for k,an,to in legs:
         t=to/np.linalg.norm(to); s=np.cross(t,(0,1,0)); s/=np.linalg.norm(s); u=np.cross(s,t); R=np.stack([s,u,-t],1)
         g=add(cone((0,.02,0),(0,-.17,0),.205,.17),egg((0,-.20,-.24),(.155,.125,.33)),.07); g=both(g,plane((0,-.305,0),(0,-1,0)),.02)
-        P,N,F=clay.mesh(g,(-.35,-.45,-.7),(.35,.35,.35),.07,84,relax=1); B.append((put(P,an,R),F,boots,r)); h=box(-.13,.13,-.335,-.25,-.02,.19).to_mesh(); q,G=weld(np.array(h.vert_properties)[:,:3].astype(float),np.array(h.tri_verts).astype(int)); B.append((put(q,an,R),G,boots*.5,r))
+        P,N,F=clay.mesh(g,(-.35,-.45,-.7),(.35,.35,.35),.075,60,relax=1); B.append((put(P,an,R),F,boots,r)); h=box(-.13,.13,-.335,-.25,-.02,.19).to_mesh(); q,G=weld(np.array(h.vert_properties)[:,:3].astype(float),np.array(h.tri_verts).astype(int)); B.append((put(q,an,R),G,boots*.5,r))
     # shirt
     T=Loft([(0,.36,-.36,.50*slim,0,2.3,2.3),(.55,.40,-.38,.55*slim,0,2.3,2.3),(1.05,.45,-.43,.68*slim,0,2.4,2.4),(1.36,.39,-.42,.71*slim,0,2.4,2.4),(1.56,.27,-.33,.56*slim,0,2.2,2.2),(1.68,.19,-.23,.27,0,2,2)],(0,2.62,.02),(0,1,0),(0,0,-1),(.12,.06))
     f=T; fore=[]
@@ -93,15 +93,15 @@ def person(arms,legs=None,hat='vaquero',hatc=STRAW,band=None,skin=SKIN[1],hair=H
         f=add(f,cone(s,e,.265*slim+.01,.195),.12)
         if sleeves=='larga': f=add(f,cone(e,e+(w-e)*.86,.195,.155),.05)
     pts=np.array([p for x in arms for p in x[:2]]); lo=np.minimum(pts.min(0)-.35,V(-.85,2.5,-.6)); hi=np.maximum(pts.max(0)+.35,V(.85,4.5,.6))
-    f=both(f,plane((0,2.60,0),(0,-1,0)),.03); P,N,F=clay.mesh(f,lo,hi,.08,400); a.mesh(P,F,shirt)
+    f=both(f,plane((0,2.60,0),(0,-1,0)),.03); P,N,F=clay.mesh(f,lo,hi,.085,290); a.mesh(P,F,shirt)
     P,F=ring([(0,4.42,0),(.20,4.42,.21),(.255,4.36,.27),(.27,4.18,.30),(.2,4.12,.24),(0,4.12,0)],10); a.mesh(P+V(0,0,.03),F,shirt*.92)   # collar
     if vest is not None:
         g=both(lambda p:T(p)-.035,lambda p:np.abs(p[:,0])*-1+.13+.10*np.clip(p[:,1]-3.2,0,2)*(p[:,2]<0)-.5*(p[:,2]>0),.02); g=both(g,plane((0,4.12,0),(0,1,0)),.02); g=both(g,plane((0,2.66,0),(0,-1,0)),.02)
-        g=cut(g,union(.02,*[ball(s+V(np.sign(s[0])*.10,-.04,0),.33) for s in sh]),.03); P,N,F=clay.mesh(g,(-1,2.4,-.7),(1,4.4,.7),.075,260,relax=1); B.append((P,F,vest,r))
+        g=cut(g,union(.02,*[ball(s+V(np.sign(s[0])*.10,-.04,0),.33) for s in sh]),.03); P,N,F=clay.mesh(g,(-1,2.4,-.7),(1,4.4,.7),.08,190,relax=1); B.append((P,F,vest,r))
     # hands and forearms
     for e,w,d in arms:
         d=np.asarray(d,float)/np.linalg.norm(d); g=add(cone(e+(w-e)*(.02 if sleeves!='larga' else .7),w,.15 if sleeves!='larga' else .125,.115),egg(w+d*.17,(.135,.20,.085),aim(d)),.05); o=np.cross(d,(0,0,1) if abs(d[2])<.8 else (1,0,0)); o/=np.linalg.norm(o); g=add(g,cone(w+d*.10,w+d*.20+o*.13,.05,.045),.04)
-        q=np.array([e,w,w+d*.4]); P,N,F=clay.mesh(g,q.min(0)-.25,q.max(0)+.25,.06,110 if sleeves!='larga' else 72,relax=1); B.append((P,F,skin,r))
+        q=np.array([e,w,w+d*.4]); P,N,F=clay.mesh(g,q.min(0)-.25,q.max(0)+.25,.065,84 if sleeves!='larga' else 56,relax=1); B.append((P,F,skin,r))
     # belt and buckle
     if belt is not None:
         P,F=ring([(0,2.79,0),(.40*slim,2.79,.28),(.545*slim+.01,2.78,.405),(.545*slim+.01,2.62,.405),(.40*slim,2.61,.28),(0,2.61,0)],12); B.append((P+V(0,0,.02),F,belt,r))

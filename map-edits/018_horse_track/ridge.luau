@@ -1,10 +1,13 @@
 --!native
 -- Edit 018: hills of earth and rock around the track, so nobody sees it from the off-road land; plants on top of them
-local LINES = { -- x, z, height, half width
-	{ { 62, 749, 9, 10 }, { 110, 747, 12, 11.5 }, { 170, 748, 10, 10.5 }, { 230, 746.5, 13, 12 }, { 300, 748, 11, 11 }, { 360, 747, 14, 12 }, { 420, 748, 11, 11 }, { 458, 747, 13, 11 } }, -- up to the brecha
-	{ { 500, 747, 13, 11 }, { 540, 748, 11, 11 }, { 600, 747, 14, 12 }, { 660, 748, 11, 11 }, { 720, 746.5, 13.5, 12 }, { 790, 748, 11, 11 }, { 850, 747, 14, 12 }, { 884, 744, 13, 11 }, { 893, 724, 12, 8.5 }, { 893, 690, 14, 8.5 },
-		{ 893.5, 650, 12, 8 }, { 893, 618, 13, 8.5 }, { 892, 600, 9, 7.5 } },
-	{ { 484, 763, 10, 8 }, { 496, 766, 11, 9 }, { 512, 764, 8, 7 } }, -- a hill in front of the brecha: one has to go around it
+local LINES = { -- x, z, height, half width. Higher where something tall stands behind it
+	{ { 60, 750, 9, 9 }, { 92, 747, 15, 12.5 }, { 126, 750, 9.5, 10 }, { 160, 749, 13, 11.5 }, { 196, 748, 11, 10.5 }, { 236, 753, 17, 15 }, { 268, 757, 24, 18.5 }, { 298, 757, 26.5, 19 }, { 324, 756, 21, 17.5 }, { 352, 750, 13, 12.5 },
+		{ 388, 748, 10.5, 10.5 }, { 420, 751, 16, 13.5 }, { 446, 749, 12, 11.5 }, { 459, 746, 13, 10 } }, -- up to the brecha
+	{ { 499, 746, 13, 10 }, { 520, 750, 17, 13 }, { 556, 748, 10.5, 10.5 }, { 592, 751, 15, 13 }, { 622, 748, 11, 10.5 }, { 664, 752, 18, 14.5 }, { 700, 748, 11, 10.5 }, { 738, 750, 14.5, 12.5 }, { 780, 748, 10.5, 10.5 },
+		{ 816, 752, 17, 14.5 }, { 852, 750, 14, 12.5 }, { 884, 746, 15, 12 }, { 893, 724, 12, 8.5 }, { 893, 690, 14.5, 8.5 }, { 893.5, 650, 12, 8 }, { 893, 618, 13.5, 8.5 }, { 892, 600, 9, 7.5 } },
+	{ { 482, 766, 10, 8 }, { 495, 769, 12.5, 10 }, { 512, 766, 8, 7 } }, -- a hill in front of the brecha: one has to go around it
+	-- loose hills on the outside, so it is no wall
+	{ { 104, 772, 6, 11 }, { 122, 776, 8.5, 12 } }, { { 216, 778, 8, 12 }, { 238, 780, 5, 10 } }, { { 392, 774, 7, 11 }, { 410, 778, 9.5, 12 } }, { { 572, 776, 8, 12 }, { 584, 781, 6, 11 } }, { { 690, 777, 9.5, 13 }, { 712, 780, 6, 10 } }, { { 842, 778, 8, 12 }, { 858, 776, 6, 10 } },
 }
 local function height(x, z)
 	local best, high = 0, 0
@@ -14,7 +17,7 @@ local function height(x, z)
 			local ex, ez = b[1] - a[1], b[2] - a[2]
 			local t = math.clamp(((x - a[1]) * ex + (z - a[2]) * ez) / (ex * ex + ez * ez), 0, 1)
 			local d = math.sqrt((x - a[1] - ex * t) ^ 2 + (z - a[2] - ez * t) ^ 2)
-			local wide = (a[4] + (b[4] - a[4]) * t) * (0.94 + 0.10 * math.noise(x / 13, z / 13, 2.3))
+			local wide = (a[4] + (b[4] - a[4]) * t) * (0.94 + 0.16 * math.noise(x / 13, z / 13, 2.3))
 			if d < wide then
 				local h = (a[3] + (b[3] - a[3]) * t) * (1 - (d / wide) ^ 2) ^ 0.75 * (0.92 + 0.34 * math.noise(x / 21, z / 21, 5.1)) + 0.9 * math.noise(x / 6, z / 6, 1.7)
 				high = math.max(high, h)
@@ -27,14 +30,14 @@ return function(K, roblox, B, t)
 	local V3, CF = roblox.Vector3.new, roblox.CFrame
 	local columns, count, highest = {}, 0, 0
 	for x = 48, 904, 4 do
-		for z = 588, 776, 4 do
+		for z = 588, 796, 4 do
 			local c = { share = 0 }
 			for i = 0, 3 do for j = 0, 3 do local h = height(x + i + 0.5, z + j + 0.5) table.insert(c, h) if h > 0.8 then c.share += 1 / 16 end highest = math.max(highest, h) end end
 			if c.share > 0 then columns[x * 10000 + z] = c count += 1 end
 		end
 	end
 	local tops, voxels = {}, 0
-	t:edit({ 48, 908, -4, 20, 588, 780 }, function(material, fill, x, y, z)
+	t:edit({ 48, 908, -4, 36, 588, 800 }, function(material, fill, x, y, z)
 		local c = columns[x * 10000 + z]
 		if not c then return end
 		assert(material == "Air" or y < 0, string.format("there is terrain already at %d %d %d", x, y, z))
@@ -59,7 +62,7 @@ return function(K, roblox, B, t)
 		local rock = p.kind == "Peña"
 		local x = spots[(nth * 7) % #spots + 1] + 6 * (B.chance() - 0.5)
 		if x > 456 and x < 502 then x += 52 end
-		local z = rock and 758 + 3 * B.chance() or 744 + 6 * B.chance()
+		local z = rock and 764 + 4 * B.chance() or 746 + 6 * B.chance()
 		if x > 884 then x = 880 end
 		local y = B.ground(x, z)
 		K.shift(p.it, x - p.x, rock and math.max(0, y - 0.5) or y - 0.5, z - p.z)
