@@ -36,7 +36,7 @@ Poll the returned task path with GET until `state` is COMPLETE or FAILED and rea
 - Studio can hold unpublished edits that are newer than the published place. Rojo overwrites Studio's copy of every mapped script, so check with Eze before mapping scripts he may be editing in Studio.
 
 ## Driving (since 2026-12-26)
-- All vehicles run on a real simulation in `src/shared/Vehicle/` (19 modules; list and tests in `map-edits/driving-tests/README.md`). To change how one vehicle drives, edit its sheet in `Specs.luau`; its top speed, launch and nitro are in `STOCK` and `NITRO` at the end of that file, prices in the garage's script; the upgrades reach the simulation as the vehicle's attributes.
+- All vehicles run on a real simulation in `src/shared/Vehicle/` (21 modules; list and tests in `map-edits/driving-tests/README.md`). To change how one vehicle drives, edit its sheet in `Specs.luau`; its top speed, launch and nitro are in `STOCK` and `NITRO` at the end of that file, prices in the garage's script; the upgrades reach the simulation as the vehicle's attributes.
 - Roblox physics does not run in Luau Execution, so the tests move vehicles with a stand-in. How it feels has to be checked by Eze in the game. Three quick taps on the gauges show a line of numbers; ask for a screenshot of it when something feels off.
 - Drifting: every vehicle has a `slide` table in its sheet (a driver who holds the slide the stick asks for). Live for the slingshot (`Resortera`) and both Razers since version 175, for the motorcycle (`Moto`, the free one from the MOTO button) since version 179, for all the others since version 182 (2026-12-27; the line of numbers starts with v17). Test with `slides.luau` (see the README there).
 - Climbing: every vehicle has a `climb` table in its sheet and gets up any terrain (the Cerro, the sierra, the dunes). Live for the Razers since version 178, for the motorcycle since version 179, for all the others since version 182. Only terrain counts, not built ramps or walls. Test with `cloud/climb.luau` (see the README there).
@@ -85,6 +85,15 @@ Test place for dry runs: `78689508614588` (same universe). Full commands: `map-e
 - **Real brands (Cell Connect, Michelabs) carry only their name or logo.** That is no ad for Roblox. An address, a phone number, a website, real prices or offers would make it one, which has to be registered in the Ads Manager first (links in the README there). Logos: waiting for Eze; until then plain letters.
 - The size of a pool table is written in `Stores/Pool.luau` and in `016_stores/billar.luau`: change both. After any change to a store run `cloud/stores.luau`, `pool.luau` and `screen/check.sh`.
 - Not decided: the lap race of the Speedway and a use for the other stores (offered as the next step), car wash and school. Two missions start where nothing fits them: "Car Wash" behind a pillar of Speeding Vibes, "Escuela" in the line of the Club Medianoche. That club stands three times on the same spot: clean it only after asking.
+
+## The horse (edit 017, saved as version 195 on 2026-12-31, not published yet: waits for Eze's yes)
+- Eze: "I'd like to add a horse as a transport. The horse needs to be as fast and strong as the motorcycle". Button CABALLO in the MENÚ, free, the right horse for each side (sorrel with a western saddle in Texas, black with a charro saddle in Sinaloa). Only one of horse and motorcycle is out at a time. The line of numbers starts with v22. Model, buttons, numbers, checks: `map-edits/017_horse/README.md`.
+- **It always has the motorcycle's strength.** Its sheet in `Specs` starts from the motorcycle's and the garage gives it the motorcycle's upgrades: never give it numbers of its own. After a change to the motorcycle run `cloud/horse.luau WHAT=garage,spurs`.
+- `Horse` works out every leg from the speed and the ground (nothing is recorded), `Hooves` plays the hoofbeats. After a change there: `horse`, `jump`, `mounted`, `sounds/hooves` and `cloud/horse.luau` (README of the tests).
+- What is written for vehicles has to make sense on a horse too: no tires, lamps, engine or exhaust; the chat has its own words for it (`rides` in `StreamHUDv2`; `screen/check.sh chat`). Its own jump pays nothing, only what a ramp or a hill adds.
+- A horse or motorcycle that is called comes out only where there is room, never half inside a hill (`spawnFor` in `vehicleServer`; test `cloud/spawn.luau`).
+- **Map and scripts belong together**: 194 is the map with the horses and the old scripts, never publish that one. The last version without the horse is 193; going back = 193 with the `src/` of commit `62cfcf0`.
+- Ideas to offer, nothing decided: races on the horse track that already stands in Los Mochis (no bets), its stable, saddles at Botas El Charro, the new model for the 16 simple block horses there.
 
 ## Open points
 - Limits on some properties in headless execution.
