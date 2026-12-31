@@ -2,8 +2,8 @@
 
 Eze, 2026-12-31: "I'd like to add a horse as a transport. The horse needs to be as fast and strong as the motorcycle".
 
-Saved as version 196 on 2026-12-31 (194 = the two horses with the old scripts, 195 = with the new ones except the hot engine, see below:
-publish neither). Not live yet: publishing needs Eze's yes. The way back is version 193 with the `src/` of commit `62cfcf0`.
+Live since version 196 (2026-12-31, after Eze's yes). 194 = the two horses with the old scripts, 195 = with the new ones except the hot
+engine, see below: publish neither. The way back is version 193 with the `src/` of commit `62cfcf0`.
 
 ## What there is
 Two horses in `ServerStorage.Vehicles`, nothing in the world changes: `Caballo_McAllen` (sorrel, western saddle, orange blanket) and
@@ -58,6 +58,7 @@ Into the place: `lune run map-edits/017_horse.luau <place.rbxl> <out.rbxl> build
 
 ## Checked
 - The place: version 194 against 193 inside the game. Without the two horses every line is the same.
+- Version 196 against 193 inside the game after publishing: the two horses, 20 changed scripts and the two new ones, nothing else.
 - 44 tests in the cloud, all vehicles, on the test place (version 45, the same map and scripts): no problem.
 - Next to the motorcycle: 0 to 40 in 2.15 s and 48 by itself, both. With ESPUELAS (nitro) 64, 68, 72 and 76 at levels 1 to 4, both.
 - Climbing: the Cerro from twelve sides 12 of 12, both; the sierra from the front 6 of 9, both; from behind 7 of 9 (motorcycle 6: it

@@ -86,7 +86,7 @@ Test place for dry runs: `78689508614588` (same universe). Full commands: `map-e
 - The size of a pool table is written in `Stores/Pool.luau` and in `016_stores/billar.luau`: change both. After any change to a store run `cloud/stores.luau`, `pool.luau` and `screen/check.sh`.
 - Not decided: the lap race of the Speedway and a use for the other stores (offered as the next step), car wash and school. Two missions start where nothing fits them: "Car Wash" behind a pillar of Speeding Vibes, "Escuela" in the line of the Club Medianoche. That club stands three times on the same spot: clean it only after asking.
 
-## The horse (edit 017, saved as version 196 on 2026-12-31, not published yet: waits for Eze's yes)
+## The horse (edit 017, live since version 196, 2026-12-31)
 - Eze: "I'd like to add a horse as a transport. The horse needs to be as fast and strong as the motorcycle". Button CABALLO in the MENÚ, free, the right horse for each side (sorrel with a western saddle in Texas, black with a charro saddle in Sinaloa). Only one of horse and motorcycle is out at a time. The line of numbers starts with v22. Model, buttons, numbers, checks: `map-edits/017_horse/README.md`.
 - **It always has the motorcycle's strength.** Its sheet in `Specs` starts from the motorcycle's and the garage gives it the motorcycle's upgrades: never give it numbers of its own. After a change to the motorcycle run `cloud/horse.luau WHAT=garage,spurs`.
 - `Horse` works out every leg from the speed and the ground (nothing is recorded), `Hooves` plays the hoofbeats. After a change there: `horse`, `jump`, `mounted`, `sounds/hooves` and `cloud/horse.luau` (README of the tests).
