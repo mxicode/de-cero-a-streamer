@@ -192,7 +192,8 @@ end
 -- edge) of the free place for messages above the gauges.
 -- `touch` = phone or tablet controls are showing. `choice` = the player's options (see Options). `chat` = see Ui.chat.
 -- `has` = { nitro = , mods = , trick = }: does this vehicle have the button NITRO, the ones from Chuy, and the one for tricks
--- (the motorcycle)? The others leave their room.
+-- (the motorcycle and the horse)? The others leave their room. (Controls gets `animal` in it too: it changes how the buttons
+-- look, not where they are.)
 ---------------------------------------------------------------------
 Ui.SIZES = { chico = 0.86, normal = 1, grande = 1.14 }
 function Ui.plan(W, H, touch, choice, chat, has)

@@ -23,6 +23,11 @@ Roblox needed, and uses the real physics module, so a change can be checked in s
     lune run bottle.luau                # the NITRO button and the bottle: taps, holding, braking, filling up. RESULT: OK
     lune run rider.luau                 # do the rider's hands and feet stay on the motorcycle, for any avatar size?
     lune run sounds/gears.luau          # the five gears you hear on the motorcycle
+    lune run horse.luau                 # how the horse moves, in every gait, turning, sliding, jumping, on its hind legs: do its
+                                        # bones stay together, do the hooves stay where they step? RESULT: OK
+    lune run jump.luau                  # its jump: how high, how far, over which walls, on every ground, and never by itself
+    lune run mounted.luau               # somebody on it, of any size: hands on the reins, feet in the stirrups, nobody in its neck
+    (cd sounds; lune run hooves.luau)   # its hoofbeats: which hoof is heard when, on which ground
     lune run pool.luau 12               # the billar without a screen: do the balls behave, does the line one aims with tell the
                                         # truth, how good is the house (12 games per level). Last line: checks, 0 problems
 
@@ -51,6 +56,7 @@ stand-in) and works out where everything lands, so it can be checked and seen wi
 | `flames` | while the nitro burns, the game's real camera shows the fire of every vehicle above the gauges, on every device, at any speed and level, with the car's own pipes and the garage's; and behind the drag strip most of the parachute, never too close |
 | `shops` | the garage and the car menu, with the server's own code: the right speeds, nitro levels, lights and prices for every vehicle in both shops, buying a level, and no text without room |
 | `stores` | the stores with the game's own servers (`stores.luau`): somebody new without a phone, first job, first phone, EN VIVO; who played before keeps everything; prices, menus, every little game played by a bot (`games.luau`), the limit of a day, cheated scores; every window on every device |
+| `chat` | ten minutes of chat on the horse, the motorcycle, a truck, a rental, a chair and on foot: the chat talks about what you ride and about nothing else |
 | `billar` | the pool tables (`billar.luau`): whole games by touch against the house and between two players, leaving in the middle, a shot that was made up, what the others around see, every screen on every device |
 | `sizes` | the plan alone on thousands of screen sizes, held either way, with every option: no overlaps, nothing squeezed |
 
@@ -95,6 +101,9 @@ cars push each other, how it feels) has to be tried in the game.
 | `chute.luau` | the parachute behind the finish line, at the speeds the fastest cars get there with (`CAR=Toro`): when it opens and lets go, how fast it brings the car down, that it stays off the road and in the picture, that others see it, and that it stays closed everywhere else |
 | `rewards.luau` | which jumps and donuts the stream pays for (donuts begun standing and rolling have to pay in every vehicle; `ONLY=donuts` leaves the drives out) |
 | `tricks.luau` | the motorcycle's tricks: on the back wheel down a road, how the rider holds on, the view over the handlebars (`WHAT=wheelie`); turning over off the ramps (`WHAT=flips ROUTES=Jump,BigRamp,Motocross`, `PRESS=always` = button held all the way); the button held over the dunes, the sierra and the Cerro (`WHAT=wild`). It prints what the stream said and paid |
+| `horse.luau` | the horse (`WHAT=looks,legs,rear,jump,chat,others,parked,garage,spurs`): which one you get on each side, bones and hooves over real streets, CABALLITO, over walls, what the stream makes of its jumps, what the player next to you sees and hears, a horse nobody rides, and **that it has the motorcycle's numbers at every upgrade** (`garage`) and is as fast with every level (`spurs`) |
+| `spawn.luau` | calls the motorcycle and the horse 1,300 times next to hills, rocks, stores and in the streets, and counts how often one comes out inside something (`WHAT=moto`, `SAY=1` = where; `OLD=1` = as it was until version 193: 25 to 30 times half inside the rock) |
+| `walls.luau` | into a wall, low walls, a slanted wall and a pole at full speed (`CARS=Caballo,Moto`): how far it is thrown back and how soon it stands again. Shows a model with its weight too high |
 | `garage.luau` | puts garage upgrades on a vehicle with the garage's own code and returns the vehicle as a file, to look at it outside Roblox (how to: top of the file) |
 | `stores.luau` (on its own) | the stores of map edit 016: everything the scripts look for is there, every counter, machine, table and job spot gets its button, Roblox's own path finder walks to each one from the street, the pool tables are what `Stores/Pool` thinks they are, and how long the server works on a shot |
 | `inplace.luau` (on its own) | the scripts inside a saved version of the place: every module loads, every vehicle gets prepared, no loose parts |
@@ -107,7 +116,7 @@ The tests run on the map with wide streets and on the one before it (versions up
 `World.at("strip", x, z)` where a place of the old map is on this one (places: strip, dunes, cerro, sierra, speedway, jump,
 burnout, street). Coordinates in this file are those of the old map.
 
-Vehicle names: `Toro Pony Resortera OldPickup MamalonaUsada RazerXP Moto Renta_Razer Renta_Canam Renta_Arenero
+Vehicle names: `Toro Pony Resortera OldPickup MamalonaUsada RazerXP Moto Caballo Renta_Razer Renta_Canam Renta_Arenero
 Renta_Cuatrimoto`. Give each run two vehicles at most (it has to finish in about a minute) and start at most five runs
 at once, 1.5 seconds apart.
 
@@ -119,7 +128,7 @@ simulated one, how squeezed each wheel is, surface, sounds that arrived). A scre
 `src/shared/Vehicle/`: `Physics` (the simulation), `Specs` (one design sheet per vehicle: start here to change how one
 drives), `Drive` (moves your vehicle), `Ground` (what is under the wheels), `Rig` (joints of wheels and suspension),
 `Setup` (server side), `Camera`, `Effects` (sound, smoke, skid marks), `Engines` (which recordings make up each engine),
-`Rider` (how somebody sits on the motorcycle), `Nitro` (the bottle and its button), `Chute` (the parachute behind the finish line
+`Rider` (how somebody sits on the motorcycle and the horse), `Horse` (how the horse moves), `Hooves` (its hoofbeats), `Nitro` (the bottle and its button), `Chute` (the parachute behind the finish line
 of the drag strip), `Others` (everybody else's vehicles).
 The screen: `Controls` (what fingers, keys and gamepad do), `Cockpit` (how the steering, the pedals and the buttons look),
 `Ui` (colors, sizes, and the plan of where everything goes), `Dash` (gauges), `Options` (the window CONTROLES),
@@ -308,6 +317,21 @@ line of numbers (three taps on the gauges) says how many sounds arrived.
 
 The pool tables (`Stores/PoolSounds`) sound like real ones from the same library: from each recording one knock is cut out, with
 nothing else within a tenth of a second. Every hit of the simulation plays its own knock, as loud as it was hard.
+
+The horse (`Hooves`): every step is one knock of a real hoof, on packed dirt or on a street, cut out of a recording at the moments
+listed in `KNOCKS`; no knock comes twice in a row, and all of them are as loud as the motorcycle's engine on a phone. `Horse` says when
+each hoof comes down, so the beat is the one of the legs one sees.
+
+    cd sounds;  lune run hooves.luau table > hooves.json;  python3 hooves.py even hooves.json        # evens the knocks out
+    lune run hooves.luau ride asphalt > ride.json;  python3 hooves.py mix ride.json horse.wav        # hear a ride, as on a phone
+
+## The horse
+
+`Horse` has no recorded movement either: the simulation drives it like the motorcycle, on two invisible wheels, and this module puts a
+horse on top. For every hoof it knows when it comes down, how long it stays and how far it carries the body in each gait, and works out
+the leg from the hoof up. So the hooves stay where they step at any speed, uphill too. The same code moves everybody else's horses, from
+what is seen of them (speed, ground) and three things their rider's message tells: standing up, RAYAR, jumping. The model and its
+points: `../017_horse/README.md`. Change something there, run `horse`, `jump`, `mounted`, `sounds/hooves` here and `cloud/horse.luau`.
 
 ## The rider
 
