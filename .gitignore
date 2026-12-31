@@ -1,3 +1,7 @@
 *.rbxl
 *.rbxlx
 .DS_Store
+*.rbxm
+__pycache__/
+map-edits/017_horse/build/
+map-edits/017_horse/_s*
