@@ -1,10 +1,12 @@
 --[[
-  DE CERO A STREAMER - Rider: how somebody sits on the motorcycle (client)
+  DE CERO A STREAMER - Rider: how somebody sits on the motorcycle or on the horse (client)
 
     local rider = Rider.new(model, rig)      nil for vehicles without rider points
     rider:pose(dt, how)                      every frame before physics, right after rig:pose
       how = { steer = radians to the right, gas = 0..1, brake = 0..1, speed = studs/s, air = true in a jump,
               lean = radians to the right (how much the motorcycle leans), up = 0..1 (standing on the pegs) }
+              on the horse also (Horse:rider): base = where its back is (chassis space), hold = where the hands with the reins
+              are, compared to the points below, lift = up and down in the saddle, fold = 0..1 (bent over its neck)
     rider:hide(on)                           not drawn on this device: the view over the handlebars (the body would fill it)
     rider:free()                             lets go of the avatar (its own animations take over again)
 
@@ -114,9 +116,9 @@ function Rider.solve(body, points, steered, s)
 	local arms = (body.RightElbow.c0.Position - body.RightShoulder.c1.Position).Magnitude + (body.RightWrist.c0.Position - body.RightElbow.c1.Position).Magnitude + body.RightWrist.c1.Position.Magnitude
 	-- nobody can stand higher than their legs are long
 	local room = legs * 0.985 - (points.hip.Y - points.foot.Y - body.sole.Right - body.RightAnkle.c1.Y)
-	local rise = math.min(s.up * 0.34, math.max(0, room - 0.06))
+	local rise = math.min(s.up * 0.34 + math.max(0, s.lift or 0), math.max(0, room - 0.06))
 	local hip = points.hip + V3(s.slide * 0.12, rise, s.back * 0.3 - s.up * 0.22)
-	local pitch = -(math.rad(9) + s.tuck * 0.16 + s.up * 0.3 - s.back * 0.1)
+	local pitch = -(math.rad(9) + s.tuck * 0.16 + s.up * 0.3 - s.back * 0.1 + (s.fold or 0) * 0.4)
 	local lower, upper
 	for _ = 1, 5 do
 		lower = CFrame.new(hip) * CFrame.Angles(0, -s.look * 0.12, 0) * CFrame.Angles(pitch * 0.75, 0, -s.roll * 0.55) * body.Root.c1:Inverse()
@@ -181,6 +183,7 @@ function Rider.follow(s, dt, how)
 	go("roll", math.clamp(-(how.lean or 0) * 0.3, -0.3, 0.3), 8)
 	go("slide", math.clamp((how.lean or 0) * 0.8, -1, 1), 6)
 	go("nod", math.clamp(how.nod or 0, -0.5, 0.5), 8)
+	s.lift, s.fold = how.lift, how.fold
 	return s
 end
 
@@ -239,10 +242,12 @@ function Rider:pose(dt, how)
 	if not self:bind() then return false end
 	self.weight = math.min(1, self.weight + dt * 4)
 	local s = Rider.follow(self.how, dt, how)
-	local root = self.rig.chassis.CFrame:ToObjectSpace(self.root.CFrame)
+	local at = self.rig.chassis.CFrame
+	if how.base then at *= how.base end -- (a horse's back moves by itself: everything below is seen from there)
+	local root = at:ToObjectSpace(self.root.CFrame)
 	-- somewhere else than on the seat (just getting on or off): leave it alone
 	if (root.Position - self.points.hip).Magnitude > 4 then return false end
-	local parts = Rider.solve(self.body, self.points, self.rig:steered(how.steer or 0), s)
+	local parts = Rider.solve(self.body, self.points, how.hold or self.rig:steered(how.steer or 0), s)
 	local t = Rider.transforms(self.body, root, parts)
 	local w = self.weight * self.weight * (3 - 2 * self.weight)
 	for name, j in pairs(self.joints) do

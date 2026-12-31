@@ -1,14 +1,18 @@
 --[[
   DE CERO A STREAMER - Horse: how the horse moves (client)
 
-    local horse = Horse.new(model, rig)      nil for everything that is not a horse
+    local horse = Horse.new(model, rig)      nil for everything that is not a horse (or while parts of it are still missing)
     horse:pose(dt, how)                      every frame before physics, right after rig:pose
       how = { speed = studs/s along the horse (- = backwards), steer = radians to the right, vy = how fast it goes up,
               front, hind = height of the ground under the front and back wheel (chassis space), nil = nothing there,
               side = how much that ground goes up to the right (studs per stud), hand = 0..1 (RAYAR: slides on its hind legs),
               rear = true (up on its hind legs), nitro = 0..1, ridden = somebody sits on it }
-    horse.base                               where the back is now (chassis space): the rider moves with it (Rider)
-    horse.landed                             the hooves that came down in this frame: { { front, side, at }, ... } (sound, dust)
+    horse:ground(i, rise)                    `front` or `hind` for wheel i, from where Rig puts that wheel
+    horse:rider(how)                         what Rider needs to know to sit on it (more of `how` for Rider can be given)
+    horse.base                               where the back is now (chassis space): the rider moves with it
+    horse.landed                             the hooves that came down in this frame: { { front, side, at (chassis space),
+                                             ago = seconds since it touched the ground, force = 0..1.4 }, ... }
+    horse.breath                             it breathes out in this frame (galloping it does that once per stride), or nil
     horse.gait                               1 paso, 2 trote, 3 medio galope, 4 galope
 
   A horse has no wheels: the simulation drives it like the motorcycle, on two invisible ones, and this puts a horse on top.
@@ -171,7 +175,7 @@ end
 ---------------------------------------------------------------------
 function Horse.state()
 	return {
-		time = 0, phase = 0, gait = 1, kind = 1, lead = 1, leading = 1, asked = 0, speed = 0, amount = 0,
+		time = 0, phase = 0, gait = 1, kind = 1, bow = 0, lead = 1, leading = 1, asked = 0, speed = 0, amount = 0,
 		offF = 0, offH = 0, vy = 0, front = GROUND, hind = GROUND, side = 0,
 		slide = 0, rear = 0, steer = 0, look = 0, nitro = 0, sway = 0, still = 0, ridden = 0, blow = 0, landed = {}, was = {},
 	}
@@ -223,7 +227,8 @@ function Horse.follow(s, dt, how)
 	s.amount = smooth(0, 2.4, s.speed)                       -- standing: every hoof is under its shoulder
 	local flying = min(s.offF, s.offH)
 	local moving = v > 0.25 and rate * (1 - 0.55 * flying) * (1 - 0.35 * s.slide) or 0
-	s.phase = (s.phase + dt * moving * ((how.speed or 0) < 0 and -1 or 1)) % 1
+	s.back = (how.speed or 0) < 0
+	s.phase = (s.phase + dt * moving * (s.back and -1 or 1)) % 1
 	return s
 end
 
@@ -334,7 +339,7 @@ function Horse.solve(bone, s)
 	bow += flying * (0.05 - 0.28 * (1 - abs(fall)))
 	local curious = idle * (0.16 * sin(time * 0.37) * sin(time * 0.23 + 1) * (1 - s.ridden * 0.6))
 	local neck = T * CF(bone.neck) * ANG(0, -s.look * 0.75 + curious, 0) * ANG(bow, 0, 0)
-	out.neck = neck
+	out.neck, s.bow = neck, bow
 	local chin = row("neck") * 0.45 * amount + nod * 0.7 + 0.16 * rest - 0.12 * slide - 0.22 * rear + 0.03 * sin(time * 0.9 + 1) * idle
 	local head = neck * CF(bone.head - bone.neck) * ANG(0, -s.look * 0.45 + curious * 0.8, 0) * ANG(chin, 0, 0)
 	out.head = head
@@ -378,6 +383,108 @@ function Horse.solve(bone, s)
 		end
 	end
 	return out
+end
+
+---------------------------------------------------------------------
+-- The horse in the game
+---------------------------------------------------------------------
+local HARD = { 0.35, 0.62, 0.85, 1 }        -- how hard the hooves come down, by gait
+local BREATH = 0.62                         -- galloping, it breathes out while the front legs carry it (part of the stride)
+
+function Horse.new(model, rig)
+	local folder = model:FindFirstChild(Horse.FolderName)
+	local expected = folder and folder:GetAttribute("Joints")
+	if not (expected and rig) then return nil end
+	local motors, inverse, bone, n = {}, {}, {}, 0
+	for _, m in ipairs(folder:GetChildren()) do
+		if m:IsA("Motor6D") and m.Part1 then
+			motors[m.Name], bone[m.Name], inverse[m.Name] = m, m.C0.Position, m.C0:Inverse()
+			n += 1
+		end
+	end
+	if n < expected then return nil end
+	local self = setmetatable({ model = model, rig = rig, folder = folder, motors = motors, inverse = inverse, bone = bone, s = Horse.state(), landed = {}, gait = 1, base = CFrame.identity, hold = CFrame.identity }, Horse)
+	-- the reins: `out` = where the hand's end is when nobody holds it (chassis space, horse standing still)
+	local back = motors.trunk
+	self.reins = {}
+	for _, side in ipairs({ "D", "I" }) do
+		local a = back.Part1:FindFirstChild("Mano" .. side)
+		if a then
+			local rest = back.C0 * back.C1:Inverse()
+			table.insert(self.reins, { at = a, into = rest:Inverse(), out = rest * a.CFrame, k = side == "D" and 1 or -1 })
+		end
+	end
+	self.hand = model:GetAttribute("RiderHand")
+	return self
+end
+
+function Horse:alive()
+	return self.folder.Parent ~= nil and self.motors.trunk.Part1 ~= nil
+end
+
+function Horse:ground(i, rise)
+	local w = self.rig.wheels[i]
+	return w.center.Y + rise - w.radius
+end
+
+-- where the hands are, compared to where they are on a horse standing still: they go with its mouth, pull to the side they
+-- want to go, and up and back to stop it
+function Horse.hands(s)
+	return CF(s.look * 0.42, 0.04 * s.amount + 0.24 * s.slide + 0.10 * s.rear, 0.55 * clamp(s.bow, -0.6, 0.3) + 0.30 * s.slide)
+end
+
+function Horse:pose(dt, how)
+	local s = self.s
+	local before = s.phase
+	Horse.follow(s, dt, how)
+	local pose = Horse.solve(self.bone, s)
+	for name, m in pairs(self.motors) do
+		local at = pose[name]
+		if at then m.Transform = self.inverse[name] * at end
+	end
+	self.base, self.gait = pose.base, floor(s.gait + 0.5)
+	self.hold = Horse.hands(s)
+	for _, r in ipairs(self.reins) do
+		local to = r.out.Position
+		if self.hand and s.ridden > 0.001 then to = to:Lerp(self.hold * (self.hand * V3(r.k, 1, 1)), s.ridden) end
+		r.at.CFrame = r.into * (r.out.Rotation + to)
+	end
+	Horse.beat(s, pose, before, self.landed)
+	self.breath = s.breath
+end
+
+-- which hooves came down in this frame, and when exactly: 30 pictures a second are too few for the beat of a gallop
+function Horse.beat(s, pose, before, landed)
+	table.clear(landed)
+	local flying = min(s.offF, s.offH)
+	for n, st in ipairs(pose.steps) do
+		if st.down and s.was[n] == false then
+			local ago = 0
+			if flying < 0.05 and s.rate then ago = clamp((s.back and s.duty - st.p or st.p) / s.rate, 0, 0.2) end
+			local hard = toward(HARD[floor(s.gait)], HARD[min(4, floor(s.gait) + 1)], s.gait - floor(s.gait))
+			landed[#landed + 1] = { front = st.front, side = st.side, at = st.at, ago = ago, force = max(hard, clamp(-s.vy / 16, 0, 1.4)) }
+		end
+		s.was[n] = st.down
+	end
+	s.breath = nil
+	if s.gait > 2.6 and s.speed > 12 and flying < 0.3 and (s.phase - BREATH) % 1 < (before - BREATH) % 1 then s.breath = true end
+end
+
+function Horse:rider(how)
+	local s = self.s
+	local g = s.gait
+	how = how or {}
+	how.base, how.hold = self.base, self.hold
+	how.steer, how.speed = s.steer, s.speed
+	-- walking and trotting upright in the saddle; galloping up in the stirrups and leaning forward; pulling the reins, back
+	how.gas = smooth(2.4, 4, g) * 0.8 + 0.5 * s.nitro
+	how.brake = s.slide * 1.1
+	how.up = max(how.up or 0, 0.42 * smooth(2.8, 4, g) + 0.15 * s.nitro, 0.35 * s.rear)
+	how.back = max(how.back or 0, 0)
+	how.lift = (g < 2.5 and 0.16 * smooth(1.3, 2, g) or 0.13) * s.amount * cos(TURN * (s.phase - 0.2)) * (1 - s.slide) * (1 - min(s.offF, s.offH))
+	if s.rear > 0.02 then how.fold = s.rear end -- stays over its neck when it stands up
+	how.nod = (how.nod or 0) - tilt(self.base.LookVector.Y) * 0.8 -- and the head stays level, whatever the back does
+	return how
 end
 
 return Horse

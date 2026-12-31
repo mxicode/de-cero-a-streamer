@@ -33,7 +33,8 @@ L.Cuatrimoto = { attr = { RentalKind = "Cuatrimoto", RideHeight = 1.8 },
 	wheels = four(1.8, -0.55, -2.1, 1.25, 1, 1.8, -0.55, 2.1, 1.25, 1), boxes = { box(0, 0, 0, 2.4, 0.6, 4.7) } }
 L.Moto = { attr = {  }, wheels = { { x = 0, y = -0.15, z = -2.1, radius = 1.2, width = 0.5, front = true }, { x = 0, y = -0.15, z = 2.1, radius = 1.2, width = 0.5, front = false } },
 	boxes = { box(0, 0, 0, 1.6, 0.4, 4.6) } }
+L.Caballo = { attr = { VehicleKey = "Caballo" }, wheels = L.Moto.wheels, boxes = L.Moto.boxes }    -- (two invisible wheels)
 -- (top speed and launch: the game's own list)
 for key, l in L do l.attr.MaxSpeed, l.attr.Accel = Specs.Stock[key].speed, Specs.Stock[key].accel end
-L.order = { "Toro", "Pony", "Resortera", "Raptor", "MamalonaUsada", "RazerXP", "Razer", "Canam", "Arenero", "Cuatrimoto", "Moto" }
+L.order = { "Toro", "Pony", "Resortera", "Raptor", "MamalonaUsada", "RazerXP", "Razer", "Canam", "Arenero", "Cuatrimoto", "Moto", "Caballo" }
 return L

@@ -116,6 +116,8 @@ function Physics.new(spec, wheels, shell)
 	self.climb = { n = WORLD_UP, turn = ZERO, steep = 0, dig = 0, still = 0, wall = 0, bite = 0, rough = 0, hold = 0, extra = 0, away = 0, down = 0, normal = WORLD_UP, face = false, alert = 0, near = false, grope = 0, low = 0 }
 	-- tricks (only vehicles with a `trick` part in their sheet)
 	self.trick = { mode = nil, mix = 0, angle = 0, rate = 0, n = WORLD_UP, wild = false, time = 0, flying = false, left = 0, turns = 1, wait = 0, land = 0, landN = WORLD_UP, look = 0, axis = vec(1, 0, 0), flips = 0 }
+	-- the horse's jump (only vehicles with a `jump` part in their sheet)
+	self.leap = { held = false, wish = 0, rest = 0, soft = 0, count = 0 }
 	self.throttle, self.brake, self.hand, self.burn = 0, 0, 0, false
 	self.abs, self.tcs, self.esc = false, false, false
 	self.cut = 1               -- engine cut from traction / stability control
@@ -294,6 +296,7 @@ function Physics:reset()
 	k.alert, k.near, k.grope = 25, false, 0
 	local t = self.trick
 	t.mode, t.mix, t.angle, t.rate, t.n, t.time, t.flying = nil, 0, 0, 0, WORLD_UP, 0, true
+	self.leap.wish, self.leap.soft = 0, 0
 	self.fresh = true
 end
 
@@ -677,6 +680,40 @@ local function flipOver(self, s, h, right, up, back, ang)
 	s.land -= h
 	local acc = s.axis * clamp((want - now) * 30, -1.6 * tr.snap, 1.6 * tr.snap) + cross(right, s.axis) * 150 - (ang - s.axis * now) * 24
 	return right * (dot(acc, right) * self.Ix) + up * (dot(acc, up) * self.Iy) + back * (dot(acc, back) * self.Iz)
+end
+
+---------------------------------------------------------------------
+-- THE JUMP, for a horse (a `jump` part in its sheet). One press of the button (input.trick) and it pushes off: as soon as it is
+-- on the ground and moving, not up a wall and not right after landing. A ramp adds its own. It lands on legs, not on springs:
+-- coming down they take the fall and don't throw it up again.
+---------------------------------------------------------------------
+local function planJump(self, dt, asked, forward, grounded, steep)
+	local j, s = self.spec.jump, self.leap
+	if asked and not s.held then s.wish = j.early end
+	s.held = asked
+	if grounded == 0 then
+		s.rest = j.rest
+		if self.airTime > 0.2 then s.soft = j.soft end
+	else
+		s.rest = max(0, s.rest - dt)
+		if s.soft > 0 then
+			s.soft -= dt
+			local n = ZERO
+			for _, w in ipairs(self.wheels) do if w.contact then n += w.normal end end
+			if magnitude(n) > 0.1 then
+				n = normalize(n)
+				local away = dot(self.vel, n)
+				self.vel -= n * (away * min(1, dt * (away > 0 and j.calm or j.give)))
+			end
+		end
+	end
+	if s.wish <= 0 then return end
+	s.wish -= dt
+	if grounded > 0 and s.rest <= 0 and forward > j.from and steep < 0.2 then
+		s.wish, s.rest, s.soft = 0, j.rest, 0
+		s.count += 1
+		self.vel += WORLD_UP * max(0, min(j.up, j.most - self.vel.y))
+	end
 end
 
 ---------------------------------------------------------------------
@@ -1278,7 +1315,8 @@ function Physics:step(dt, input)
 		self.upright = clamp(dot(up, self.level), 0.5, 1)
 	end
 	local stunt = spec.trick and planTrick(self, dt, input.trick == true, gas, brk, hand, forward, grounded, steep) or nil
-	vel = self.vel                                  -- (pushing off for a flip changes it)
+	if spec.jump then planJump(self, dt, input.trick == true, forward, grounded, steep) end
+	vel = self.vel                                  -- (pushing off for a flip or a jump changes it)
 	local flip = stunt ~= nil and stunt.mode == "mortal"
 	local steady = stunt and stunt.mix or 0         -- on the back wheel nobody slides
 	local pilot = spec.slide and planSlide(self, dt, steady > 0 and 0 or clamp(input.steer or 0, -1, 1), gas, steady > 0 and 0 or hand, forward, speed, grounded) or nil

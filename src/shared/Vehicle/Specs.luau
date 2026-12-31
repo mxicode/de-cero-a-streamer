@@ -243,6 +243,20 @@ V.Moto = {
 	trick = { angle = 44, angleFast = 34, fast = 60, most = 50, raise = 6.5, lower = 4.6, stiff = 150, damp = 23, lean = 0.5, from = 7, fromRamp = 4.5, pop = 11, spin = 8.4, lazy = 3.8, snap = 50, head = 5.4, headBack = 0.9 },
 }
 
+-- Caballo: runs, brakes, slides and climbs like the motorcycle (Eze: "as fast and strong as the motorcycle"), because it is its
+-- sheet: whatever changes there changes here. What is different is what a horse is: it leans much less for the same turn (17
+-- degrees; a real one does no more), doesn't turn over in the air, and it jumps. `animal` = drawn by Horse, sounds from Hooves
+V.Caballo = merge(V.Moto, {
+	name = "Caballo", animal = true,
+	bike = { maxLean = 17, gravity = 64 * math.tan(math.rad(43)) / math.tan(math.rad(17)), rate = 3.4 * 17 / 43 },
+	engine = { sound = "CABALLO" },
+	-- the jump: `up` = how fast it goes up (studs/s), never more than `most` together with what a ramp gives; only from `from`
+	-- studs/s on; `rest` = seconds on the ground before the next one; `early` = pressed this long before it lands still counts;
+	-- `soft`, `give`, `calm` = how long its legs take the fall after it lands, how hard, and how hard they keep it from bouncing
+	jump = { up = 20.5, most = 30, from = 8, rest = 0.3, early = 0.28, soft = 0.5, give = 6, calm = 30 },
+})
+V.Caballo.trick = nil
+
 -- where the hood camera sits, from the chassis center: just above the hood, in front of the windshield (on the motorcycle
 -- over the handlebars, looking down a little more: hoodDown, radians)
 V.Toro.hood = vector.create(0, 2.6, -3.3)
@@ -253,6 +267,7 @@ V.RazerXP.hood = vector.create(0, 3.6, -2.8)
 for _, k in ipairs({ "Razer", "Canam", "Arenero" }) do V[k].hood = vector.create(0, 3.1, -2.3) end
 V.Cuatrimoto.hood = vector.create(0, 3.5, -1.7)
 V.Moto.hood, V.Moto.hoodDown = vector.create(0, 3.6, 0.25), 0.17
+V.Caballo.hood, V.Caballo.hoodDown = vector.create(0, 6.3, 0.1), 0.2      -- over its neck
 
 for _, v in pairs(V) do
 	if not v.gravity then
@@ -285,6 +300,7 @@ local STOCK = {
 	Cuatrimoto = { speed = 56, accel = 30, nitro = "quad" },
 	Moto = { speed = 48, accel = 26, nitro = "moto" },
 }
+STOCK.Caballo = table.clone(STOCK.Moto)       -- exactly as fast and as strong, whatever the motorcycle gets
 Specs.Stock = STOCK
 
 -- NITRO: what it does fits the kind of vehicle, and it has levels. 1 = every vehicle comes with it, 2 and 3 = the garage
