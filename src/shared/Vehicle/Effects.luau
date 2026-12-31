@@ -7,7 +7,9 @@
     fx:crash(size) fx:land(size)                    one-time sounds, size 0..1
     fx:shoot(shot, volume, speed)                   plays one part of a recording once (see Engines)
     fx:destroy()
-    Effects.fetch(kind)                             gets an engine's recordings onto this device ahead of time ("NITRO" = the nitro's)
+    Effects.fetch(kind)                             gets an engine's recordings onto this device ahead of time ("NITRO" = the nitro's,
+                                                    "CABALLO" = the horse's)
+  For a horse (`animal` in its sheet) Effects.new gives a Hooves instead: the same calls, other sounds.
 
   state = {
     pos, vel, speed (studs/s), rpm (0..1 of the redline), throttle (0..1), on (engine running), shifted (counter),
@@ -28,6 +30,7 @@ local UserInputService = game:GetService("UserInputService")
 local TweenService = game:GetService("TweenService")
 
 local Engines = require(script.Parent.Engines)
+local Hooves = require(script.Parent.Hooves)
 
 local Effects = {}
 Effects.__index = Effects
@@ -234,7 +237,7 @@ end
 local fetched = {}
 function Effects.fetch(kind)
 	local k = Engines.Kinds[kind]
-	if not (k or kind == "NITRO") or fetched[kind] then return end
+	if not (k or kind == "NITRO" or kind == "CABALLO") or fetched[kind] then return end
 	local list, seen = {}, {}
 	local function add(soundId)
 		if seen[soundId] then return end
@@ -248,6 +251,8 @@ function Effects.fetch(kind)
 		add(k.start.id)
 		for _, p in ipairs(k.pop) do add(p.id) end
 		add(SHIFT)
+	elseif kind == "CABALLO" then
+		for _, soundId in ipairs(Hooves.ids()) do add(soundId) end
 	else
 		for _, part in pairs(Engines.Nitro) do add(part.id) end
 	end
@@ -257,7 +262,9 @@ function Effects.fetch(kind)
 	end)
 end
 
+local SHARED = { Texture = Texture, TIRES = TIRES, LOOSE = LOOSE, DUST = DUST, cloud = cloud, keys = keys, tone = TONE }
 function Effects.new(model, sheet, near)
+	if sheet.animal then return Hooves.new(model, sheet, near, SHARED) end
 	local self = setmetatable({ model = model, near = near, sheet = sheet }, Effects)
 	local chassis = model:FindFirstChild("Chassis")
 	self.chassis = chassis

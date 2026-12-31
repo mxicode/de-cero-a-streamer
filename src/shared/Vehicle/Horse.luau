@@ -12,6 +12,7 @@
     horse.base                               where the back is now (chassis space): the rider moves with it
     horse.landed                             the hooves that came down in this frame: { { front, side, at (chassis space),
                                              ago = seconds since it touched the ground, force = 0..1.4 }, ... }
+    horse.steps                              all four: { front, side, at, down = on the ground, p }, the hind ones first
     horse.breath                             it breathes out in this frame (galloping it does that once per stride), or nil
     horse.gait                               1 paso, 2 trote, 3 medio galope, 4 galope
 
@@ -54,7 +55,7 @@ local GAITS = {
 	{ to = 7, duty = 0.62, sweep = { 1.8, 2.5 }, feet = { 0, 0.5, 0.25, 0.75 }, lift = { 0.42, 0.28 }, fold = { 0.75, 0.45 }, reach = { 0.10, -0.20 }, drop = 0.07, bob = 0.03, beats = 2, high = 0.10, rock = 0.012, nose = 0.30, neck = 0.10, nod = 0.055 },
 	{ to = 17, duty = 0.42, sweep = { 2.2, 2.8 }, feet = { 0, 0.5, 0.5, 1 }, lift = { 0.95, 0.60 }, fold = { 1.15, 0.70 }, reach = { 0.05, -0.22 }, drop = 0.11, bob = 0.12, beats = 2, high = 0.46, rock = 0.006, nose = 0, neck = 0.06, nod = 0.015 },
 	{ to = 31, duty = 0.32, sweep = { 2.7, 3.2 }, feet = { 0, 0.30, 0.30, 0.57 }, lift = { 1.10, 0.80 }, fold = { 1.25, 0.90 }, reach = { 0.05, -0.36 }, drop = 0.19, bob = 0.13, beats = 1, high = 0.94, rock = 0.070, nose = 0.10, neck = 0.15, nod = 0.085 },
-	{ to = 1e9, duty = 0.22, sweep = { 3.3, 3.6 }, feet = { 0, 0.13, 0.45, 0.58 }, lift = { 1.35, 1.00 }, fold = { 1.35, 1.10 }, reach = { 0.02, -0.46 }, drop = 0.29, bob = 0.12, beats = 1, high = 0.92, rock = 0.055, nose = 0.17, neck = 0.34, nod = 0.110 },
+	{ to = 1e9, duty = 0.22, sweep = { 3.3, 3.6 }, feet = { 0, 0.18, 0.34, 0.55 }, lift = { 1.35, 1.00 }, fold = { 1.35, 1.10 }, reach = { 0.02, -0.46 }, drop = 0.29, bob = 0.12, beats = 1, high = 0.92, rock = 0.055, nose = 0.17, neck = 0.34, nod = 0.110 },
 }
 Horse.Names = { "PASO", "TROTE", "MEDIO GALOPE", "GALOPE" }
 local OTHER = { 2, 1, 4, 3 }          -- the same foot on the other side
@@ -442,7 +443,7 @@ function Horse:pose(dt, how)
 		local at = pose[name]
 		if at then m.Transform = self.inverse[name] * at end
 	end
-	self.base, self.gait = pose.base, floor(s.gait + 0.5)
+	self.base, self.gait, self.steps = pose.base, floor(s.gait + 0.5), pose.steps
 	self.hold = Horse.hands(s)
 	for _, r in ipairs(self.reins) do
 		local to = r.out.Position
