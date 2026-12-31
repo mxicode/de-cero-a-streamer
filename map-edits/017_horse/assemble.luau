@@ -66,7 +66,10 @@ for _, z in ipairs({ -2.1, 2.1 }) do
 	solid("Collider", V(2.4, 2.4, 2.4), V(0, -0.15, z), { Shape = Enum.PartType.Ball, CanQuery = false })
 	solid("Tire", V(0.5, 2.4, 2.4), V(0, -0.15, z), { Shape = Enum.PartType.Cylinder, CanCollide = false, CanTouch = false, CanQuery = false, Massless = true })
 end
-for _, x in ipairs({ -1, 1 }) do solid("Soporte", V(1, 1, 1), V(x, -0.85, 0.3), { Shape = Enum.PartType.Ball, CanQuery = false }) end
+-- (a horse weighs more than a motorcycle, and low: its rider sits 2 studs higher, and with the weight up there it was thrown
+-- back 20 studs by a wall. So its center of mass is where the motorcycle's is. How it drives doesn't change with it)
+local HEAVY = PhysicalProperties.new(12.2, 0.2, 0.5)
+for _, x in ipairs({ -1, 1 }) do solid("Soporte", V(1, 1, 1), V(x, -0.85, 0.3), { Shape = Enum.PartType.Ball, CanQuery = false, CustomPhysicalProperties = HEAVY }) end
 local box = solid("CuerpoColision", V(1.52, 3.25, 6), V(0, 1.975, 0.2), { CanTouch = false, CanQuery = false, Massless = true })
 box:SetAttribute("Exacta", true)
 local seat = solid("Seat", V(1.2, 0.4, 1), V(0, 3.45, 0.08), { Class = "VehicleSeat", Massless = true, MaxSpeed = 0, Torque = 0, HeadsUpDisplay = false })

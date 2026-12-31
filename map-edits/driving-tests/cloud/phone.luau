@@ -10,6 +10,7 @@ local model = World.make(OPT.CAR or "Pony", 60, World.WIDE and -24 or -8, -math.
 World.sit(model) run(1)
 local car, controls = client.car(), client.controls
 local sim, chassis = car.sim, model.Chassis
+local animal = sim.spec.animal ~= nil -- a horse: no tires, no lamps, and spurs instead of nitro
 print("screen", client.screen.AbsoluteSize, "touch controls shown", controls.pad.Visible, "roblox's own touch controls on", MOCK.Gui.TouchControlsEnabled)
 check(controls.pad.Visible and not MOCK.Gui.TouchControlsEnabled, "driving buttons on, Roblox's own off")
 -- every button got the place the plan gives it (where that really is on the screen: screen/check.luau)
@@ -51,11 +52,11 @@ check(math.abs(controls.steer) < 0.02 and math.abs(knob.Position.X.Offset - rest
 run(0.4)
 local s2 = finger(middle("Steer", 0.83)) gas.Position = middle("Hand") run(0.9)
 check(sim.hand > 0.9 and sim.throttle > 0.9, "gas thumb slides onto DERRAPE: handbrake " .. f(sim.hand) .. " and gas " .. f(sim.throttle) .. ", sliding at " .. f(math.deg(math.abs(sim.beta)), 0) .. " degrees")
-check(math.abs(sim.beta) > (sim.spec.bike and 0.15 or 0.25), "it drifts") check(client.fx().squeal.level > 0.25 and client.fx().wheels[#sim.wheels].trail.Enabled, "tires scream (" .. f(client.fx().squeal.level) .. ") and leave marks")
+check(math.abs(sim.beta) > (sim.spec.bike and 0.15 or 0.25), "it drifts") check(animal or client.fx().squeal.level > 0.25 and client.fx().wheels[#sim.wheels].trail.Enabled, animal and "no tires" or "tires scream (" .. f(client.fx().squeal.level) .. ") and leave marks")
 lift(s2) gas.Position = middle("Brake") run(0.5)
-check(client.fx().braking == true, "brake lights on")
+check(animal or client.fx().braking == true, "brake lights on")
 check(sim.brake > 0.9 and sim.throttle < 0.05, "slides onto FRENO: brake " .. f(sim.brake) .. ", gas " .. f(sim.throttle) .. ", speed " .. f(sim.forward, 0))
-run(1.6) check(client.fx().braking == false and client.fx().backing == true, "in reverse: brake lights off, white lamps on") lift(gas) run(1)
+run(1.6) check(animal or client.fx().braking == false and client.fx().backing == true, "in reverse: brake lights off, white lamps on") lift(gas) run(1)
 -- look around with a finger on an empty spot, zoom with two
 local yaw0 = client.cam.freeYaw
 local look = empty() run(0.05) look.Position += Vector3.new(120, 0, 0) run(0.05)
@@ -70,7 +71,7 @@ local Specs, Ui = require(World.Vehicle.Specs), require(World.Vehicle.Ui)
 local function level(n)
 	local b = Specs.bottle(sim.spec.key, n)
 	for name, v in { NitroPower = b.power, NitroAccel = b.accel, NitroTime = b.time, NitroRecharge = b.recharge, NitroPush = b.push, NitroNivel = n } do model:SetAttribute(name, v) end
-	model:SetAttribute("NitroCasero", n == 4 or nil)
+	model:SetAttribute("NitroCasero", n == 4 and not animal or nil)
 	run(0.1)
 	-- the small lights under the word: one for each level, all of them in Chuy's color for his
 	local lit, his = 0, 0
@@ -83,7 +84,7 @@ end
 for n = 4, 1, -1 do level(n) end
 model:SetAttribute("Corneta", true) model:SetAttribute("Bocinas", true)
 run(0.1)
-check(controls.buttons.Nitro.button.Visible and nitroSays() == "NITRO", "nitro button: \"" .. nitroSays() .. "\"")
+check(controls.buttons.Nitro.button.Visible and nitroSays() == (animal and "ESPUELAS" or "NITRO"), "nitro button: \"" .. nitroSays() .. "\"")
 local shown = {} for _, m in controls.mods do if m.button.Visible then table.insert(shown, m.attribute .. " " .. tostring(m.button.Size)) end end
 check(#shown == 2, "extras: " .. table.concat(shown, ", "))
 local g2 = finger(middle("Gas")) run(1.6)

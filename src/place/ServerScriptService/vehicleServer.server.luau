@@ -14,6 +14,8 @@
 
   v7 THE HORSE: as fast and as strong as the motorcycle, and free like it. Each side of the map has its own (ServerStorage >
   Vehicles > Caballo_McAllen, Caballo_Mochis, made by map-edits/017_horse), with your name on the back of the saddle.
+  Next to a hill the motorcycle and the horse no longer come out half inside the rock: they stand sideways to it, and on a
+  steep slope along it.
 
   v6 REAL MOTORCYCLE: an enduro bike drawn for this game (ServerStorage > Vehicles > Motoneta, made by
   map-edits/013_motorcycle) instead of a few blocks. It gets the colour of your city, your name on the plate and your
@@ -266,10 +268,11 @@ local function despawn(player)
 	player:SetAttribute("HasHorse", false)
 end
 
--- what a motorcycle and a horse need: where the box of air they stand in starts and how big it is, their button's attribute
+-- what a motorcycle and a horse need: where the middle of the box of air they stand in is and how big it is, how long they
+-- really are (looked for first), their button's attribute
 local NEEDS = {
-	moto = { up = 2.2, box = Vector3.new(2.4, 3, 5.2), has = "HasMoped", full = "Aquí no cabe la moto. Busca un lugar abierto en el piso." },
-	caballo = { up = 3.5, box = Vector3.new(2.8, 5, 8.2), has = "HasHorse", full = "Aquí no cabe el caballo. Busca un lugar abierto en el piso." },
+	moto = { up = 2.2, box = Vector3.new(2.4, 3, 5.2), long = 6.6, has = "HasMoped", full = "Aquí no cabe la moto. Busca un lugar abierto en el piso." },
+	caballo = { up = 3.5, box = Vector3.new(2.8, 5, 8.2), long = 8.2, has = "HasHorse", full = "Aquí no cabe el caballo. Busca un lugar abierto en el piso." },
 }
 local function spawnFor(player, what)
 	local need = NEEDS[what] or NEEDS.moto
@@ -309,24 +312,40 @@ local function spawnFor(player, what)
 	end
 
 	-- is the space for it free of walls, cars, posts...?
-	local function spotFree(groundPos)
+	local function spotFree(groundPos, turn, long)
 		local op = OverlapParams.new()
 		op.FilterType = Enum.RaycastFilterType.Exclude
 		op.FilterDescendantsInstances = exclude
 		op.RespectCanCollide = true
-		local cf = CFrame.new(groundPos + Vector3.new(0, need.up, 0)) * yawCF
-		local hits = workspace:GetPartBoundsInBox(cf, need.box, op)
+		local cf = CFrame.new(groundPos + Vector3.new(0, need.up, 0)) * turn
+		local hits = workspace:GetPartBoundsInBox(cf, Vector3.new(need.box.X, need.box.Y, long), op)
 		return #hits == 0
 	end
+	-- and of hills and rocks? (Terrain is no part, the box above doesn't see it: at the foot of the Cerro the front half of it
+	-- stood inside the rock)
+	local onlyTerrain = RaycastParams.new()
+	onlyTerrain.FilterType = Enum.RaycastFilterType.Include
+	onlyTerrain.FilterDescendantsInstances = { workspace.Terrain }
+	local function clearOfRock(groundPos, turn)
+		local over = workspace:Blockcast(CFrame.new(groundPos + Vector3.new(0, 80, 0)) * turn, Vector3.new(need.box.X, 1, need.long), Vector3.new(0, -90, 0), onlyTerrain)
+		return over == nil or over.Position.Y < groundPos.Y + 1
+	end
 
-	local hit
-	for _, off in ipairs({ Vector3.new(4, 0, 0), Vector3.new(-4, 0, 0), Vector3.new(0, 0, 5), Vector3.new(0, 0, -5), Vector3.new(6, 0, 4), Vector3.new(-6, 0, 4), Vector3.new(0, 0, 0) }) do
-		local origin = (CFrame.new(root.Position) * yawCF * CFrame.new(off)).Position + Vector3.new(0, 6, 0)
-		local h = solidGround(origin)
-		if h and h.Material ~= Enum.Material.Water and h.Position.Y > root.Position.Y - 12 and spotFree(h.Position) then
-			hit = h
-			break
+	-- facing the way you look; next to a hill rather sideways than into it; on a steep one, where nothing is level, along the
+	-- slope (never where rock is in between: the ground found there is the one under the mountain)
+	local hit, slope
+	local across = yawCF * CFrame.Angles(0, math.pi / 2, 0)
+	for _, try in ipairs({ { yawCF, true }, { across, true }, { yawCF, false } }) do
+		for _, off in ipairs({ Vector3.new(4, 0, 0), Vector3.new(-4, 0, 0), Vector3.new(0, 0, 5), Vector3.new(0, 0, -5), Vector3.new(6, 0, 4), Vector3.new(-6, 0, 4), Vector3.new(0, 0, 0) }) do
+			local origin = (CFrame.new(root.Position) * yawCF * CFrame.new(off)).Position + Vector3.new(0, 6, 0)
+			local h = solidGround(origin)
+			if h and h.Material ~= Enum.Material.Water and h.Position.Y > root.Position.Y - 12 and spotFree(h.Position, try[1], try[2] and need.long or need.box.Z)
+				and not workspace:Raycast(root.Position, origin - root.Position, onlyTerrain) and (not try[2] or clearOfRock(h.Position, try[1])) then
+				hit, yawCF, slope = h, try[1], not try[2]
+				break
+			end
 		end
+		if hit then break end
 	end
 	if not hit then
 		notify(player, need.full)
@@ -336,6 +355,18 @@ local function spawnFor(player, what)
 	local origin2 = player:GetAttribute("Origin") or ""
 	local color = COLORS[origin2] or COLORS[""]
 	local base = CFrame.new(hit.Position + Vector3.new(0, 1.6, 0)) * yawCF
+	if slope then
+		local function height(z)
+			local r = workspace:Raycast((base * CFrame.new(0, 5, z)).Position, Vector3.new(0, -14, 0), onlyTerrain)
+			return r and r.Position.Y
+		end
+		local front, back = height(-2.1), height(2.1)
+		if front and back then
+			local pitch = math.clamp(math.atan2(front - back, 4.2), -0.9, 0.9)
+			local middle = math.max((front + back) / 2, hit.Position.Y) + 1.6 / math.cos(pitch)
+			base = CFrame.new(hit.Position.X, middle, hit.Position.Z) * yawCF * CFrame.Angles(pitch, 0, 0)
+		end
+	end
 	local m, seat, chassis
 	if need == NEEDS.caballo then
 		m, seat, chassis = buildHorse(base, player, origin2)

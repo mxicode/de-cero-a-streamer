@@ -15,7 +15,8 @@
    —                    shrink the stream panel to a small pill
 
   v2.7: the horse. The chat has its own words for somebody who shows up on one: getting on, running, jumping, standing up
-        on its hind legs, falling. One new follower is "1 seguidor".
+        on its hind legs, falling. It asks about the truck only while you sit in one, and takes no chair for a motorcycle.
+        One new follower is "1 seguidor".
   v2.6: the first phone. Somebody new is not live yet (attribute StreamTel = 0): the panel says SIN SEÑAL and the three steps
         to go live stand where the chat comes. The chat talks about new phones and gear, what one eats, the arcade and the
         billar, and knows where the new stores are. Nobody in the chat drinks beer or bets.
@@ -367,7 +368,7 @@ local LINES = {
 	choque = { "jajaja F", "se le olvidó el freno 💀", "RIP troca", "L", "eso dolió 😭", "¿quién te enseñó a manejar?", "{me} el seguro no cubre eso", "bro no tiene licencia", "pagas tú eso 💀", "F en el chat", "ayyy cabrón", "that was ROUGH" },
 	rapido = { "va volando 🚀", "pisale pisale", "speed!!", "que no te agarren jaja", "esa troca corre 🔥", "{me} no te mates plebe", "se va a cansar el motor", "ZOOOOM", "así se maneja compa", "dale gas!!" },
 	idle = { "¿y luego?", "haz algo jaja", "aburrido 😴", "¿sigues ahí?", "me voy a otro stream...", "{me} hay que hacer algo mijo", "lag?", "¿se durmió?", "wake up streamer", "😴😴😴", "vamos a la arena!!" },
-	general = { "saludos desde Los Mochis 👋", "hello from McAllen!", "¿qué troca es esa?", "first", "¿dónde es eso?", "puro Speeding Vibes", "jaja este vato", "sígueme pa' que me sigas", "¿cuándo la pelea?", "eres mi streamer favorito", "¿ya fuiste con Chuy?", "plebe o pocho? 👀", "ese wrap está chido", "gg", "😂😂", "🔥🔥🔥", "{me} saluda a mi mamá", "alguien sabe cuánto cuesta el Pony?", "este juego está bien chido", "quién más viene del tiktok?", "pocho o plebe, no hay de otra", "el chat está vivo hoy", "ya merito llegas a LA", "dale follow al compa", "yo llegué hace 5 min y ya soy fan", "música!! pon música" },
+	general = { "saludos desde Los Mochis 👋", "hello from McAllen!", "first", "¿dónde es eso?", "puro Speeding Vibes", "jaja este vato", "sígueme pa' que me sigas", "¿cuándo la pelea?", "eres mi streamer favorito", "¿ya fuiste con Chuy?", "plebe o pocho? 👀", "gg", "😂😂", "🔥🔥🔥", "{me} saluda a mi mamá", "alguien sabe cuánto cuesta el Pony?", "este juego está bien chido", "quién más viene del tiktok?", "pocho o plebe, no hay de otra", "el chat está vivo hoy", "ya merito llegas a LA", "dale follow al compa", "yo llegué hace 5 min y ya soy fan", "música!! pon música" },
 	hype = { "ESTÁ ON FIRE 🔥🔥", "CLIP CLIP CLIP", "esto está LOCO", "W streamer W", "no me lo pierdo por nada", "HYPE HYPE HYPE", "cómo es que nadie lo conoce aún", "{me} te van a hacer famoso" },
 	mision = { "¡GG!", "¡LO LOGRÓ! 🙌", "eres el mejor", "W streamer", "eso merece un follow", "{me} PAGA PAGA", "limpio limpio", "ese es mi compa", "lo sabía 🔥" },
 	fallo = { "nooo 😭", "a la otra compa", "L", "F en el chat", "casi casi", "{me} tú puedes, otra vez", "eso era fácil jaja", "ánimo plebe" },
@@ -404,6 +405,7 @@ local LINES = {
 	cancha = { "la cancha ⚽", "{me} a jugar el 1v1", "hay que meterle goles", "yo juego de portero jaja", "ya hay que echar cascarita" },
 	iglesia = { "la parroquia 🙏", "bendición pa' todos", "{me} échate la señal de la cruz antes de manejar", "se ve bonita la iglesia" },
 	moto = { "esa moto está perrona 🔥", "{me} échate un caballito", "a ver esos caballitos", "¿y el casco plebe? jaja", "qué bonito suena esa moto", "do a wheelie!!", "{me} aviéntate un mortal en la rampa" },
+	tutroca = { "¿qué troca es esa?", "ese wrap está chido" }, -- (now and then among the general ones, while you sit in a car)
 	troca = { "esa troca está pesada", "{me} qué rifada de troca", "troca grande, billetera chica jaja", "se ve bien esa troca" },
 	-- on the horse
 	caballo = { "¡¡UN CABALLO!! 🐴", "¿¿de dónde sacó el caballo?? jaja", "qué bonito caballo 😍", "{me} échate una carrera", "puro charro 🤠", "ese sí trae un caballo de fuerza jaja", "no gasta gasolina, puro zacate 😂", "¿cómo se llama tu caballo?", "YEEHAW 🤠", "1 horsepower literally 💀", "saluda al caballo de mi parte 🐎", "{me} hazlo que se pare de manos" },
@@ -965,7 +967,14 @@ player:GetAttributeChangedSignal("DeManos"):Connect(function()
 		say("demanos", math.random(2, 3), 1)
 	end
 end)
-local function onHorse(seat) return seat ~= nil and seat.Parent ~= nil and seat.Parent:GetAttribute("VehicleKey") == "Caballo" end
+-- what you ride: "caballo", "moto", "troca" or nothing (every vehicle is "IsMoped", a chair is not; only the motorcycle has
+-- neither a VehicleKey nor a RentalKind)
+local function rides(seat)
+	local m = seat and seat.Parent
+	if not (m and (seat:GetAttribute("IsMoped") or m:GetAttribute("IsMoped"))) then return nil end
+	if m:GetAttribute("VehicleKey") == "Caballo" then return "caballo" end
+	return m:GetAttribute("VehicleKey") == nil and m:GetAttribute("RentalKind") == nil and "moto" or "troca"
+end
 
 while true do
 	task.wait(0.25)
@@ -979,6 +988,7 @@ while true do
 		local root = char and char:FindFirstChild("HumanoidRootPart")
 		local seat = hum and hum.SeatPart
 		local speed = seat and seat.AssemblyLinearVelocity.Magnitude or 0
+		local ride = rides(seat)
 		local place = root and placeAt(root.Position) or nil
 		local playing = player:GetAttribute("Jugando") -- which game, at a machine or at the billar
 		local now = os.clock()
@@ -988,18 +998,15 @@ while true do
 			lastPlaceAt = now
 			say(place, math.random(1, 3))
 			-- just got on something
-		elseif seat and lastRide == nil and cooled("ride", 40) then
-			local m = seat.Parent
-			-- (every vehicle is "IsMoped"; only the motorcycle has neither of these two)
-			local isMoto = m ~= nil and m:GetAttribute("VehicleKey") == nil and m:GetAttribute("RentalKind") == nil
-			if onHorse(seat) then say("caballo", 3) else say(isMoto and "moto" or "troca", 1) end
+		elseif ride and lastRide == nil and cooled("ride", 40) then
+			say(ride, ride == "caballo" and 3 or 1)
 		elseif playing and math.random() < 0.3 then
 			say(playing == "billar" and "billares" or (playing == "alitas" and "picante" or "juego"))
 		elseif speed < 1 and not playing and now - lastActivity > 25 and math.random() < 0.55 then
 			say("idle")
-		elseif speed > (onHorse(seat) and 38 or 45) and now - lastSpeedNote > 10 then
+		elseif speed > (ride == "caballo" and 38 or 45) and now - lastSpeedNote > 10 then
 			lastSpeedNote = now
-			say(onHorse(seat) and "galope" or "rapido", math.random(1, 2))
+			say(ride == "caballo" and "galope" or "rapido", math.random(1, 2))
 		elseif hype > 60 and math.random() < 0.5 then
 			say("hype", math.random(1, 3))
 		elseif math.random() < 0.12 then
@@ -1009,7 +1016,7 @@ while true do
 				task.delay(i * (0.2 + math.random() * 0.3), function() viewerSays(piece) end)
 			end
 		else
-			say("general")
+			say(ride == "troca" and math.random() < 0.08 and "tutroca" or "general")
 		end
 		lastPlace = place
 		lastRide = seat

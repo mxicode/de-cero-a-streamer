@@ -53,7 +53,7 @@ local CONFIG = {
 	JumpFull = 0.5,              -- a jump this long pays the ramp's price; half as long pays half, twice as long double (up to 4x)
 	FlipBonus = 1.5,             -- every full turn in the air counts like this much more jump (1 = one of JumpFull)
 	FlipTurn = 220,              -- degrees that count as a full turn (it leaves with the nose up and lands before it is level)
-	HorseKick = 15,              -- a horse that leaves the ground going up this fast (studs/s) jumped with its own legs,
+	HorseKick = 8,               -- a horse in the air, going up this much faster (studs/s) than just before on the ground: its own legs,
 	HorseJump = 0.8,             -- which is this many seconds in the air: only what a ramp or a hill adds counts as a jump
 	HorseEvery = 10,             -- its own jump is nice to see, but not more often than this (seconds)
 	MinWheelie = 1.5,            -- seconds on the back wheel of a motorcycle to count
@@ -350,10 +350,13 @@ local function watchJumps(player, s)
 	local up = cf.UpVector.Y
 	local down, front, back = wheelsDown(vehicle, seat)
 	watchWheelie(player, s, vehicle, seat, front, back, now)
+	-- how fast it went up while it was on the ground, the last four looks: a ramp gives that slowly, a horse's legs at once
+	local rise = seat.AssemblyLinearVelocity.Y
+	if down then s.rise = { rise, (s.rise or {})[1] or 0, (s.rise or {})[2] or 0, (s.rise or {})[3] or 0 } end
 	local a = s.air
 	if not down and not a then
 		-- lying on its roof or its side does not count as flying
-		if up > 0.3 then s.air = { t0 = now, zone = zoneAt(seat.Position), last = cf, turn = 0, roll = 0, kick = isHorse(vehicle) and seat.AssemblyLinearVelocity.Y > CONFIG.HorseKick } end
+		if up > 0.3 then s.air = { t0 = now, zone = zoneAt(seat.Position), last = cf, turn = 0, roll = 0, kick = isHorse(vehicle) and rise - math.min(table.unpack(s.rise or { 0 })) > CONFIG.HorseKick } end
 		return
 	elseif not a then return end
 	local turn, roll = turned(a.last, cf)

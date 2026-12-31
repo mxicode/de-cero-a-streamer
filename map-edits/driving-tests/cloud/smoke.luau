@@ -57,10 +57,11 @@ for _, kind in string.split(OPT.CARS or "Toro", ",") do
 	end)
 	local camBack = (World.camera.CFrame.Position - chassis.Position).Magnitude
 	local topV = sim.forward
-	check(client.fx().braking == false, "brake lights on while accelerating")
+	local lamps = kind ~= "Caballo"            -- a horse has none
+	check(client.fx().braking == false or not lamps, "brake lights on while accelerating")
 	World.release() World.key("S", true)
 	local x1 = chassis.Position.X
-	run(0.2) check(client.fx().braking == true, "no brake lights")
+	run(0.2) check(client.fx().braking == true or not lamps, "no brake lights")
 	local stop = run(4, function() return sim.forward < 1 end)
 	local dist = chassis.Position.X - x1
 	World.release()

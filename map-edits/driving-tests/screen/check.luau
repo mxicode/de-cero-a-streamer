@@ -598,6 +598,63 @@ local function fingers()
 end
 
 ---------------------------------------------------------------------
+-- the chat knows what you ride: ten minutes of it on each thing
+---------------------------------------------------------------------
+local function chat()
+	local source = fs.readFile(ROOT .. "/src/place/StarterPlayer/StarterPlayerScripts/StreamHUDv2.client.luau")
+	-- (viewers type sloppily, see `messy` there: only the plain letters count, and no laughing)
+	local function plain(t) return (string.gsub(string.gsub(string.gsub(string.lower(t), "<[^>]+>", ""), "[^%a]", ""), "jaja[ja]*", "")) end
+	local LINES = {}
+	for _, kind in { "caballo", "galope", "moto", "troca", "tutroca", "rapido" } do
+		LINES[kind] = {}
+		for text in string.gmatch(string.match(source, "\n\t" .. kind .. " = (%b{})"), '"([^"]+)"') do
+			local best = ""
+			for _, piece in string.split(text, "{me}") do if #plain(piece) > #best then best = plain(piece) end end
+			if #best > 7 then table.insert(LINES[kind], best) end -- (a short one like "speed" is also in somebody's name)
+		end
+		ok(#LINES[kind] > 1, "no lines of " .. kind)
+	end
+	local WANT = { -- what the chat has to talk about and what never
+		{ "Caballo", { VehicleKey = "Caballo" }, 44, { "caballo", "galope" }, { "moto", "troca", "tutroca", "rapido" } },
+		{ "Motoneta", {}, 47, { "moto", "rapido" }, { "caballo", "galope", "troca", "tutroca" } },
+		{ "Raptor", { VehicleKey = "Raptor" }, 50, { "troca", "tutroca", "rapido" }, { "caballo", "galope", "moto" } },
+		{ "Renta", { RentalKind = "Razer" }, 50, { "troca", "tutroca", "rapido" }, { "caballo", "galope", "moto" } },
+		{ "silla", nil, 0, {}, { "caballo", "galope", "moto", "troca", "tutroca", "rapido" } },
+		{ "a pie", false, 0, {}, { "caballo", "galope", "moto", "troca", "tutroca", "rapido" } },
+	}
+	for _, w in WANT do
+		where = "chat " .. w[1]
+		local s = Stage.new(ROOT, Stage.device("iphone16pro"))
+		s:hud("StreamHUDv2")
+		s:drive({ ride = false })
+		Gui.run(1)
+		if w[2] ~= false then
+			local model, seat = Gui.make("Model", w[1]), Gui.make("Seat", "Seat")
+			for k, v in w[2] or {} do model:SetAttribute(k, v) end
+			if w[2] then model:SetAttribute("IsMoped", true) seat:SetAttribute("IsMoped", true) end
+			seat.Position, seat.AssemblyLinearVelocity, seat.Parent = Vector3.zero, Vector3.new(0, 0, -w[3]), model
+			s.humanoid.SeatPart = seat
+		end
+		local seen, count, n = {}, {}, 0
+		for _ = 1, 600 do
+			Gui.run(1)
+			for _, o in chatOf(s.playerGui.StreamHUD):GetDescendants() do
+				if o:IsA("TextLabel") and not seen[o] and o.Text ~= "" then
+					seen[o] = true n += 1
+					local text = plain(o.Text)
+					for kind, list in LINES do for _, line in list do if string.find(text, line, 1, true) then count[kind] = (count[kind] or 0) + 1 break end end end
+				end
+			end
+		end
+		if process.env.SAY then print(where, n, count) end
+		ok(n > 150, "the chat is quiet: " .. n .. " messages")
+		for _, kind in w[4] do ok((count[kind] or 0) > 0, "nobody says anything of " .. kind) end
+		for _, kind in w[5] do ok(count[kind] == nil, "somebody talks of " .. kind) end
+	end
+	scriptErrors()
+end
+
+---------------------------------------------------------------------
 -- clips
 ---------------------------------------------------------------------
 local function clips()
@@ -962,7 +1019,7 @@ local function billar()
 	require("./billar").check({ root = ROOT, Stage = Stage, ok = ok, where = function(name) where = name end, errors = scriptErrors })
 end
 
-local PARTS = { stores = stores, billar = billar, letters = letters, places = places, sizes = sizes, fingers = fingers, clips = clips, flames = flames, numbers = numbers, shops = shops }
-for _, name in { "letters", "places", "sizes", "fingers", "clips", "flames", "numbers", "shops", "stores", "billar" } do if not ONLY or ONLY == name then PARTS[name]() end end
+local PARTS = { chat = chat, stores = stores, billar = billar, letters = letters, places = places, sizes = sizes, fingers = fingers, clips = clips, flames = flames, numbers = numbers, shops = shops }
+for _, name in { "letters", "places", "sizes", "fingers", "clips", "flames", "numbers", "shops", "stores", "billar", "chat" } do if not ONLY or ONLY == name then PARTS[name]() end end
 print(string.format("%d checks, %d problems", done, bad))
 if bad > 0 then process.exit(1) end

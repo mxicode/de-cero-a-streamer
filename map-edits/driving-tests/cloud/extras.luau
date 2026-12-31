@@ -40,6 +40,11 @@ for _, kind in string.split(OPT.CARS or "Toro", ",") do
 	for i = 1, 3 do table.insert(text, (view(({ "CERCA", "LEJOS", "COFRE" })[cam.view]))) cam:next() run(1) end
 	World.key("B", true) run(0.6) table.insert(text, (view("looking back"))) World.key("B", nil)
 	print("   views at speed: " .. table.concat(text, " | "))
+	if sim.spec.animal then -- (no gears, no lamps and no garage lift: the rest of the horse is in horse.luau)
+		World.release() run(1) World.bodies[model] = nil model:Destroy() run(0.6)
+		me:SetAttribute("Origin", "Mochis")
+		continue
+	end
 	local lights = 0 for _, l in d.lights do if l.BackgroundTransparency < 0.5 then lights += 1 end end
 	World.release() World.key("S", true) run(0.4) local stopping = client.fx().braking
 	run(2.6) local rev = d.gear.Text local white = client.fx().backing World.release() run(4.5) local still = d.gear.Text

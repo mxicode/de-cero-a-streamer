@@ -132,7 +132,7 @@ local REINS = {
 	Gas = { text = "ARRE", accent = Ui.GREEN, icon = "horsehead", leather = true },
 	Brake = { text = "FRENO", accent = Ui.RED, icon = "bit", leather = true, size = 0.52 },
 	Hand = { text = "RAYAR", accent = Ui.AMBER, icon = "slide", leather = true, size = 0.52 },
-	Nitro = { text = "ESPUELAS", accent = Ui.BLUE, icon = "spur", leather = true },
+	Nitro = { text = "ESPUELAS", accent = Ui.BLUE, icon = "spur", leather = true, levels = true },
 	Trick = { text = "SALTAR", accent = Ui.YELLOW, icon = "leap", leather = true, size = 0.58 },
 }
 function Controls:build()

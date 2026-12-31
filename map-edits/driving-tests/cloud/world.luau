@@ -461,9 +461,11 @@ function World.make(kind, x, z, yaw)
 		World.run("src/place/ServerStorage/Vehicles/Toro/TrucaControl.server.luau", model)
 	end
 	World.track(model)
-	-- put it exactly where the test wants it
+	-- put it exactly where the test wants it (next to a hill the server looks for a better place: cloud/spawn.luau)
 	if string.sub(kind, 1, 6) == "Renta_" then
 		model.Chassis.CFrame = spot * CFrame.new(0, model:GetAttribute("RideHeight") + 0.4, 0)
+	elseif kind == "Moto" or kind == "Caballo" then
+		model.Chassis.CFrame = spot * CFrame.new(0, 1.6, 0)
 	end
 	return model
 end
@@ -482,7 +484,7 @@ function World.client()
 	World.run("src/place/StarterPlayer/StarterPlayerScripts/vehicle client.client.luau", RS, {
 		['ReplicatedStorage:WaitForChild("VehicleEvent")'] = "MOCK.event",
 		['ReplicatedStorage:WaitForChild("VehicleState", 60)'] = "MOCK.state",
-	}, "MOCK.client = { car = function() return car end, fx = function() return fx end, chute = function() return chute end, box = function() return box end, driving = function() return driving end, cam = cam, controls = controls, dash = dash, others = others, screen = screen, options = options, haptics = haptics, toast = toastLabel, getOff = getOff, park = park, bottle = function() return bottle end }")
+	}, "MOCK.client = { car = function() return car end, fx = function() return fx end, chute = function() return chute end, box = function() return box end, driving = function() return driving end, cam = cam, controls = controls, dash = dash, others = others, screen = screen, options = options, haptics = haptics, toast = toastLabel, getOff = getOff, park = park, bottle = function() return bottle end, horse = function() return horse end, trickText = trickText }")
 	return MOCK.client
 end
 
@@ -505,7 +507,7 @@ function World.crowd()
 		"local function hype(p, n, share, rep) table.insert(L, { 'hype', n * (rep or 1) }) return 1 end",
 		"local function send(p, kind, d) table.insert(L, { kind, d and d.aire, d }) end",
 		"local function donate(p, n, why) table.insert(L, { 'pays', math.floor(n), why }) return n end",
-		cut("local function zoneFactor", "\n-----"), cut("local function zoneAt", "\n-----"), cut("local rayParams = RaycastParams.new()", "\n-----"),
+		cut("local function zoneFactor", "\n-----"), cut("local function zoneAt", "\n-----"), cut(string.find(text, "local function isHorse(", 1, true) and "local function isHorse(" or "local rayParams = RaycastParams.new()", "\n-----"),
 		"MOCK.watch = { jumps = watchJumps, rest = watch, tick = function(t) NOW = t end }",
 	}, "\n")
 	World.run("watcher", RS)
