@@ -2,8 +2,8 @@
 
 Eze, 2026-12-31: "I'd like to add a horse as a transport. The horse needs to be as fast and strong as the motorcycle".
 
-Saved as version 195 on 2026-12-31 (194 = the two horses with the old scripts, never publish that one). Not live yet: publishing needs
-Eze's yes. The way back is version 193 with the `src/` of commit `62cfcf0`.
+Saved as version 196 on 2026-12-31 (194 = the two horses with the old scripts, 195 = with the new ones except the hot engine, see below:
+publish neither). Not live yet: publishing needs Eze's yes. The way back is version 193 with the `src/` of commit `62cfcf0`.
 
 ## What there is
 Two horses in `ServerStorage.Vehicles`, nothing in the world changes: `Caballo_McAllen` (sorrel, western saddle, orange blanket) and
@@ -67,6 +67,9 @@ Into the place: `lune run map-edits/017_horse.luau <place.rbxl> <out.rbxl> build
 - Called 1,300 times all over the map: twice a leg in the rock, never inside a building. This is also better for the motorcycle now: one
   that was called next to a hill stood half inside it 25 to 30 times out of 1,300.
 - The screen on every phone and tablet in `screen/check.sh`, and pictures of all three cameras over a street of Los Mochis.
+- One of these tests found something older: when Chuy's nitro had overheated the motorcycle, the horse (or any other vehicle) one got on
+  next was slow for the rest of the eight seconds. The hot engine belongs to its vehicle now. `cloud/horse.luau WHAT=spurs` forces it to
+  happen; the same test with the scripts of before finds it.
 - The other vehicles drive exactly as in version 193 (the same tests with the scripts of 193).
 
 What only a phone can tell: how it feels, whether the hoofbeats sound right, whether the camera is pleasant for a long ride.

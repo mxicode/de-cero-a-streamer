@@ -252,7 +252,7 @@ motorcycle can burn it on its back wheel too; by itself the nitro never lifts th
 the air the jet doesn't push.
 
 - **The numbers are in `Specs`** (`NITRO`): one line per kind of vehicle, with four levels. 1 = it comes with it, 2 and 3 = the
-  garage sells them, 4 = Chuy's, which now and then overheats the engine. Each level says how much higher the top speed goes,
+  garage sells them, 4 = Chuy's, which now and then overheats the engine of that vehicle (in the tests `MOCK.luck` decides when). Each level says how much higher the top speed goes,
   how much harder the engine pulls, how long a full bottle lasts, how long it takes to fill up, and how hard the jet pushes by
   itself (that part needs no grip). The kinds are different on purpose: the sports cars get the most km/h, the pickups pull the
   hardest and have the biggest bottle, the slingshot flies off like a rocket, the off-roaders fill up fast for the next jump,
