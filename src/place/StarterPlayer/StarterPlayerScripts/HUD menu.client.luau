@@ -1,11 +1,11 @@
 --[[
-  DE CERO A STREAMER - HudMenu (LocalScript) v1.2
+  DE CERO A STREAMER - HudMenu (LocalScript) v1.3
   WHERE IT GOES: StarterPlayer > StarterPlayerScripts, new LocalScript named "HudMenu".
   REPLACES HudDeclutter and TagLift: delete both of those.
 
   TOP-RIGHT
    - One yellow MENÚ button. Tap it and a small menu drops down with:
-       TIENDA (the store), MOTO / GUARDAR, TROCA / GUARDAR
+       TIENDA (the store), MOTO / GUARDAR, CABALLO / GUARDAR, TROCA / GUARDAR
      Tapping any of them does what it always did, then the menu closes.
    - BAJAR (get off) sits right next to it while you drive.
   LEFT SIDE is left free for the stream chat (StreamHUD v2.1 makes the chat taller).
@@ -14,6 +14,7 @@
 
   It finds the buttons by name/text, so you don't have to edit the vehicle scripts.
 
+  v1.3: the horse.
   v1.2: the lines and the arrow of the button are drawn (Shared > Icons): phones have no letters for them and showed
         empty boxes. Fingers on the open menu no longer press the pedals underneath.
 ]]
@@ -145,8 +146,10 @@ local function scan()
 			local big = d.AbsoluteSize.X > 260 or d.AbsoluteSize.Y > 120
 			if d.Name == "MotoButton" then
 				adopt(d, 2)
-			elseif d.Name == "TrocaButton" then
+			elseif d.Name == "CaballoButton" then
 				adopt(d, 3)
+			elseif d.Name == "TrocaButton" then
+				adopt(d, 4)
 			elseif not big and d:IsA("TextButton") and string.upper(d.Text):find("TIENDA", 1, true) then
 				adopt(d, 1)
 			elseif d:GetAttribute("OwnPlace") then

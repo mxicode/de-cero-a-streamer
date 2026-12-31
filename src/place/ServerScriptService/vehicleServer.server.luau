@@ -7,9 +7,13 @@
   WHAT IT DOES
   - Every player gets a free starter motoneta (orange for Pochos, green for Plebes).
   - Tap the MOTO button: it appears next to you and you hop on. Tap GUARDAR to put it away.
-  - One moped per player. It disappears when you leave the game, or when you take out your truck from the
+  - The CABALLO button does the same with your horse.
+  - One of them at a time. It disappears when you leave the game, or when you take out your truck from the
     Lote de Trocas.
-  How it drives: ReplicatedStorage > Shared > Vehicle > Specs (design sheet "Moto" and one per rental).
+  How it drives: ReplicatedStorage > Shared > Vehicle > Specs (design sheets "Moto", "Caballo" and one per rental).
+
+  v7 THE HORSE: as fast and as strong as the motorcycle, and free like it. Each side of the map has its own (ServerStorage >
+  Vehicles > Caballo_McAllen, Caballo_Mochis, made by map-edits/017_horse), with your name on the back of the saddle.
 
   v6 REAL MOTORCYCLE: an enduro bike drawn for this game (ServerStorage > Vehicles > Motoneta, made by
   map-edits/013_motorcycle) instead of a few blocks. It gets the colour of your city, your name on the plate and your
@@ -57,7 +61,7 @@ local COLORS = {
 	[""] = Color3.fromRGB(230, 230, 230),
 }
 
-local mopeds = {}   -- [player] = model
+local mopeds = {}   -- [player] = model: the motorcycle, the horse or the rental they have out
 local lastSpawn = {} -- [player] = os.clock()
 
 local function notify(player, text)
@@ -70,8 +74,8 @@ end
 local PAINTED = { FrontFender = true, FrontShield = true, RearFender = true }
 local PLACES = { McAllen = "TEXAS", Mochis = "SINALOA" }
 
--- letters on a flat invisible sheet (joined shapes can't carry them themselves)
-local function sign(m, base, name, at, size, face, draw)
+-- letters on a flat invisible sheet (joined shapes can't carry them themselves). on = the part it moves with
+local function sign(m, base, name, at, size, face, draw, on)
 	local p = Instance.new("Part")
 	p.Name = name
 	p.Size = size
@@ -87,6 +91,10 @@ local function sign(m, base, name, at, size, face, draw)
 	gui.MaxDistance = 90
 	gui.Parent = p
 	draw(gui)
+	if on then
+		local w = Instance.new("WeldConstraint")
+		w.Part0, w.Part1, w.Parent = on, p, p
+	end
 	p.Parent = m
 end
 local function letters(gui, text, color, position, size, font)
@@ -137,7 +145,34 @@ local function buildMotorcycle(base, color, player, origin)
 end
 
 ---------------------------------------------------------------------
--- The simple one, only for when that model is missing (all parts are placed relative to `base`, the chassis center)
+-- The horse: a copy of the one of your side
+---------------------------------------------------------------------
+local HORSES = { McAllen = "Caballo_McAllen", Mochis = "Caballo_Mochis" }
+local function buildHorse(base, player, origin)
+	local folder = ServerStorage:FindFirstChild("Vehicles")
+	local template = folder and folder:FindFirstChild(HORSES[origin] or HORSES.McAllen)
+	if not (template and template:FindFirstChild("Chassis") and template:FindFirstChild("Seat")) then return nil end
+	local m = template:Clone()
+	local chassis, seat = m.Chassis, m.Seat
+	m.Name = "Caballo"
+	m.PrimaryPart = chassis
+	m:PivotTo(base)
+	m:SetAttribute("VehicleKey", "Caballo")
+	for _, x in ipairs({ m, seat }) do
+		x:SetAttribute("OwnerUserId", player.UserId)
+		x:SetAttribute("IsMoped", true)
+	end
+	local plate = m:GetAttribute("PlateAt")
+	if plate then
+		sign(m, base, "Letrero", plate, Vector3.new(0.5, 0.17, 0.01), Enum.NormalId.Back, function(gui)
+			letters(gui, string.upper(player.DisplayName), BLACK, UDim2.fromScale(0.04, 0.08), UDim2.fromScale(0.92, 0.84), HEAVY)
+		end, m:FindFirstChild("Torso"))
+	end
+	return m, seat, chassis
+end
+
+---------------------------------------------------------------------
+-- The simple motorcycle, only for when its model is missing (all parts are placed relative to `base`, the chassis center)
 ---------------------------------------------------------------------
 local function buildMoped(base, color, ownerId)
 	local m = Instance.new("Model")
@@ -228,9 +263,16 @@ local function despawn(player)
 	if m then m:Destroy() end
 	mopeds[player] = nil
 	player:SetAttribute("HasMoped", false)
+	player:SetAttribute("HasHorse", false)
 end
 
-local function spawnFor(player)
+-- what a motorcycle and a horse need: where the box of air they stand in starts and how big it is, their button's attribute
+local NEEDS = {
+	moto = { up = 2.2, box = Vector3.new(2.4, 3, 5.2), has = "HasMoped", full = "Aquí no cabe la moto. Busca un lugar abierto en el piso." },
+	caballo = { up = 3.5, box = Vector3.new(2.8, 5, 8.2), has = "HasHorse", full = "Aquí no cabe el caballo. Busca un lugar abierto en el piso." },
+}
+local function spawnFor(player, what)
+	local need = NEEDS[what] or NEEDS.moto
 	local now = os.clock()
 	if lastSpawn[player] and now - lastSpawn[player] < COOLDOWN then return end
 	lastSpawn[player] = now
@@ -266,14 +308,14 @@ local function spawnFor(player)
 		return nil
 	end
 
-	-- is the space for the moped free of walls, cars, posts...?
+	-- is the space for it free of walls, cars, posts...?
 	local function spotFree(groundPos)
 		local op = OverlapParams.new()
 		op.FilterType = Enum.RaycastFilterType.Exclude
 		op.FilterDescendantsInstances = exclude
 		op.RespectCanCollide = true
-		local cf = CFrame.new(groundPos + Vector3.new(0, 2.2, 0)) * yawCF
-		local hits = workspace:GetPartBoundsInBox(cf, Vector3.new(2.4, 3, 5.2), op)
+		local cf = CFrame.new(groundPos + Vector3.new(0, need.up, 0)) * yawCF
+		local hits = workspace:GetPartBoundsInBox(cf, need.box, op)
 		return #hits == 0
 	end
 
@@ -287,27 +329,37 @@ local function spawnFor(player)
 		end
 	end
 	if not hit then
-		notify(player, "Aquí no cabe la moto. Busca un lugar abierto en el piso.")
+		notify(player, need.full)
 		return
 	end
 
-	despawn(player)
 	local origin2 = player:GetAttribute("Origin") or ""
 	local color = COLORS[origin2] or COLORS[""]
 	local base = CFrame.new(hit.Position + Vector3.new(0, 1.6, 0)) * yawCF
-	local m, seat, chassis = buildMotorcycle(base, color, player, origin2)
-	if not m then m, seat, chassis = buildMoped(base, color, player.UserId) end
+	local m, seat, chassis
+	if need == NEEDS.caballo then
+		m, seat, chassis = buildHorse(base, player, origin2)
+		if not m then
+			warn("[DeCero] no horse in ServerStorage > Vehicles (map-edits/017_horse)")
+			notify(player, "Tu caballo anda en el potrero. Mientras, usa la moto.")
+			return
+		end
+	else
+		m, seat, chassis = buildMotorcycle(base, color, player, origin2)
+		if not m then m, seat, chassis = buildMoped(base, color, player.UserId) end
+	end
+	despawn(player)
 	m.Parent = workspace
 	Setup.prepare(m)
 	pcall(function() chassis:SetNetworkOwner(player) end)
 	mopeds[player] = m
-	player:SetAttribute("HasMoped", true)
+	player:SetAttribute(need.has, true)
 
 	-- clean up if it gets destroyed some other way (for example, when the truck spawns)
 	m.AncestryChanged:Connect(function(_, parent)
 		if parent == nil and mopeds[player] == m then
 			mopeds[player] = nil
-			if player.Parent then player:SetAttribute("HasMoped", false) end
+			if player.Parent then player:SetAttribute(need.has, false) end
 		end
 	end)
 
@@ -354,8 +406,10 @@ game:BindToClose(function() for _, p in ipairs(Players:GetPlayers()) do saveCont
 
 event.OnServerEvent:Connect(function(player, action, text)
 	if action == "spawn" then
-		spawnFor(player)
-	elseif action == "despawn" then
+		spawnFor(player, "moto")
+	elseif action == "horse" then
+		spawnFor(player, "caballo")
+	elseif action == "despawn" or action == "horseAway" then
 		despawn(player)
 	elseif action == "controles" then
 		keepControls(player, text)
@@ -485,4 +539,4 @@ for _, m in ipairs(workspace:GetDescendants()) do
 	if m:IsA("Model") and m:GetAttribute("IsRentalDisplay") then Setup.stand(m) end
 end
 
-print("[DeCero] Starter motorcycle + off-road rentals ready (v6)")
+print("[DeCero] Starter motorcycle, horse + off-road rentals ready (v7)")

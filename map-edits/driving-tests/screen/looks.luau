@@ -1,5 +1,5 @@
 -- Pictures of the driving screen on many devices:   lune run looks.luau <repo> <out.json> [KEY=VALUE ...]
---   DEVICES=iphone16pro,ipad   STATE=drive,rest,nitro,burn,chute,bike,wheelie,bikenitro,left,big,small,pill,options,clip,clips,menu,mission,walk,store,first,garage,chuy,cars,nocel,cel,equipo,envivo,michelabs,clamatos   BACK=<picture behind>
+--   DEVICES=iphone16pro,ipad   STATE=drive,rest,nitro,burn,chute,bike,wheelie,bikenitro,horse,horsestand,horsespurs,left,big,small,pill,options,clip,clips,menu,mission,walk,store,first,garage,chuy,cars,nocel,cel,equipo,envivo,michelabs,clamatos   BACK=<picture behind>
 --   (the games: trafico,tacos,topos,hockey,alitas,preparado; with 0 at the end = before it starts, with 9 = how it went)
 --   (the billar: billar0 = choosing, billarw = waiting for a friend, billar1 = the first shot, billar = aiming, billarp = pulling, billar9 = how it went)
 --   CHOICE="tamano=chico;lado=derecha"      what the player picked in the window CONTROLES
@@ -47,9 +47,11 @@ for name in string.gmatch(OPT.DEVICES or "iphone16pro", "[^,]+") do
 		local bike = state == "bike" or state == "wheelie" or state == "bikenitro"
 		local mods = (state == "nitro" or state == "bikenitro") and { NitroPower = 1.4, NitroTime = 3, NitroNivel = level, Corneta = true, Estrobos = true, Bocinas = true } or {}
 		if state == "burn" or state == "chute" then mods = { NitroPower = 1.35, NitroTime = 3.5, NitroNivel = level } end -- the thumb on NITRO; behind the drag strip
+		local horse = string.sub(state, 1, 5) == "horse" -- galloping, up on its hind legs, with the spurs
+		if horse then mods = { NitroPower = 1.32, NitroTime = 3, NitroNivel = level } end
 		local foot = state == "walk" or state == "store" or state == "first"
-		s:drive({ ride = not foot and (bike and "Moto" or "Raptor"), mods = mods,
-			state = state == "burn" and { speed = 137, forward = 137, gear = 6, engine = 6000, throttle = 1, nitro = 1, extra = 1.35 } or state == "chute" and { speed = 171, forward = 171, gear = 5, engine = 3900 } or state ~= "rest" and { speed = 68, forward = 68, gear = 3, engine = 5200, throttle = 1, tcs = true } or nil })
+		s:drive({ ride = not foot and (bike and "Moto" or horse and "Caballo" or "Raptor"), mods = mods,
+			state = horse and (state == "horsestand" and { speed = 0, forward = 0 } or { speed = 47, forward = 47, throttle = 1, nitro = state == "horsespurs" and 1 or 0 }) or state == "burn" and { speed = 137, forward = 137, gear = 6, engine = 6000, throttle = 1, nitro = 1, extra = 1.35 } or state == "chute" and { speed = 171, forward = 171, gear = 5, engine = 3900 } or state ~= "rest" and { speed = 68, forward = 68, gear = 3, engine = 5200, throttle = 1, tcs = true } or nil })
 		Gui.run(30)
 		if state == "clip" or state == "clips" or state == "leftclip" then
 			s.streamRemote.OnClientEvent:Fire({ tipo = "grabar", motivo = "arrancones" })
@@ -61,7 +63,7 @@ for name in string.gmatch(OPT.DEVICES or "iphone16pro", "[^,]+") do
 		if state == "pill" then s:tapOn(s.playerGui.StreamHUD:FindFirstChild("Mini", true)) end
 		local r = s.controls.rects
 		if r.Steer and state ~= "rest" and state ~= "options" and state ~= "clips" and state ~= "menu" then
-			local press = state == "wheelie" and r.Trick or state == "burn" and r.Nitro or r.Gas
+			local press = (state == "wheelie" or state == "horsestand") and r.Trick or (state == "burn" or state == "horsespurs") and r.Nitro or r.Gas
 			s:finger(press.x + press.w / 2, press.y + press.h * 0.4)
 			if state == "wheelie" then
 				s.car.sim.trick.mode, s.car.sim.wheels[1].contact = "caballito", false

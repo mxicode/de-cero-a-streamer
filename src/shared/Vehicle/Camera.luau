@@ -5,13 +5,15 @@
     cam:start(model, chassis)      takes the screen camera
     cam:update(dt, state, look)    every frame before drawing. state = { vel, up, forward, latAcc, longAcc, airTime,
                                    nitro (0..1), level (1..4: how strong it is), offroad (0..1), hood (Vector3), hoodDown (how far that view looks down,
-                                   radians), bike, steep (0..1) and ground (the normal) while climbing,
+                                   radians), bike, animal (a horse: taller than a motorcycle), steep (0..1) and ground (the
+                                   normal) while climbing,
                                    tail (where its flames end, seen from the chassis), chute (the middle of its parachute
                                    while it is out), low (pixels from the top of the screen to the gauges) };
                                    look = Controls:takeLook()
     cam:hit(size)                  shake: crashes and hard landings (size 0..1)
-    cam:next()                     near -> far -> hood (a motorcycle: over the handlebars); returns the name of the view
-    cam:inside()                   true while the picture is taken from the rider's place on a motorcycle
+    cam:next()                     near -> far -> hood (a motorcycle: over the handlebars, a horse: over its neck); returns the
+                                   name of the view
+    cam:inside()                   true while the picture is taken from the rider's place on a motorcycle or a horse
     cam:stop()                     gives the camera back to Roblox
 
   Near / far: follows behind with a little delay, so you see the car turn; in a drift it looks where the car is
@@ -47,6 +49,7 @@ Camera.ease, Camera.wrap, Camera.yawOf = ease, wrap, yawOf
 
 local DOWN, FURTHER = 0.21, 7 -- to see the flames of the nitro: how far it looks down (radians), and then studs further back
 local CHUTE, ROOM = 17, 9     -- ... and to see a parachute, which also stays this far in front of the camera
+local HORSE = { focus = 3.3, span = 14.6 } -- its rider sits twice as high as on a motorcycle
 
 function Camera.new()
 	return setmetatable({ view = 1, zoom = 1 }, Camera)
@@ -88,7 +91,7 @@ end
 function Camera:next()
 	self.view = self.view % #VIEWS + 1
 	self.from, self.blend = Workspace.CurrentCamera.CFrame, 0.35
-	return self.view == 3 and self.bike and "MANUBRIO" or VIEWS[self.view]
+	return self.view == 3 and (self.animal and "RIENDAS" or self.bike and "MANUBRIO") or VIEWS[self.view]
 end
 
 function Camera:inside()
@@ -112,7 +115,7 @@ function Camera:update(dt, s, look)
 	dt = math.min(dt, 0.1)
 	if cam.CameraType ~= Enum.CameraType.Scriptable then cam.CameraType = Enum.CameraType.Scriptable end
 	self.clock += dt
-	self.bike = s.bike == true
+	self.bike, self.animal = s.bike == true, s.animal == true
 
 	local cf, vel = chassis.CFrame, s.vel
 	local flat = vel * Vector3.new(1, 0, 1)
@@ -209,14 +212,14 @@ function Camera:update(dt, s, look)
 		self.focus = pos
 	else
 		local far = self.view == 2 and 1.45 or 1
-		local span = (self.half * 1.72 + 6.6) * self.zoom * (tallScreen and 1.14 or 1)
+		local span = (s.animal and HORSE.span or self.half * 1.72 + 6.6) * self.zoom * (tallScreen and 1.14 or 1)
 		local leap = self.view == 2 and 0 or 0.12 -- with nitro
 		local along = self.hill * (self.hill > 0 and 0.7 or 1)
 		local tilt = self.slope * 0.55 * (1 - self.steep) + along * self.steep
 		local pitch = math.rad(13.5 + (self.view == 2 and 3 or 0) + (tallScreen and 2 or 0)) + self.freePitch - tilt
 		pitch = math.clamp(pitch, math.rad(-6) - math.max(along, 0) * self.steep, math.rad(75))
 		local yaw = self.yaw + self.freeYaw + (look.back and math.pi or 0)
-		local focus = Vector3.new(pos.X, self.y, pos.Z) + UP * (s.bike and 1.9 or self.tall)
+		local focus = Vector3.new(pos.X, self.y, pos.Z) + UP * (s.animal and HORSE.focus or s.bike and 1.9 or self.tall)
 		local turn = CFrame.Angles(0, yaw, 0) * CFrame.Angles(-pitch, 0, 0)
 		local back = -turn.LookVector
 		-- look a little above the car, so the road ahead fills the screen

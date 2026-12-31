@@ -1,5 +1,5 @@
 --[[
-  DE CERO A STREAMER - Vehicle client v21 - real driving
+  DE CERO A STREAMER - Vehicle client v22 - real driving
 
   WHERE IT GOES: StarterPlayer > StarterPlayerScripts > "vehicle client" (LocalScript).
   The driving itself is in ReplicatedStorage > Shared > Vehicle:
@@ -9,24 +9,29 @@
       Cockpit   how the pedals and buttons look          Ui  colors, layout   Options  the window CONTROLES
       Dash      gauges                                   Haptics  vibration   Effects  engine, tires, smoke, skid marks
       Engines   how each engine sounds                   Rider    how somebody sits on the motorcycle
+      Horse     how a horse moves                        Hooves   how it sounds, its dust
       Nitro     the bottle and its button                Chute    the parachute behind the finish line of the drag strip
       Others    everybody else's vehicles                                     Setup    server side
-  This script puts them together: getting on and off, nitro, garage extras, messages, MOTO / TROCA buttons.
+  This script puts them together: getting on and off, nitro, garage extras, messages, MOTO / CABALLO / TROCA buttons.
 
   CONTROLS
   - Phone (appear only while driving)
       bottom left  = a small button that slides from side to side: further turns harder. A thumb around it works too
       bottom right = ACELERAR and FRENO (hold FRENO when stopped to go in reverse; slide down on a pedal to ease it),
                      DERRAPE = handbrake for drifting (slide the thumb from the gas onto it), NITRO,
-                     CABALLITO (motorcycle, above the gas) = front wheel up while it is held; off a ramp it is a backflip
+                     CABALLITO (motorcycle, above the gas) = front wheel up while it is held; off a ramp it is a backflip.
+                     On the horse: ARRE, FRENO, RAYAR (slides to a stop), ESPUELAS (a sprint) and SALTAR (jumps; while it
+                     stands still, CABALLITO: up on its hind legs)
       above them   = camera, back on the road, and the gear: how fast it turns, size of the pedals, steering on the
                      right, vibration. vehicleServer keeps it for the next visit
       drag anywhere else = look around     BAJAR = get off
   - PC: W S A D or arrows, Space handbrake, F get off, Shift or N nitro, V camera, B look back, R / Q shift by hand,
-        T back on the road, X tricks on the motorcycle, H L M garage extras, right mouse button looks around
-  - Gamepad: triggers and left stick, A handbrake, X nitro, Y get off, RB / LB shift (motorcycle: LB = tricks),
+        T back on the road, X tricks on the motorcycle and jumps on the horse, H L M garage extras, right mouse button looks
+  - Gamepad: triggers and left stick, A handbrake, X nitro, Y get off, RB / LB shift (motorcycle and horse: LB = tricks),
         right stick look, R3 camera
 
+  v22: the horse: as fast and as strong as the motorcycle, with everything that one has got in the garage. It walks, trots
+       and gallops, jumps, slides to a stop and stands up. One look for each side of the map.
   v21: every vehicle has nitro, the motorcycle too, in four levels that fit what it is: 1 comes with it, 2 and 3 are sold in
        the garage, 4 is Chuy's. Small lights on the button and the color of the flames show the level. Three cars are
        faster, and behind the finish line of the drag strip a parachute opens for anybody over 150 km/h.
@@ -72,6 +77,7 @@ local Ui = require(Vehicle:WaitForChild("Ui"))
 local Effects = require(Vehicle:WaitForChild("Effects"))
 local Engines = require(Vehicle:WaitForChild("Engines"))
 local Rider = require(Vehicle:WaitForChild("Rider"))
+local Horse = require(Vehicle:WaitForChild("Horse"))
 local Nitro = require(Vehicle:WaitForChild("Nitro"))
 local Chute = require(Vehicle:WaitForChild("Chute"))
 local Others = require(Vehicle:WaitForChild("Others"))
@@ -84,7 +90,7 @@ local function corner(parent, px)
 end
 
 ---------------------------------------------------------------------
--- MOTO / TROCA buttons (the HUD menu puts them in its list)
+-- MOTO / CABALLO / TROCA buttons (the HUD menu puts them in its list)
 ---------------------------------------------------------------------
 local gui = Instance.new("ScreenGui")
 gui.Name = "VehicleHUD"
@@ -115,6 +121,7 @@ local function vehicleButton(name, y, text, color, attribute, take, store)
 	b.Parent = gui
 end
 vehicleButton("MotoButton", 54, "🛵 MOTO", Color3.fromRGB(40, 170, 200), "HasMoped", "spawn", "despawn")
+vehicleButton("CaballoButton", 158, "🐴 CABALLO", Color3.fromRGB(150, 92, 48), "HasHorse", "horse", "horseAway")
 vehicleButton("TrocaButton", 106, "🛻 TROCA", Color3.fromRGB(235, 110, 30), "HasTruck", "truck", "truckAway")
 
 -- on-screen message (the Roblox corner notification is easy to miss on phones)
@@ -182,7 +189,8 @@ screen.Parent = playerGui
 local cam = Camera.new()
 local car, fx, driving -- car = the vehicle this device is moving; driving = its model while you are at the wheel
 local box -- the gears you hear and see on a motorcycle (Engines.box); nil on everything else
-local rider -- how you sit on the motorcycle; nil on everything else
+local rider -- how you sit on the motorcycle or the horse; nil on everything else
+local horse -- the horse you are on; nil on everything else
 local chute -- the parachute of the car you are moving
 local others = Others.new(nil)
 task.spawn(function()
@@ -190,6 +198,7 @@ task.spawn(function()
 	if remote then others:listen(remote) end
 end)
 Effects.fetch("MOTO") -- everybody's first vehicle: its sound is here before they get on
+gui.CaballoButton.Activated:Connect(function() Effects.fetch("CABALLO") end) -- (the horse's, while it is on its way)
 
 local lastReset = -10
 local function getOff()
@@ -215,14 +224,15 @@ local controls = Controls.new(screen, {
 })
 local dash = Dash.new(screen)
 
-local has = { nitro = false, mods = false, trick = false } -- which buttons this vehicle needs; the chat and the messages use the room of the others
+local has = { nitro = false, mods = false, trick = false, animal = false } -- which buttons this vehicle needs; the chat and the messages use the room of the others
 local function needs(model)
 	local nitro = model:GetAttribute("NitroPower") ~= nil
 	local mods = model:GetAttribute("Corneta") == true or model:GetAttribute("Estrobos") == true or model:GetAttribute("Bocinas") == true
-	local trick = car ~= nil and car.spec.trick ~= nil
-	local new = nitro ~= has.nitro or mods ~= has.mods or trick ~= has.trick
-	if nitro then Effects.fetch("NITRO") end
-	has.nitro, has.mods, has.trick = nitro, mods, trick
+	local trick = car ~= nil and (car.spec.trick or car.spec.jump) ~= nil
+	local animal = car ~= nil and car.spec.animal == true
+	local new = nitro ~= has.nitro or mods ~= has.mods or trick ~= has.trick or animal ~= has.animal
+	if nitro and not animal then Effects.fetch("NITRO") end
+	has.nitro, has.mods, has.trick, has.animal = nitro, mods, trick, animal
 	return new
 end
 local function layout()
@@ -307,7 +317,9 @@ local function extras(model, input, dt)
 end
 local function nitroText(model)
 	if model:GetAttribute("NitroPower") == nil then return nil end
-	return bottle.on and "¡NITRO!" or bottle:ready() and "NITRO" or math.floor(bottle.charge * 100) .. "%"
+	local go, name = "¡NITRO!", "NITRO"
+	if has.animal then go, name = "¡CÓRRELE!", "ESPUELAS" end
+	return bottle.on and go or bottle:ready() and name or math.floor(bottle.charge * 100) .. "%"
 end
 -- 1 = the one it came with, 2 and 3 from the garage, 4 = Chuy's
 local function nitroLevel(model) return model:GetAttribute("NitroNivel") or 1 end
@@ -318,9 +330,15 @@ local function nitroLevel(model) return model:GetAttribute("NitroNivel") or 1 en
 ---------------------------------------------------------------------
 local stunt = { up = 0, gap = 0, shown = 0, flips = 0, landed = 0 }
 local FLIPS = { "¡MORTAL!", "¡DOBLE MORTAL!", "¡TRIPLE MORTAL!" }
+local calm = false -- a horse that stands still: the same button makes it stand up on its hind legs
 local function trickText()
-	if not (car and car.spec.trick) then return nil end
+	if not (car and has.trick) then return nil end
 	local sim = car.sim
+	if has.animal then
+		calm = math.abs(sim.forward or 0) < (calm and 4.5 or 3) and (sim.airTime or 0) < 0.12
+		return calm and "CABALLITO" or "SALTAR"
+	end
+	calm = false
 	return (sim.trick.mode == "mortal" or (sim.airTime or 0) > 0.12) and "MORTAL" or "CABALLITO"
 end
 local function tricks(dt)
@@ -357,6 +375,17 @@ end
 ---------------------------------------------------------------------
 local hinted = {}
 local function hints(model)
+	local touch = UserInputService.TouchEnabled
+	if has.animal then
+		if not hinted.horse then
+			hinted.horse = true
+			toast(touch and "Desliza el botón para dar vuelta · SALTAR para brincar · RAYAR para frenar derrapando" or "X: saltar · ESPACIO: rayar (frena derrapando) · V: cámara · F: bajarte", 7)
+		elseif not hinted.rear then
+			hinted.rear = true
+			toast("Parado, mantén " .. (touch and "CABALLITO" or "X") .. ": ¡tu caballo se para de manos!", 6)
+		end
+		return
+	end
 	if car.spec.trick and not hinted.trick then
 		hinted.trick = true
 		if UserInputService.TouchEnabled then
@@ -393,6 +422,12 @@ end
 local sinceOn = 0
 local function nitroHint(dt)
 	sinceOn += dt
+	if has.animal then
+		if hinted.spurs or not has.nitro or sinceOn < 9 or not bottle:ready() or (car.sim.forward or 0) < 15 then return end
+		hinted.spurs = true
+		toast((UserInputService.TouchEnabled and "Pisa el botón azul: ¡ESPUELAS!" or "ESPUELAS: Shift o N (control: X)") .. " · Tu caballo descansa solo y las recupera", 7)
+		return
+	end
 	if not hinted.nitro then
 		if not has.nitro or sinceOn < 9 or not bottle:ready() or (car.sim.forward or 0) < 15 then return end
 		hinted.nitro = true
@@ -417,12 +452,12 @@ local function park()
 	if not car then return end
 	local spins = {}
 	for i, w in ipairs(car.sim.wheels) do spins[i] = w.spin end
-	others:adopt(car.model, spins)
+	others:adopt(car.model, spins, horse)
 	car:close()
 	fx:destroy()
 	chute:destroy()
 	if rider then rider:free() end
-	car, fx, rider, chute = nil, nil, nil, nil
+	car, fx, rider, chute, horse = nil, nil, nil, nil, nil
 end
 
 local lastSeat
@@ -438,6 +473,7 @@ local function getOn(seat)
 		chute = Chute.new(model, car.chassis)
 		box = Engines.box(car.spec.engine.sound, car.spec)
 		rider = Rider.new(model, car.rig)
+		horse = car.spec.animal and (others:horseOf(model) or Horse.new(model, car.rig)) or nil
 	end
 	driving, lastSeat = model, seat
 	lastGas, sinceOn = 0, 0
@@ -525,12 +561,18 @@ local function happenings()
 		cam:hit(0.25 + 0.75 * size)
 		feel("hit")
 	end
-	local changed = box and box.shifted or sim.shifted or 0
-	if changed ~= shifts then
-		shifts = changed
-		if math.abs(sim.forward or 0) > 6 then feel("gear") end
+	if has.animal then -- no gears and no ABS, but a beat for every stride of a gallop
+		if horse and horse.gait > 2 then
+			for _, h in ipairs(horse.landed) do if h.front and h.side == "D" then feel("hoof") end end
+		end
+	else
+		local changed = box and box.shifted or sim.shifted or 0
+		if changed ~= shifts then
+			shifts = changed
+			if math.abs(sim.forward or 0) > 6 then feel("gear") end
+		end
+		if sim.abs then feel("abs") end
 	end
-	if sim.abs then feel("abs") end
 	-- landing after a jump
 	if sim.grounded == 0 then
 		falling, wasAir = -car.chassis.AssemblyLinearVelocity.Y, sim.airTime
@@ -543,6 +585,28 @@ local function happenings()
 		end
 		wasAir = 0
 	end
+end
+
+-- a horse: what its legs do, from what the simulation says (Horse)
+local gallop = {}
+local function run(dt, input)
+	local sim, rig = car.sim, car.rig
+	horse = horse or Horse.new(car.model, rig) -- (while parts of it are still arriving)
+	if not horse then return end
+	local how = gallop
+	how.front, how.hind, how.side = nil, nil, 0
+	for i, w in ipairs(sim.wheels) do
+		if w.contact then
+			how[w.front and "front" or "hind"] = horse:ground(i, w.y + w.bump - w.s - rig.wheels[i].modelY)
+			how.side -= vector.dot(w.contactNormal, sim.right) / math.max(vector.dot(w.contactNormal, sim.up), 0.3) / 2
+		end
+	end
+	how.speed, how.steer, how.vy = sim.forward or 0, sim.wheels[1].angle, car.chassis.AssemblyLinearVelocity.Y
+	how.hand, how.nitro, how.ridden = input.hand or 0, sim.nitro, driving ~= nil
+	local rear = driving ~= nil and calm and input.trick == true and input.gas < 0.05 and input.brake < 0.05
+	if rear and not how.rear then player:SetAttribute("DeManos", (player:GetAttribute("DeManos") or 0) + 1) end -- (for the stream chat)
+	how.rear = rear
+	horse:pose(dt, how)
 end
 
 local loose = 0
@@ -569,25 +633,30 @@ local function show(dt)
 		brake = sim.brake > 0.08, reverse = sim.gear == -1, nitro = sim.nitro, air = sim.grounded == 0,
 		wheels = ground, steer = sim.wheels[1].angle, slideF = front / math.max(1, nf), slideR = rear / math.max(1, nr), wheel = rim / math.max(1, nr),
 	}
+	if horse then
+		state.hooves, state.steps, state.breath, state.rear, state.hand = horse.landed, horse.steps, horse.breath, gallop.rear, gallop.hand
+		state.jumps, state.shifted = sim.leap.count, sim.leap.count -- (it has no gears: the others get its jumps in their place)
+	end
 	fx:update(dt, state)
 	if driving then others:send(dt, state) end
 end
 
--- how the rider sits, from what the motorcycle is doing: see Rider
+-- how the rider sits, from what the motorcycle (or the horse) is doing: see Rider
 local function ride(dt)
 	local sim, t = car.sim, car.sim.trick
 	local flip = t.mode == "mortal"
 	local nose = math.asin(math.clamp(-sim.back.y, -1, 1))          -- + = the front is higher
 	local wheelie = flip and 0 or t.mix
-	local rough = loose > 0.4 and math.clamp((math.abs(sim.forward or 0) - 14) / 16, 0, 0.6) or 0
-	rider:pose(dt, {
+	local rough = loose > 0.4 and not horse and math.clamp((math.abs(sim.forward or 0) - 14) / 16, 0, 0.6) or 0
+	local how = {
 		steer = sim.wheels[1].angle, gas = sim.throttle, brake = sim.brake, speed = sim.forward,
 		lean = math.asin(math.clamp(-sim.right.y, -1, 1)),
 		air = (sim.airTime or 0) > 0.12 and not flip,
 		up = flip and 0.45 or math.max(rough, math.clamp((nose - 0.3) * 2, 0, 0.8)) * (1 - wheelie),       -- on the pegs over rough or steep ground
 		back = flip and 0.9 or wheelie,
 		nod = flip and 0.4 or -nose * 0.75 * math.max(wheelie, sim.climb.steep),       -- eyes on the road
-	})
+	}
+	rider:pose(dt, horse and horse:rider(how) or how)
 end
 
 -- the line for finding problems (three taps on the gauges): how fast this device runs, how far the real car is from the
@@ -601,7 +670,7 @@ local function checkup(dt)
 	local sim, wheels = car.sim, {}
 	for i, w in ipairs(sim.wheels) do wheels[i] = w.contact and tostring(math.floor(w.s / w.travel * 100 + 0.5)) or "-" end
 	local heard, sounds = fx:loaded()
-	dash:report(string.format("v21 %s · %d fps · física %.1f ms · error %.2f %.2f máx %.1f · llantas %s · %s · %s · sonidos %d/%d",
+	dash:report(string.format("v22 %s · %d fps · física %.1f ms · error %.2f %.2f máx %.1f · llantas %s · %s · %s · sonidos %d/%d",
 		car.spec.name, math.floor(check.fps + 0.5), check.step * 1000, check.off, check.twist, check.worst, table.concat(wheels, " "),
 		sim.wheels[#sim.wheels].surfaceName, car.chassis.ReceiveAge == 0 and "propio" or "ajeno", heard, sounds))
 	check.worst = 0
@@ -622,7 +691,8 @@ RunService.PreSimulation:Connect(function(dt)
 			local pull = chute:update(dt)
 			if driving then
 				if needs(model) then layout() end
-				input = controls:read(dt, { speed = car.sim.forward or 0, nitro = nitroText(model), charge = bottle.charge, level = nitroLevel(model), trick = trickText(), mods = {
+				local does = trickText()
+				input = controls:read(dt, { speed = car.sim.forward or 0, nitro = nitroText(model), charge = bottle.charge, level = nitroLevel(model), trick = does, calm = calm, mods = {
 					Corneta = model:GetAttribute("Corneta") == true, Estrobos = model:GetAttribute("Estrobos") == true, Bocinas = model:GetAttribute("Bocinas") == true,
 				} })
 				if chute.open then input.gas = 0 end -- the engine rests until the parachute lets go
@@ -642,6 +712,7 @@ RunService.PreSimulation:Connect(function(dt)
 				check.off += (car.crash - check.off) * k
 				check.twist += (car.twisted - check.twist) * k
 				check.worst = math.max(check.worst, car.crash)
+				if car.spec.animal then run(dt, input) end
 				if driving then
 					happenings()
 					if car.spec.trick then tricks(dt) end
@@ -671,14 +742,17 @@ RunService:BindToRenderStep("ManejoCamara", Enum.RenderPriority.Camera.Value + 1
 	local sim, spec = car.sim, car.spec
 	cam:update(dt, {
 		vel = car.chassis.AssemblyLinearVelocity, forward = sim.forward or 0, latAcc = sim.latAcc, longAcc = sim.longAcc,
-		airTime = sim.airTime, nitro = sim.nitro, level = nitroLevel(driving), offroad = loose, hood = spec.hood, hoodDown = spec.hoodDown, bike = spec.bike ~= nil,
+		airTime = sim.airTime, nitro = sim.nitro, level = nitroLevel(driving), offroad = loose, hood = spec.hood, hoodDown = spec.hoodDown, bike = spec.bike ~= nil, animal = spec.animal,
 		steep = sim.climb.steep, ground = sim.climb.n, tail = fx and fx.tail, chute = chute and chute.tail, low = dash:top(),
 	}, controls:takeLook())
+	-- a horse: its gait, and the lights show how hard it runs
+	local gait = spec.animal and (math.abs(sim.forward or 0) < 0.8 and "PARADO" or Horse.Names[horse and horse.gait or 1]) or nil
 	dash:update({
 		-- 1 stud/second is about 1 km/h with Roblox's standard character scale
-		speed = sim.forward or 0, mph = (player:GetAttribute("Origin") or "") == "McAllen",
-		gear = (box and sim.gear > 0) and box.gear or sim.gear, rpm = box and box.rpm or sim:revs(), throttle = lastInput.gas,
-		cvt = spec.gearbox == "CVT" and not box, last = box ~= nil and box.gear == #box.list, manual = lastInput.manual,
+		speed = sim.forward or 0, mph = (player:GetAttribute("Origin") or "") == "McAllen", gait = gait,
+		gear = (box and sim.gear > 0) and box.gear or sim.gear, throttle = lastInput.gas,
+		rpm = gait and 0.3 + 0.68 * math.abs(sim.forward or 0) / (spec.maxSpeed * sim.extra) or box and box.rpm or sim:revs(),
+		cvt = spec.gearbox == "CVT" and not box, last = gait ~= nil or box ~= nil and box.gear == #box.list, manual = lastInput.manual,
 		abs = sim.abs, tcs = sim.tcs, esc = sim.esc, nitro = has.nitro and bottle.charge or nil, nitroOn = bottle.on, level = nitroLevel(driving), hot = overheat > 0,
 	})
 	checkup(dt)

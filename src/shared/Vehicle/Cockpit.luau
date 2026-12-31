@@ -2,7 +2,8 @@
   DE CERO A STREAMER - Cockpit: how the driving controls look (client). What the fingers do is in Controls.
 
     local steer = Cockpit.slider(parent, w, h)               a button that slides from side to side; steer:set(steer -1..1, held)
-    local pedal = Cockpit.pedal(parent, w, h, { text, accent, grip = { columns, rows } or icon = "nitro", levels = true })
+    local pedal = Cockpit.pedal(parent, w, h, { text, accent, grip = { columns, rows } or icon = "nitro", levels = true,
+                                                leather = true (a horse has no metal pedals) })
                   pedal:set(held, level 0..1)     pedal:text(words)     pedal:grade(1..4)  how many of its lights are on
     local b     = Cockpit.round(parent, size, icon, accent)  the look of a small round button; b:set(held)
 
@@ -18,6 +19,7 @@ local Cockpit = {}
 
 local STEEL_1, STEEL_2, STEEL_3 = Color3.fromRGB(150, 157, 172), Color3.fromRGB(84, 90, 104), Color3.fromRGB(44, 48, 58)
 local RUBBER_1, RUBBER_2 = Color3.fromRGB(58, 62, 72), Color3.fromRGB(16, 18, 23)
+local LEATHER_1, LEATHER_2, LEATHER_3, THREAD = Color3.fromRGB(158, 102, 60), Color3.fromRGB(116, 70, 39), Color3.fromRGB(66, 38, 21), Color3.fromRGB(238, 212, 168)
 local QUICK = TweenInfo.new(0.07, Enum.EasingStyle.Quad, Enum.EasingDirection.Out)
 local BACK = TweenInfo.new(0.16, Enum.EasingStyle.Quad, Enum.EasingDirection.Out)
 
@@ -49,12 +51,16 @@ function Cockpit.pedal(parent, w, h, o)
 	-- the hole it sits in, with the color that says what it does
 	local well = box(parent, "Well", w / 2, h / 2, w, h, Ui.INK, 0.42, math.floor(least * 0.2))
 	local edge = Ui.stroke(well, o.accent, 0.35, 1.5)
-	-- the metal
+	-- the metal, or the leather with its seam
 	local gap = math.max(3, math.floor(least * 0.055))
 	local fw, fh = w - 2 * gap, h - 2 * gap
 	local face = box(parent, "Face", w / 2, h / 2, fw, fh, Ui.WHITE, 0.04, math.floor(least * 0.16))
-	Ui.fade(face, 90, STEEL_1, STEEL_2, STEEL_3)
+	Ui.fade(face, 90, o.leather and LEATHER_1 or STEEL_1, o.leather and LEATHER_2 or STEEL_2, o.leather and LEATHER_3 or STEEL_3)
 	Ui.fade(Ui.stroke(face, Ui.WHITE, 0.3, 1), 90, 0, 0.85, 1)
+	if o.leather then
+		local seam = box(face, "Seam", fw / 2, fh / 2, fw - 2 * gap - 2, fh - 2 * gap - 2, Ui.WHITE, 1, math.floor(least * 0.11))
+		Ui.stroke(seam, THREAD, 0.5, 1)
+	end
 	local scale = Instance.new("UIScale")
 	scale.Parent = face
 	-- how far down it is: fills from the bottom with its color
@@ -89,7 +95,7 @@ function Cockpit.pedal(parent, w, h, o)
 	local steady -- only for the ones that change (NITRO, CABALLITO)
 	self.label = label
 	if o.icon then
-		self.icon = Icons.new(face, o.icon, math.floor(fh * (low and 0.7 or o.size or 0.46)), Ui.WHITE, STEEL_2)
+		self.icon = Icons.new(face, o.icon, math.floor(math.min(fh * (low and 0.7 or o.size or 0.46), fw * 0.8)), Ui.WHITE, o.leather and LEATHER_2 or STEEL_2)
 		self.icon.Position = low and UDim2.new(0, fh * 0.5, 0.5, 0) or UDim2.fromScale(0.5, o.levels and 0.31 or 0.35)
 		self.icon.ZIndex = 3
 	else
@@ -121,7 +127,7 @@ function Cockpit.pedal(parent, w, h, o)
 	end
 	-- the garage's nitros light up to three; Chuy's all four, in its own color
 	function self:grade(n) -- every frame
-		if n == self.graded then return end
+		if n == self.graded or not lights then return end
 		self.graded = n
 		for i, l in ipairs(lights) do
 			l.BackgroundColor3 = n == 4 and Ui.CHUY or Ui.SKY

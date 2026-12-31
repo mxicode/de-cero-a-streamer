@@ -360,6 +360,7 @@ gEvent.OnClientEvent:Connect(function(kind, shop)
 	if seat and seat.Parent then
 		local m = seat.Parent
 		local k = m:GetAttribute("VehicleKey") or m:GetAttribute("RentalKind") or m:GetAttribute("VehicleName") or (m.Name == "Motoneta" and "Moto")
+		if k == "Caballo" then k = "Moto" end -- (the horse runs with what the motorcycle has installed)
 		if k then curV = k end
 	end
 	rescale()

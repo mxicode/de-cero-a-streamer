@@ -14,7 +14,7 @@
                                              ago = seconds since it touched the ground, force = 0..1.4 }, ... }
     horse.steps                              all four: { front, side, at, down = on the ground, p }, the hind ones first
     horse.breath                             it breathes out in this frame (galloping it does that once per stride), or nil
-    horse.gait                               1 paso, 2 trote, 3 medio galope, 4 galope
+    horse.gait                               1 paso, 2 trote, 3 galope (medio galope), 4 carrera (galope tendido): Horse.Names
 
   A horse has no wheels: the simulation drives it like the motorcycle, on two invisible ones, and this puts a horse on top.
   Nothing is recorded. For every hoof it knows when it comes down, how long it stays there and how far it carries the
@@ -57,7 +57,7 @@ local GAITS = {
 	{ to = 31, duty = 0.32, sweep = { 2.7, 3.2 }, feet = { 0, 0.30, 0.30, 0.57 }, lift = { 1.10, 0.80 }, fold = { 1.25, 0.90 }, reach = { 0.05, -0.36 }, drop = 0.19, bob = 0.13, beats = 1, high = 0.94, rock = 0.070, nose = 0.10, neck = 0.15, nod = 0.085 },
 	{ to = 1e9, duty = 0.22, sweep = { 3.3, 3.6 }, feet = { 0, 0.18, 0.34, 0.55 }, lift = { 1.35, 1.00 }, fold = { 1.35, 1.10 }, reach = { 0.02, -0.46 }, drop = 0.29, bob = 0.12, beats = 1, high = 0.92, rock = 0.055, nose = 0.17, neck = 0.34, nod = 0.110 },
 }
-Horse.Names = { "PASO", "TROTE", "MEDIO GALOPE", "GALOPE" }
+Horse.Names = { "PASO", "TROTE", "GALOPE", "CARRERA" }
 local OTHER = { 2, 1, 4, 3 }          -- the same foot on the other side
 local FASTEST = 3.1                   -- strides per second
 local SLOWEST = 0.8

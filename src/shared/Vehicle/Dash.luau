@@ -5,7 +5,8 @@
     dash:place(rect)                                      dash:top()    pixels from the top of the screen
     dash:update({ speed, mph, gear, rpm, throttle, abs, tcs, esc, nitro (0..1 or nil), nitroOn,
                   level = 1..4 (4 = Chuy's), manual, hot,
-                  cvt = a belt instead of gears, last = in the last gear (nothing to shift to: the lights don't flash) })
+                  cvt = a belt instead of gears, last = in the last gear (nothing to shift to: the lights don't flash),
+                  gait = "TROTE" on a horse: a horseshoe instead of the gear, and the gait instead of ABS, TC and ESP })
     if dash.checkup then dash:report(text) end
 
   Shift lights on top (they fill with the engine and flash when it is time to shift), gear, speed, and small lights
@@ -17,6 +18,7 @@
 local GuiService = game:GetService("GuiService")
 
 local Ui = require(script.Parent.Ui)
+local Icons = require(script.Parent.Parent.Icons)
 
 local Dash = {}
 Dash.__index = Dash
@@ -69,6 +71,14 @@ function Dash.new(gui)
 		Ui.corner(l, 3)
 		self.tell[name] = l
 	end
+
+	-- on a horse
+	self.shoe = Ui.frame(box, "Horseshoe", Ui.WHITE, 1)
+	self.shoe.Size = UDim2.fromScale(1, 1)
+	self.shoe.Visible = false
+	self.gait = text(f, "Gait", "PASO", Enum.Font.GothamBlack, Enum.TextXAlignment.Left)
+	self.steadyGait = Ui.steady(self.gait)
+	self.steadyGait:each(function(l) l.Visible = false end)
 
 	local tank = Ui.frame(f, "Nitro", Ui.WHITE, 0.82)
 	tank.Visible = false
@@ -131,6 +141,12 @@ function Dash:place(rect)
 		put(self.tell[name], 133 + (i - 1) * 22, 26, 20, 12)
 		self.tell[name].TextSize = math.floor(9 * k)
 	end
+	self.steadyGait:each(function(l)
+		put(l, 133, 26, 66, 13)
+		l.TextSize = math.floor(13 * k)
+	end)
+	for _, c in ipairs(self.shoe:GetChildren()) do c:Destroy() end
+	Icons.new(self.shoe, "horseshoe", math.floor(25 * k), self.shown.edge or Ui.WHITE, Color3.fromRGB(20, 22, 28))
 	put(self.tank, 0, 61, 197, 2.6)
 	-- above the gauges, a bit wider than them
 	self.line.AnchorPoint = Vector2.new(0.5, 1)
@@ -168,7 +184,20 @@ function Dash:update(s)
 	local color = gear == "R" and Ui.RED or (gear == "N" and Ui.WHITE or Ui.GREEN)
 	self.steadyGear:set(gear, color)
 	self.gear = self.steadyGear.label
-	set("edge", color, function(v) self.gearEdge.Color = v end)
+	set("horse", s.gait ~= nil, function(v)
+		self.steadyGear:each(function(l) l.Visible = not v end)
+		self.steadyGait:each(function(l) l.Visible = v end)
+		for _, l in pairs(self.tell) do l.Visible = not v end
+		self.shoe.Visible = v
+	end)
+	set("edge", color, function(v)
+		self.gearEdge.Color = v
+		for _, c in ipairs(self.shoe:GetChildren()) do Icons.color(c, v) end
+	end)
+	if s.gait then
+		self.steadyGait:set(s.gait, gear == "N" and OFF or Ui.WHITE)
+		self.gait = self.steadyGait.label
+	end
 
 	-- shift lights: from half the redline up
 	local x = math.clamp((s.rpm - 0.3) / 0.68, 0, 1)

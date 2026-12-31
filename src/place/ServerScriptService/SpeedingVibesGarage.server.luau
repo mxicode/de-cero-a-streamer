@@ -1,5 +1,7 @@
 --[[
-  DE CERO A STREAMER - Speeding Vibes Garage (server) v6
+  DE CERO A STREAMER - Speeding Vibes Garage (server) v7
+  v7: the horse runs with whatever the player's motorcycle has installed (Motor, Turbo, nitro level): the same numbers, so it
+      is always exactly as fast and as strong. Nothing is sold for the horse itself, and nothing is bolted on it.
   v6: every vehicle comes with nitro, the motorcycle too, and the nitro has levels: 1 is the one it comes with, 2 and 3 are
       sold here, and Chuy's is the strongest. What each level does to each kind of vehicle is in Specs (NITRO), and so are
       the top speeds and launches they come with (STOCK).
@@ -329,17 +331,14 @@ local function shape(model, chassis)
 	return { w = maxX - minX, top = maxY, bottom = minY, rear = maxZ }
 end
 
-local function apply(model, v, vkey)
-	local spec = VEH[vkey]
-	local chassis = model:FindFirstChild("Chassis")
-	if not (spec and chassis) then return end
+-- how fast, how strong, how high, what nitro: from what is installed
+local function numbers(model, spec, inst, vkey)
 	-- base numbers (kept the first time)
 	if model:GetAttribute("BaseMaxSpeed") == nil then
 		model:SetAttribute("BaseMaxSpeed", spec.speed)
 		model:SetAttribute("BaseAccel", spec.accel)
 		model:SetAttribute("BaseRideHeight", model:GetAttribute("RideHeight") or 1.4)
 	end
-	local inst = v.ilv
 	local m = ITEM.Motor.speed[inst.Motor or 0] or 0
 	local t = ITEM.Turbo.accel[inst.Turbo or 0] or 0
 	model:SetAttribute("MaxSpeed", math.floor(model:GetAttribute("BaseMaxSpeed") * (1 + m) + 0.5))
@@ -348,13 +347,21 @@ local function apply(model, v, vkey)
 	model:SetAttribute("RideHeight", model:GetAttribute("BaseRideHeight") + lift)
 	model:SetAttribute("Grip", (inst.Llantas or 0) > 0 and GRIP or 1)
 	local nitro = Specs.bottle(vkey, nitroLevel(inst))
-	model:SetAttribute("NitroCasero", nitro.level == CHUY or nil)
+	model:SetAttribute("NitroCasero", nitro.level == CHUY and vkey ~= "Caballo" or nil) -- (Chuy's overheats an engine: a horse has none)
 	model:SetAttribute("NitroNivel", nitro.level)
 	model:SetAttribute("NitroAccel", nitro.accel)
 	model:SetAttribute("NitroPush", nitro.push)
 	model:SetAttribute("NitroTime", nitro.time)
 	model:SetAttribute("NitroRecharge", nitro.recharge)
 	model:SetAttribute("NitroPower", nitro.power)
+end
+
+local function apply(model, v, vkey)
+	local spec = VEH[vkey]
+	local chassis = model:FindFirstChild("Chassis")
+	if not (spec and chassis) then return end
+	local inst = v.ilv
+	numbers(model, spec, inst, vkey)
 	-- looks
 	local keep = model:FindFirstChild("GarageGuardado")
 	if not keep then
@@ -545,11 +552,13 @@ task.spawn(function()
 				local pl = uid and Players:GetPlayerByUserId(uid)
 				if pl and gdata[pl] then
 					local key = vehicleKey(m)
-					if key then
-						local v = vdata(pl, key)
+					local horse = m:GetAttribute("VehicleKey") == "Caballo"
+					if key or horse then
+						local v = vdata(pl, key or "Moto")
 						local sig = signature(v)
 						if m:GetAttribute("GarageSig") ~= sig then
-							local ok, err = pcall(apply, m, v, key)
+							local ok, err
+							if horse then ok, err = pcall(numbers, m, VEH.Moto, v.ilv, "Caballo") else ok, err = pcall(apply, m, v, key) end
 							if not ok then warn("[Garage] apply failed on " .. m.Name .. ": " .. tostring(err)) end
 							m:SetAttribute("GarageSig", sig)
 						end

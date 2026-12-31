@@ -1,5 +1,5 @@
 --[[
-  DE CERO A STREAMER - Stream HUD (LocalScript) v2.6  -  LIVE CHAT THAT FEELS REAL
+  DE CERO A STREAMER - Stream HUD (LocalScript) v2.7  -  LIVE CHAT THAT FEELS REAL
   WHERE IT GOES: StarterPlayer > StarterPlayerScripts, replace the "StreamHUD" LocalScript with this.
   Talks to the Streaming server Script (ReplicatedStorage > StreamRemote).
 
@@ -14,6 +14,8 @@
    💬                   chat on/off
    —                    shrink the stream panel to a small pill
 
+  v2.7: the horse. The chat has its own words for somebody who shows up on one: getting on, running, jumping, standing up
+        on its hind legs, falling. One new follower is "1 seguidor".
   v2.6: the first phone. Somebody new is not live yet (attribute StreamTel = 0): the panel says SIN SEÑAL and the three steps
         to go live stand where the chat comes. The chat talks about new phones and gear, what one eats, the arcade and the
         billar, and knows where the new stores are. Nobody in the chat drinks beer or bets.
@@ -403,6 +405,13 @@ local LINES = {
 	iglesia = { "la parroquia 🙏", "bendición pa' todos", "{me} échate la señal de la cruz antes de manejar", "se ve bonita la iglesia" },
 	moto = { "esa moto está perrona 🔥", "{me} échate un caballito", "a ver esos caballitos", "¿y el casco plebe? jaja", "qué bonito suena esa moto", "do a wheelie!!", "{me} aviéntate un mortal en la rampa" },
 	troca = { "esa troca está pesada", "{me} qué rifada de troca", "troca grande, billetera chica jaja", "se ve bien esa troca" },
+	-- on the horse
+	caballo = { "¡¡UN CABALLO!! 🐴", "¿¿de dónde sacó el caballo?? jaja", "qué bonito caballo 😍", "{me} échate una carrera", "puro charro 🤠", "ese sí trae un caballo de fuerza jaja", "no gasta gasolina, puro zacate 😂", "¿cómo se llama tu caballo?", "YEEHAW 🤠", "1 horsepower literally 💀", "saluda al caballo de mi parte 🐎", "{me} hazlo que se pare de manos" },
+	galope = { "¡¡ARRE ARRE!! 🐎", "va hecho la raya", "ese caballo corre más que mi carro 😭", "a todo galopeee", "{me} agárrate de la crin", "agárrate el sombrero compa 🤠", "run horsey run!! 🐎", "en la recta nadie lo alcanza", "se oye bien bonito cómo galopa", "ni frenos trae jaja" },
+	espuelas = { "¡¡LE METIÓ ESPUELAS!! 🔥", "¡¡CÓRRELE CABALLO!! 🐎💨", "ese caballo trae nitro o qué 😮", "parece carrera de caballos jaja", "GO GO GO 🐎", "{me} vas a despeinar al caballo", "W caballo", "llegó tarde a su boda o qué jaja" },
+	brinco = { "¡¡BRINCÓ!! 🐎", "qué salto tan limpio", "ese caballo tiene alas 😮", "OTRA OTRA", "W jump", "como en las olimpiadas jaja", "{me} brinca una patrulla", "horse go brrr 💀", "ni la tocó 👏" },
+	demanos = { "¡¡SE PARÓ DE MANOS!! 😱", "ESE SÍ es un caballito de verdad 😂", "puro charro 🤠🔥", "clip it!!", "{me} pareces estatua de general jaja", "qué chulada de caballo 😍", "relinchó y todo 🐴", "like in the movies 🎬", "foto foto foto 📸" },
+	tropezon = { "pobre caballo 😭", "el caballo: ¿y este quién es? 💀", "jajaja lo quiso tumbar", "F por el caballo", "{me} no le eches la culpa al caballo", "así no se frena compa", "ni el caballo te hace caso jaja", "is the horse ok?? 😭" },
 	spam = { "W", "F", "L", "🔥", "🔥🔥🔥", "jajajaja", "xd", "KEKW", "gg", "😂😂😂", "💀", "o sea???", "uffff" },
 }
 -- where things are (rough boxes: x1, x2, z1, z2 in studs). Tune these if a comment fires in the wrong place.
@@ -816,32 +825,38 @@ refresh()
 local function bump() lastActivity = os.clock() end
 local nextChat = os.clock() + 3 -- when the next viewer says something
 
+-- "+3 seguidores (0.8 s en el aire)"
+local function more(n, why)
+	if n and n > 0 then addChat("⭐", "+" .. n .. (n == 1 and " seguidor (" or " seguidores (") .. why .. ")", GOLD, true) end
+end
+
 remote.OnClientEvent:Connect(function(d)
 	local k = d.tipo
 	bump()
 	if k == "salto" then
-		say("salto", math.random(2, 4))
-		if d.seguidores and d.seguidores > 0 then addChat("⭐", "+" .. d.seguidores .. " seguidores (" .. d.aire .. " s en el aire)", GOLD, true) end
+		say(d.caballo and "brinco" or "salto", d.poco and math.random(1, 2) or math.random(2, 4))
+		more(d.seguidores, d.aire .. " s en el aire")
 	elseif k == "aguanta" then
 		say("aguanta", math.random(1, 3))
 	elseif k == "caballito" then
 		say("caballito", math.random(2, 3))
 		if d.record then addChat("SISTEMA", "🏆 Récord de caballito: " .. d.tiempo .. " s", GOLD, true) end
-		if d.seguidores and d.seguidores > 0 then addChat("⭐", "+" .. d.seguidores .. " seguidores (caballito de " .. d.tiempo .. " s)", GOLD, true) end
+		more(d.seguidores, "caballito de " .. d.tiempo .. " s")
 	elseif k == "mortal" then
 		say("mortal", math.random(4, 6))
-		if d.seguidores and d.seguidores > 0 then addChat("⭐", "+" .. d.seguidores .. " seguidores (" .. ((d.vueltas or 1) > 1 and d.vueltas .. " vueltas en el aire" or "mortal") .. ")", GOLD, true) end
+		more(d.seguidores, (d.vueltas or 1) > 1 and d.vueltas .. " vueltas en el aire" or "mortal")
+	elseif k == "nitro" and d.caballo then
+		say("espuelas", math.random(2, 3))
+		more(d.seguidores, "a todo galope")
 	elseif k == "nitro" then
 		local own = {} -- what is special about this one
 		if d.moto then table.insert(own, "nitromoto") end
 		if d.nivel == 4 then table.insert(own, "nitrochuy") elseif d.nivel == 3 then table.insert(own, "nitroazul") end
 		say("nitro", #own > 0 and 1 or math.random(2, 3))
 		if #own > 0 then say(own[math.random(1, #own)], math.random(1, 2)) end
-		if d.seguidores and d.seguidores > 0 then
-			addChat("⭐", "+" .. d.seguidores .. " seguidores (" .. (d.nivel == 4 and "nitro de Chuy" or "nitro nivel " .. (d.nivel or 1)) .. ")", GOLD, true)
-		end
+		more(d.seguidores, d.nivel == 4 and "nitro de Chuy" or "nitro nivel " .. (d.nivel or 1))
 	elseif k == "choque" then
-		say("choque", math.random(2, 4))
+		say(d.caballo and "tropezon" or "choque", math.random(2, 4))
 	elseif k == "donacion" then
 		local who = viewerName()
 		local msg = LINES.donacion[math.random(1, #LINES.donacion)]
@@ -876,14 +891,14 @@ remote.OnClientEvent:Connect(function(d)
 		if LINES[d.pieza] then say(d.pieza, math.random(3, 4)) end
 	elseif k == "antojo" then
 		say("antojo", math.random(3, 4))
-		if d.seguidores and d.seguidores > 0 then addChat("⭐", "+" .. d.seguidores .. " seguidores (" .. tostring(d.icono or "") .. " " .. tostring(d.nombre or "") .. ")", GOLD, true) end
+		more(d.seguidores, tostring(d.icono or "") .. " " .. tostring(d.nombre or ""))
 	elseif k == "juego" then
 		if d.juego == "billar" then say(d.gano and "billar" or "billarmal", 3)
 		elseif d.record then say("juegorecord", 4)
 		elseif d.gano == false then say("juegomal", 2)
 		else say(d.juego == "alitas" and "picante" or "juego", math.random(2, 3)) end
 		if d.record and d.puntos then addChat("SISTEMA", "🏆 Tu récord de la semana: " .. comma(d.puntos) .. " puntos", GOLD, true) end
-		if d.seguidores and d.seguidores > 0 then addChat("⭐", "+" .. d.seguidores .. " seguidores (en vivo jugando)", GOLD, true) end
+		more(d.seguidores, "en vivo jugando")
 	elseif k == "prueba" then
 		for _, c in ipairs(chat:GetChildren()) do if c:IsA("TextLabel") then c:Destroy() end end
 	elseif k == "referido" then
@@ -943,6 +958,15 @@ player:GetAttributeChangedSignal("Paracaidas"):Connect(function()
 	end
 end)
 
+-- a horse stood up on its hind legs (`vehicle client` counts them)
+player:GetAttributeChangedSignal("DeManos"):Connect(function()
+	if cooled("demanos", 15) then
+		bump()
+		say("demanos", math.random(2, 3), 1)
+	end
+end)
+local function onHorse(seat) return seat ~= nil and seat.Parent ~= nil and seat.Parent:GetAttribute("VehicleKey") == "Caballo" end
+
 while true do
 	task.wait(0.25)
 	live.BackgroundTransparency = (math.floor(os.clock() * 1.2) % 2 == 0) and 0 or 0.35
@@ -968,14 +992,14 @@ while true do
 			local m = seat.Parent
 			-- (every vehicle is "IsMoped"; only the motorcycle has neither of these two)
 			local isMoto = m ~= nil and m:GetAttribute("VehicleKey") == nil and m:GetAttribute("RentalKind") == nil
-			say(isMoto and "moto" or "troca", 1)
+			if onHorse(seat) then say("caballo", 3) else say(isMoto and "moto" or "troca", 1) end
 		elseif playing and math.random() < 0.3 then
 			say(playing == "billar" and "billares" or (playing == "alitas" and "picante" or "juego"))
 		elseif speed < 1 and not playing and now - lastActivity > 25 and math.random() < 0.55 then
 			say("idle")
-		elseif speed > 45 and now - lastSpeedNote > 10 then
+		elseif speed > (onHorse(seat) and 38 or 45) and now - lastSpeedNote > 10 then
 			lastSpeedNote = now
-			say("rapido", math.random(1, 2))
+			say(onHorse(seat) and "galope" or "rapido", math.random(1, 2))
 		elseif hype > 60 and math.random() < 0.5 then
 			say("hype", math.random(1, 3))
 		elseif math.random() < 0.12 then

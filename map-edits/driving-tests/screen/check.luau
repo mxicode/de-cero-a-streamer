@@ -60,7 +60,7 @@ local function places()
 	for _, d in Stage.DEVICES do
 		for _, tamano in { "chico", "normal", "grande" } do
 			for _, lado in { "izquierda", "derecha" } do
-				for _, ride in { "Raptor", "Moto" } do
+				for _, ride in { "Raptor", "Moto", "Caballo" } do
 				if d.mouse and (tamano ~= "normal" or lado ~= "izquierda") then continue end
 				if not mine() then continue end
 				where = d.name .. " " .. tamano .. " " .. lado .. " " .. ride
@@ -76,7 +76,7 @@ local function places()
 				local things = { Dash = rectOf(s.dash.frame), Menu = rectOf(s.playerGui.HudMenu.MenuTienda), Live = rectOf(panel) }
 				if not d.mouse then
 					for name, b in c.buttons do
-						local needed = name ~= "Trick" or ride == "Moto"
+						local needed = name ~= "Trick" or ride ~= "Raptor"
 						ok(b.button.Visible == needed, name .. (needed and " is not showing" or " shows on a car"))
 						if needed then things[name] = rectOf(b.button) end
 					end
@@ -120,7 +120,7 @@ local function places()
 					for name, r in things do local x, y = overlap(t, r) ok(x <= 0 or y <= 0, "messages are on top of " .. name) end
 					local x, y = overlap(t, chat) ok(x <= 0 or y <= 0, "messages are on top of the chat")
 					for name, r in things do
-						local least = (name == "Gas" or name == "Brake") and 48 or (name == "Nitro" and ride == "Moto") and 24 or 34
+						local least = (name == "Gas" or name == "Brake") and 48 or (name == "Nitro" and ride ~= "Raptor") and 24 or 34
 						if name ~= "Steer" then ok(math.min(r.w, r.h) >= least, string.format("%s is only %.0f x %.0f", name, r.w, r.h)) end
 					end
 					-- the steering is small, its place for the thumb is not, and it stays off the edge where iPhones listen for swipes
@@ -522,6 +522,26 @@ local function fingers()
 		s:getOff() s:getOn("Raptor")
 		i = input() ok(not trick.button.Visible, "CABALLITO shows on a car")
 
+		-- the horse: its own words, and the button above ARRE jumps (at full gas), or stands it up while it stands still (no gas)
+		local function says(name) return c.buttons[name].look.label.Text end
+		s:getOff() s:getOn("Caballo", { NitroPower = 1.32, NitroTime = 3 }) i = input()
+		ok(says("Gas") == "ARRE" and says("Brake") == "FRENO" and says("Hand") == "RAYAR" and says("Nitro") == "ESPUELAS", string.format("the horse's buttons say %s, %s, %s, %s", says("Gas"), says("Brake"), says("Hand"), says("Nitro")))
+		ok(says("Trick") == "CABALLITO", "standing still the button says " .. says("Trick"))
+		t = s:finger(mid("Trick")) i = input() ok(i.trick == true and i.gas == 0, "CABALLITO on the horse gives gas: " .. i.gas)
+		ok(s.posed and s.posed.rear == true and s.posed.ridden == true, "the horse does not stand up")
+		ok(s.player:GetAttribute("DeManos") == 1, "the chat is not told that it stood up")
+		i = input() ok(s.player:GetAttribute("DeManos") == 1, "standing up once is told several times")
+		s:lift(t) input()
+		s.car.sim.forward = 3.6 input() ok(says("Trick") == "CABALLITO", "at a slow walk the button already says " .. says("Trick")) -- (from 3 to 4.5 it stays what it was)
+		s.car.sim.forward = 30 i = input() ok(says("Trick") == "SALTAR", "at a trot the button says " .. says("Trick"))
+		t = s:finger(mid("Trick")) i = input() ok(i.trick == true and i.gas == 1, "SALTAR") ok(s.player:GetAttribute("DeManos") == 1, "a jump counts as standing up") s:lift(t)
+		t = s:finger(mid("Nitro")) i = input() ok(i.gas == 1 and says("Nitro") == "¡CÓRRELE!", "ESPUELAS: " .. says("Nitro")) s:lift(t) input()
+		ok(s.dash.gait.Visible and s.dash.gait.Text ~= "" and s.dash.shoe.Visible and not s.dash.gear.Visible and not s.dash.tell.ABS.Visible, "the gauges of the horse")
+		s.car.sim.forward = 0
+		s:getOff() s:getOn("Raptor") i = input()
+		ok(says("Gas") == "ACELERAR" or says("Gas") == "ACELERADOR", "after the horse the car's pedal says " .. says("Gas"))
+		ok(not s.dash.gait.Visible and not s.dash.shoe.Visible and s.dash.gear.Visible and s.dash.tell.ABS.Visible, "after the horse the gauges of a car")
+
 		-- a finger that is down while getting off does not stay
 		t = s:finger(mid("Gas")) i = input() s:getOff() s:getOn("Raptor") i = input() ok(i.gas == 0, "the gas stays pressed after getting off and on")
 		s:lift(t)
@@ -564,6 +584,10 @@ local function fingers()
 	i = input() ok(i.trick == true and i.gas == 1, "X on the motorcycle")
 	s.keys = { [Key.X] = true, [Key.S] = true } i = input() ok(i.gas == 0 and i.brake == 1, "the brake wins over X")
 	s.keys = {} i = input() ok(not i.trick and i.gas == 0, "letting go of X")
+	s:getOff() s:getOn("Caballo")
+	s.keys = { [Key.X] = true } i = input() ok(i.trick == true and i.gas == 0, "X on a horse that stands still")
+	s.car.sim.forward = 25 i = input() ok(i.trick == true and i.gas == 1, "X on a horse that runs")
+	s.keys = {} s:getOff() s:getOn("Moto")
 	s.UIS.GamepadEnabled = true
 	local LB = { KeyCode = Key.ButtonL1, Position = Vector3.zero, UserInputType = Enum.UserInputType.Gamepad1, UserInputState = Enum.UserInputState.Begin }
 	s.UIS.InputBegan:Fire(LB, true) s.pad = { LB } Gui.run(0.05)

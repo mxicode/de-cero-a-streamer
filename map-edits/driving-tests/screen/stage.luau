@@ -153,12 +153,12 @@ Stage.standIn = {
 	Drive = function(self) return { new = function(model)
 		local wheels = {}
 		for i = 1, 4 do
-			wheels[i] = { front = i < 3, angle = 0, omega = 0, radius = 1.4, contact = true, surfaceName = "asphalt", slipSpeed = 0, width = 1, s = 0.4, travel = 1, spin = 0, contactPos = Vector3.zero, contactNormal = Vector3.new(0, 1, 0) }
+			wheels[i] = { front = i < 3, angle = 0, omega = 0, radius = 1.4, contact = true, surfaceName = "asphalt", slipSpeed = 0, width = 1, s = 0.4, travel = 1, spin = 0, contactPos = Vector3.zero, contactNormal = vector.create(0, 1, 0), y = 0, bump = 0 }
 		end
-		local car = { model = model, spec = model.spec, crash = 0, twisted = 0, rig = { alive = function() return true end },
+		local car = { model = model, spec = model.spec, crash = 0, twisted = 0, rig = { alive = function() return true end, wheels = { { modelY = 0 }, { modelY = 0 }, { modelY = 0 }, { modelY = 0 } } },
 			chassis = { AssemblyLinearVelocity = Vector3.zero, CFrame = roblox.CFrame.new(), Position = Vector3.zero, Size = Vector3.new(5, 1, 9), ReceiveAge = 0 },
 			sim = { wheels = wheels, speed = 0, forward = 0, engine = 900, redline = 6500, throttle = 0, brake = 0, gear = 1, shifted = 0, grounded = 4, airTime = 0, latAcc = 0, longAcc = 0, right = vector.create(1, 0, 0), up = vector.create(0, 1, 0), back = vector.create(0, 0, 1),
-				climb = { steep = 0, n = Vector3.new(0, 1, 0) }, trick = { mode = nil, mix = 0, flips = 0 }, pilot = { mix = 0 }, nitro = 0, extra = 1,
+				climb = { steep = 0, n = Vector3.new(0, 1, 0) }, trick = { mode = nil, mix = 0, flips = 0 }, leap = { count = 0 }, pilot = { mix = 0 }, nitro = 0, extra = 1,
 				revs = function(sim) return sim.engine / sim.redline end } }
 		for k, v in self.state or {} do car.sim[k] = v end
 		function car.frame(c, _, input) c.input = input return true end
@@ -173,9 +173,14 @@ Stage.standIn = {
 		update = function(_, _, _, look) self.look.yaw += look.yaw self.look.pitch += look.pitch self.look.zoom += look.zoom end,
 	} end } end,
 	Effects = function() return { fetch = nothing, new = function() return { update = nothing, crash = nothing, land = nothing, destroy = nothing, loaded = function() return 12, 12 end } end } end,
-	Others = function() return { new = function() return { listen = nothing, update = nothing, adopt = nothing, send = nothing } end } end,
+	Others = function() return { new = function() return { listen = nothing, update = nothing, adopt = nothing, horseOf = nothing, send = nothing } end } end,
 	Ground = function() return { ray = function() return nil end } end,
 	Rider = function() return { new = function() return nil end } end,
+	Horse = function(self) return { Names = self.real(self.shared.Vehicle.Horse).Names, new = function()
+		return { gait = 1, landed = {}, steps = {}, ground = function() return 0 end, alive = function() return true end,
+			pose = function(h, _, how) self.posed, h.gait = table.clone(how), how.speed < 7 and 1 or how.speed < 17 and 2 or how.speed < 36 and 3 or 4 end,
+			rider = function(_, how) return how end }
+	end } end,
 }
 
 -- runs the real `vehicle client`; `opt.ride` = the vehicle to get on right away, `opt.state` = what its gauges say

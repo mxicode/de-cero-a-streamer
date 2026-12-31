@@ -119,12 +119,12 @@ local CONFIG = {
 			pay = 0, xp = 25, strength = 1, stepText = "Entrenando...",
 		},
 		a_cell = { -- the first job: past the arcade and Michelabs, the parking lot of the mall, and back to the store
-			side = "McAllen", type = "route", prompt = "Repartir celulares", timeLimit = 180,
+			side = "McAllen", type = "route", place = "Cell Connect", prompt = "Repartir celulares", timeLimit = 180,
 			pay = 300, xp = 30, followers = 2, stepText = "Entrega el celular",
 			points = { Vector3.new(-416, 0, -352), Vector3.new(-278, 0, -364), Vector3.new(-184, 0, -440) },
 		},
 		a_mentor = {
-			side = "McAllen", type = "work", prompt = "Clases de stream", duration = 40, needsPhone = true,
+			side = "McAllen", type = "work", place = "Estudio de Stream", prompt = "Clases de stream", duration = 40, needsPhone = true,
 			pay = 300, xp = 35, hype = true, followersMin = 10, followersMax = 30, stepText = "Aprendiendo a stremear...",
 		},
 		a_trucks = { side = "McAllen", type = "shop", prompt = "Comprar troca ($8,000)", price = 8000 },
@@ -136,7 +136,7 @@ local CONFIG = {
 			points = { Vector3.new(390, 0, 196), Vector3.new(670, 0, -194), Vector3.new(590, 0, 136) }, -- v3: new Los Mochis layout (colonia, south belt, plaza)
 		},
 		b_cell = { -- the first job: Clamatos & Wings, the colonia, and back to the store
-			side = "Mochis", type = "route", prompt = "Repartir celulares", timeLimit = 180,
+			side = "Mochis", type = "route", place = "Cell Connect", prompt = "Repartir celulares", timeLimit = 180,
 			pay = 300, xp = 30, followers = 2, stepText = "Entrega el celular",
 			points = { Vector3.new(345, 0, -36), Vector3.new(390, 0, 196), Vector3.new(459, 0, 38) },
 		},
@@ -519,7 +519,7 @@ local function payout(player, m)
 	local msg = "¡Misión completada!"
 	if cash > 0 then msg = msg .. " +$" .. cash end
 	if doubled then msg = msg .. " (x2)" end
-	if followers > 0 then msg = msg .. " +" .. followers .. " seguidores" end
+	if followers > 0 then msg = msg .. " +" .. followers .. (followers == 1 and " seguidor" or " seguidores") end
 	if m.strength then msg = msg .. " +" .. m.strength .. " fuerza (total " .. d.Strength .. ")" end
 	notify(player, msg)
 	reward(player, cash, m.xp, followers)
@@ -766,6 +766,7 @@ local function hookPad(pad)
 	local prompt = pad:FindFirstChildOfClass("ProximityPrompt")
 	if not m or not prompt then return end
 	prompt.ActionText = m.prompt
+	if m.place then prompt.ObjectText = m.place end -- (the sign of the spot itself says "Casa")
 	prompt.HoldDuration = 0.3
 	prompt.Triggered:Connect(function(player)
 		startMission(player, id, pad)

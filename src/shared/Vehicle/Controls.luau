@@ -6,7 +6,8 @@
     c:layout(width, height, chat, has)     chat = how far to the right the stream chat goes; has = see Ui.plan
     c:choose(choice)                 the player's options: sensibilidad, tamano, lado (see Options). Lay out after
     local input = c:read(dt, { speed, mods = { Corneta = bool, ... }, nitro = "text" or nil, charge = 0..1,
-                               trick = what the button for tricks says, or nil when this vehicle does none })
+                               trick = what the button for tricks says, or nil when this vehicle does none,
+                               calm = that button does not give any gas now (a horse that stands still) })
     local look = c:takeLook()        how much the player dragged the camera: { yaw, pitch, zoom, back }
 
   PHONE  steering: a button that slides from side to side: the further from the middle, the harder it turns; a tap on an
@@ -16,8 +17,10 @@
          and on the motorcycle CABALLITO right above the gas (it keeps the power on too).
          A thumb can slide from one to the next. Sliding down on the gas or the brake eases it off. Their touch areas go
          on to the edges of the screen. Drag anywhere else to look around.
+         A horse has the same places, in leather and with a rider's words (REINS): ARRE, FRENO, RAYAR (it slides to a stop on
+         its hind legs), ESPUELAS (a sprint, what the nitro is for a car) and SALTAR.
   PC     W A S D or arrows · Space handbrake · Shift or N nitro · F get off · V camera · B look back · R / Q shift ·
-         T back on the road · X tricks on the motorcycle · H L M garage extras · right mouse button look around
+         T back on the road · X tricks on the motorcycle, jumps on the horse · H L M garage extras · right mouse button look
   GAMEPAD triggers, left stick · A handbrake · X nitro · Y get off · RB / LB shift (on the motorcycle LB = tricks) ·
          right stick look · R3 camera
 
@@ -125,6 +128,13 @@ local PEDALS = {
 	Nitro = { text = "NITRO", accent = Ui.BLUE, icon = "nitro", levels = true },
 	Trick = { text = "CABALLITO", accent = Ui.YELLOW, icon = "wheelie", size = 0.56 },
 }
+local REINS = {
+	Gas = { text = "ARRE", accent = Ui.GREEN, icon = "horsehead", leather = true },
+	Brake = { text = "FRENO", accent = Ui.RED, icon = "bit", leather = true, size = 0.52 },
+	Hand = { text = "RAYAR", accent = Ui.AMBER, icon = "slide", leather = true, size = 0.52 },
+	Nitro = { text = "ESPUELAS", accent = Ui.BLUE, icon = "spur", leather = true },
+	Trick = { text = "SALTAR", accent = Ui.YELLOW, icon = "leap", leather = true, size = 0.58 },
+}
 function Controls:build()
 	local pad, act = self.pad, self.actions
 	local function area(name, action)
@@ -182,6 +192,7 @@ end
 
 function Controls:layout(W, H, chat, has)
 	self.W, self.H = W, H
+	self.looks = has and has.animal and REINS or PEDALS
 	local r = Ui.plan(W, H, self.pad.Visible, self.choice, chat, has)
 	self.rects = r
 	if r.Steer then
@@ -197,7 +208,7 @@ end
 function Controls:draw()
 	local r = self.rects
 	for name, b in pairs(self.buttons) do
-		b.look = Cockpit.pedal(b.button, r[name].w, r[name].h, PEDALS[name])
+		b.look = Cockpit.pedal(b.button, r[name].w, r[name].h, self.looks[name])
 		b.held, b.level = false, 0
 	end
 	for name, b in pairs(self.small) do b.look = Cockpit.round(b.button, r[name].w, b.icon) end
@@ -453,8 +464,8 @@ function Controls:read(dt, info)
 
 	-- tricks and nitro need power: pressing one of them is full gas, unless you are braking
 	trick, nitro = trick and info.trick ~= nil, nitro and info.nitro ~= nil
-	if (trick or nitro) and brake < 0.05 then gas = 1 end
-	-- the motorcycle that does tricks has no gears to shift by hand
+	if (trick and not info.calm or nitro) and brake < 0.05 then gas = 1 end
+	-- the motorcycle that does tricks has no gears to shift by hand (and a horse has none at all)
 	if info.trick then self.shiftUp, self.shiftDown = false, false end
 
 	-- shifting by hand takes over from the automatic for a few seconds

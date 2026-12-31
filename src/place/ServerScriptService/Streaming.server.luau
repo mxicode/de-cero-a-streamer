@@ -53,6 +53,9 @@ local CONFIG = {
 	JumpFull = 0.5,              -- a jump this long pays the ramp's price; half as long pays half, twice as long double (up to 4x)
 	FlipBonus = 1.5,             -- every full turn in the air counts like this much more jump (1 = one of JumpFull)
 	FlipTurn = 220,              -- degrees that count as a full turn (it leaves with the nose up and lands before it is level)
+	HorseKick = 15,              -- a horse that leaves the ground going up this fast (studs/s) jumped with its own legs,
+	HorseJump = 0.8,             -- which is this many seconds in the air: only what a ramp or a hill adds counts as a jump
+	HorseEvery = 10,             -- its own jump is nice to see, but not more often than this (seconds)
 	MinWheelie = 1.5,            -- seconds on the back wheel of a motorcycle to count
 	WheelieFull = 4,             -- one this long is a full moment; twice as long double (up to 3x)
 	NitroSpeed = 1.12,           -- this many times its own top speed: only the nitro does that, and the chat sees it
@@ -263,6 +266,7 @@ end
 ---------------------------------------------------------------------
 -- Watching each player (server-side, nothing trusted from the client)
 ---------------------------------------------------------------------
+local function isHorse(vehicle) return vehicle ~= nil and vehicle:GetAttribute("VehicleKey") == "Caballo" end
 local rayParams = RaycastParams.new()
 rayParams.FilterType = Enum.RaycastFilterType.Exclude
 rayParams.RespectCanCollide = true
@@ -349,7 +353,7 @@ local function watchJumps(player, s)
 	local a = s.air
 	if not down and not a then
 		-- lying on its roof or its side does not count as flying
-		if up > 0.3 then s.air = { t0 = now, zone = zoneAt(seat.Position), last = cf, turn = 0, roll = 0 } end
+		if up > 0.3 then s.air = { t0 = now, zone = zoneAt(seat.Position), last = cf, turn = 0, roll = 0, kick = isHorse(vehicle) and seat.AssemblyLinearVelocity.Y > CONFIG.HorseKick } end
 		return
 	elseif not a then return end
 	local turn, roll = turned(a.last, cf)
@@ -361,7 +365,8 @@ local function watchJumps(player, s)
 		if a.low and now - a.low > 0.4 then s.air = nil end
 	elseif down then
 		s.air = nil
-		local air = now - a.t0
+		local long = now - a.t0
+		local air = a.kick and long - CONFIG.HorseJump or long
 		local zone = a.zone or zoneAt(seat.Position)
 		local ramp = zone and zone:GetAttribute("Tipo") == "rampa"
 		if air >= (ramp and CONFIG.MinRampAir or CONFIG.MinJumpAir) and up > 0.3 then
@@ -370,10 +375,14 @@ local function watchJumps(player, s)
 			local strength = math.clamp(air / CONFIG.JumpFull, 0.4, 4) + CONFIG.FlipBonus * flips
 			local rep = zoneFactor(s, zone or (flips > 0 and "mortal" or "saltoLibre"))
 			local f = hype(player, 8 * strength, 0.02 * strength, rep)
-			send(player, flips > 0 and "mortal" or "salto", { aire = math.floor(air * 10) / 10, seguidores = f, vueltas = flips })
+			send(player, flips > 0 and "mortal" or "salto", { aire = math.floor(long * 10) / 10, seguidores = f, vueltas = flips, caballo = isHorse(vehicle) })
 			if ramp and not s.enMision then
 				donate(player, (zone:GetAttribute("Pago") or 30) * strength * rep, "salto")
 			end
+		elseif a.kick and up > 0.3 and now - (s.brinco or -99) > CONFIG.HorseEvery then
+			s.brinco = now
+			local f = hype(player, 4, 0.008, zoneFactor(s, "brinco"))
+			send(player, "salto", { aire = math.floor(long * 10) / 10, seguidores = f, caballo = true, poco = true })
 		end
 	end
 end
@@ -404,7 +413,7 @@ local function watch(player, s, dt)
 		if s.lastSpeed > math.max(35, maxSpeed * 0.6) and speed < 8 and not s.air then
 			s.viewers = s.viewers * gear(s, "estab", CONFIG.CrashDrop)
 			s.hype = math.max(0, s.hype - 15)
-			send(player, "choque", {})
+			send(player, "choque", { caballo = isHorse(vehicleModel) })
 		end
 		-- top speed
 		if speed > maxSpeed * 0.92 then
@@ -428,7 +437,7 @@ local function watch(player, s, dt)
 				local f = hype(player, 4 + level, 0.01 + 0.002 * level, zoneFactor(s, "nitro"))
 				-- (only the motorcycle has neither of these: see keyOf in Specs)
 				local moto = vehicleModel:GetAttribute("VehicleKey") == nil and vehicleModel:GetAttribute("RentalKind") == nil
-				send(player, "nitro", { seguidores = f, nivel = level, moto = moto })
+				send(player, "nitro", { seguidores = f, nivel = level, moto = moto, caballo = isHorse(vehicleModel) })
 			end
 		elseif speed < maxSpeed * 1.03 then
 			s.nitro = nil

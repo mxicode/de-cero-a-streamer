@@ -422,7 +422,7 @@ World.ROUTES = {
 	Motocross = { speed = 62, corner = 62, pts = all("speedway", { { -800, 510 }, { -760, 510 }, { -700, 510 }, { -600, 510 }, { -545, 510 } }) },
 }
 
--- a vehicle, made the way the game makes it. kind = dealer model name, "Moto" or "Renta_<kind>"
+-- a vehicle, made the way the game makes it. kind = dealer model name, "Moto", "Caballo" or "Renta_<kind>"
 local serverStarted
 function World.server()
 	if serverStarted then return end
@@ -430,7 +430,7 @@ function World.server()
 	World.run("src/place/ServerScriptService/vehicleServer.server.luau", game:GetService("ServerScriptService"), {
 		['local event = ReplicatedStorage:FindFirstChild("VehicleEvent")'] = "local event = MOCK.event",
 		['m:SetAttribute("IsRentalDisplay", nil)'] = 'm:SetAttribute("IsRentalDisplay", nil) MOCK.spawned = m',
-		['	Setup.prepare(m)\n	pcall(function() chassis:SetNetworkOwner(player) end)\n	mopeds[player] = m\n	player:SetAttribute("HasMoped", true)\n\n	-- clean up'] = '	Setup.prepare(m) MOCK.spawned = m\n	pcall(function() chassis:SetNetworkOwner(player) end)\n	mopeds[player] = m\n	player:SetAttribute("HasMoped", true)\n\n	-- clean up',
+		['	Setup.prepare(m)\n	pcall(function() chassis:SetNetworkOwner(player) end)\n	mopeds[player] = m\n	player:SetAttribute(need.has, true)\n\n	-- clean up'] = '	Setup.prepare(m) MOCK.spawned = m\n	pcall(function() chassis:SetNetworkOwner(player) end)\n	mopeds[player] = m\n	player:SetAttribute(need.has, true)\n\n	-- clean up',
 	}, "MOCK.server = { spawnFor = spawnFor, rentFor = rentFor, despawn = despawn, lastSpawn = lastSpawn }")
 end
 function World.make(kind, x, z, yaw)
@@ -439,11 +439,11 @@ function World.make(kind, x, z, yaw)
 	local spot = CFrame.new(x, gy, z) * CFrame.Angles(0, yaw or 0, 0)
 	World.server()
 	MOCK.spawned = nil
-	if kind == "Moto" or string.sub(kind, 1, 6) == "Renta_" then
+	if kind == "Moto" or kind == "Caballo" or string.sub(kind, 1, 6) == "Renta_" then
 		table.clear(MOCK.server.lastSpawn)
-		if kind == "Moto" then
+		if kind == "Moto" or kind == "Caballo" then
 			me.Character:PivotTo(spot * CFrame.new(-4, 3, 0))
-			MOCK.server.spawnFor(me)
+			MOCK.server.spawnFor(me, kind == "Moto" and "moto" or "caballo")
 		else
 			MOCK.server.rentFor(me, string.sub(kind, 7))
 		end
