@@ -1,5 +1,5 @@
 -- Pictures of the driving screen on many devices:   lune run looks.luau <repo> <out.json> [KEY=VALUE ...]
---   DEVICES=iphone16pro,ipad   STATE=drive,rest,nitro,burn,chute,bike,wheelie,bikenitro,horse,horsestand,horsespurs,left,big,small,pill,options,clip,clips,hot,graba,hecho,guardar0,guardar,guardar2,menu,mission,walk,store,first,garage,chuy,cars,nocel,cel,equipo,envivo,michelabs,clamatos   BACK=<picture behind>
+--   DEVICES=iphone16pro,ipad   STATE=drive,rest,nitro,burn,chute,bike,wheelie,bikenitro,horse,horsestand,horsespurs,left,big,small,pill,options,clip,clips,hot,graba,hecho,guardar,guardar2,permiso,autoclips,autoclip,menu,mission,walk,store,first,garage,chuy,cars,nocel,cel,equipo,envivo,michelabs,clamatos   BACK=<picture behind>
 --   (the games: trafico,tacos,topos,hockey,alitas,preparado; with 0 at the end = before it starts, with 9 = how it went)
 --   (the billar: billar0 = choosing, billarw = waiting for a friend, billar1 = the first shot, billar = aiming, billarp = pulling, billar9 = how it went)
 --   (the horse races: carrilcajon = waiting in the gate, carrillisto, carrilsale, carrilfalso, carril = racing, carrilatras = the rival is ahead, carrilmeta, carrilcielo = the photo finish from the sky, carrildicho = with who won, carrilgana, carrilpierde, carrilnariz, carrilestrella, carrilvarios, carrilnada, carriltelon)
@@ -63,7 +63,7 @@ for name in string.gmatch(OPT.DEVICES or "iphone16pro", "[^,]+") do
 		if horse then mods = { NitroPower = 1.32, NitroTime = 3, NitroNivel = level } end
 		local foot = state == "walk" or state == "store" or state == "first"
 		s:drive({ ride = not foot and (bike and "Moto" or horse and "Caballo" or "Raptor"), mods = mods,
-			state = horse and (state == "horsestand" and { speed = 0, forward = 0 } or { speed = 47, forward = 47, throttle = 1, nitro = state == "horsespurs" and 1 or 0 }) or state == "burn" and { speed = 137, forward = 137, gear = 6, engine = 6000, throttle = 1, nitro = 1, extra = 1.35 } or state == "chute" and { speed = 171, forward = 171, gear = 5, engine = 3900 } or state ~= "rest" and { speed = 68, forward = 68, gear = 3, engine = 5200, throttle = 1, tcs = true } or nil })
+			state = horse and (state == "horsestand" and { speed = 0, forward = 0 } or { speed = 47, forward = 47, throttle = 1, nitro = state == "horsespurs" and 1 or 0 }) or state == "burn" and { speed = 137, forward = 137, gear = 6, engine = 6000, throttle = 1, nitro = 1, extra = 1.35 } or state == "chute" and { speed = 171, forward = 171, gear = 5, engine = 3900 } or state ~= "rest" and state ~= "permiso" and state ~= "autoclips" and { speed = 68, forward = 68, gear = 3, engine = 5200, throttle = 1, tcs = true } or nil })
 		Gui.run(30)
 		if state == "hot" then s.streamRemote.OnClientEvent:Fire({ tipo = "nitro", seguidores = 2, nivel = level }) Gui.run(0.6) end -- CLIP: now!
 		if state == "graba" or state == "hecho" then s:tapClip() Gui.run(9) end -- recording, done
