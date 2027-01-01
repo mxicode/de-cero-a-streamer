@@ -28,7 +28,7 @@ x 980: 524 studs, four lanes (z 451, 465, 479, 493).
   string of bulbs (41 others moved 8 studs south, off the asphalt). Eight benches that looked away from the strip look at it.
 - **No bets, no odds, no alcohol, no real brands**, nothing of real crime.
 
-2,075 parts new, 133 removed, 436,000 triangles for what is sculpted here (one million in the whole place; most of it only loads nearby).
+2,073 parts new, 133 removed, 436,000 triangles for what is sculpted here (one million in the whole place; most of it only loads nearby).
 In the file: 15.1 MB instead of 10.9.
 
 ## The race

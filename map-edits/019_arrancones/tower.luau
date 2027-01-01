@@ -75,9 +75,10 @@ return function(K, roblox, B)
 	end
 	local function hand(ax, ay, bx, by, z) -- a handrail with its posts
 		local a, b = V3(ax, ay + 3.3, z), V3(bx, by + 3.3, z)
-		K.part(t, "Pasamanos", V3(0.18, 0.18, (b - a).Magnitude), CF.new((a + b) / 2, b), C.yellow, Metal, NOCOL)
-		local k = math.max(1, math.floor((b - a).Magnitude / 4.4 + 0.5))
-		for i = 0, k do local q = a:Lerp(b, i / k) K.box(t, "Pasamanos", q.X - 0.09, q.X + 0.09, q.Y - 3.3, q.Y, z - 0.09, z + 0.09, C.yellow, Metal, NOCOL) end
+		local long = (b - a).Magnitude
+		if long > 0.1 then K.part(t, "Pasamanos", V3(0.18, 0.18, long), CF.new((a + b) / 2, b), C.yellow, Metal, NOCOL) end -- (or else only a post)
+		local k = long > 0.1 and math.max(1, math.floor(long / 4.4 + 0.5)) or 0
+		for i = 0, k do local q = a:Lerp(b, k > 0 and i / k or 0) K.box(t, "Pasamanos", q.X - 0.09, q.X + 0.09, q.Y - 3.3, q.Y, z - 0.09, z + 0.09, C.yellow, Metal, NOCOL) end
 	end
 	local e1, e2 = 436.2, 436.2 + 11 * RUN -- where the lower flight begins and ends
 	flight(e1, 1, G, s1, s2) flight(e2, -1, H1, s3, s4)

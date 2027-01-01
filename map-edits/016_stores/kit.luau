@@ -110,6 +110,8 @@ return function(roblox, map)
 	-- making
 	local SMOOTH = Enum.SurfaceType.Smooth
 	function K.part(parent, name, size, cf, color, material, props)
+		local look = cf.LookVector -- (looking from a place to the same place has no direction: Roblox puts such a part nowhere)
+		assert(cf.X == cf.X and look.X == look.X and look.Y == look.Y and look.Z == look.Z, "a part without a direction: " .. name)
 		local p = roblox.Instance.new(props and props.Class or "Part")
 		p.Name, p.Size, p.CFrame, p.Color, p.Material = name, size, cf, color, material or Enum.Material.SmoothPlastic
 		p.Anchored = true
