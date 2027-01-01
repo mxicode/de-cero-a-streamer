@@ -1,5 +1,5 @@
 -- Pictures of the driving screen on many devices:   lune run looks.luau <repo> <out.json> [KEY=VALUE ...]
---   DEVICES=iphone16pro,ipad   STATE=drive,rest,nitro,burn,chute,bike,wheelie,bikenitro,horse,horsestand,horsespurs,left,big,small,pill,options,clip,clips,menu,mission,walk,store,first,garage,chuy,cars,nocel,cel,equipo,envivo,michelabs,clamatos   BACK=<picture behind>
+--   DEVICES=iphone16pro,ipad   STATE=drive,rest,nitro,burn,chute,bike,wheelie,bikenitro,horse,horsestand,horsespurs,left,big,small,pill,options,clip,clips,hot,graba,hecho,guardar,guardar2,menu,mission,walk,store,first,garage,chuy,cars,nocel,cel,equipo,envivo,michelabs,clamatos   BACK=<picture behind>
 --   (the games: trafico,tacos,topos,hockey,alitas,preparado; with 0 at the end = before it starts, with 9 = how it went)
 --   (the billar: billar0 = choosing, billarw = waiting for a friend, billar1 = the first shot, billar = aiming, billarp = pulling, billar9 = how it went)
 --   (the horse races: carrilcajon = waiting in the gate, carrillisto, carrilsale, carrilfalso, carril = racing, carrilatras = the rival is ahead, carrilmeta, carrilcielo = the photo finish from the sky, carrildicho = with who won, carrilgana, carrilpierde, carrilnariz, carrilestrella, carrilvarios, carrilnada, carriltelon)
@@ -33,6 +33,9 @@ for name in string.gmatch(OPT.DEVICES or "iphone16pro", "[^,]+") do
 		end
 		if string.sub(state, 1, 6) == "carril" or string.sub(state, 1, 3) == "arr" then -- the horse races, the drag races
 			if string.sub(state, 1, 3) == "arr" then Strips.look(s, state, OPT.RIDE) else Races.look(s, state) end
+			if string.find(" arrverde arrcorre arratras arrmeta carrilsale carril carrilatras carrilmeta ", " " .. state .. " ", 1, true) then -- (every race records itself)
+				s.streamRemote.OnClientEvent:Fire({ tipo = "grabar", motivo = "arrancon" }) Gui.run(0.05)
+			end
 			table.insert(out, s:picture(name .. "-" .. state, OPT.BACK))
 			for _, e in Gui.errors do print(e) end
 			errors += #Gui.errors
@@ -62,16 +65,21 @@ for name in string.gmatch(OPT.DEVICES or "iphone16pro", "[^,]+") do
 		s:drive({ ride = not foot and (bike and "Moto" or horse and "Caballo" or "Raptor"), mods = mods,
 			state = horse and (state == "horsestand" and { speed = 0, forward = 0 } or { speed = 47, forward = 47, throttle = 1, nitro = state == "horsespurs" and 1 or 0 }) or state == "burn" and { speed = 137, forward = 137, gear = 6, engine = 6000, throttle = 1, nitro = 1, extra = 1.35 } or state == "chute" and { speed = 171, forward = 171, gear = 5, engine = 3900 } or state ~= "rest" and { speed = 68, forward = 68, gear = 3, engine = 5200, throttle = 1, tcs = true } or nil })
 		Gui.run(30)
-		if state == "clip" or state == "clips" or state == "leftclip" then
+		if state == "hot" then s.streamRemote.OnClientEvent:Fire({ tipo = "nitro", seguidores = 2, nivel = level }) Gui.run(0.6) end -- CLIP: now!
+		if state == "graba" or state == "hecho" then s:tapClip() Gui.run(9) end -- recording, done
+		if state == "hecho" then s:tapClip() Gui.run(0.7) end
+		if state == "clip" or state == "clips" or state == "leftclip" or state == "guardar" or state == "guardar2" then
 			s.streamRemote.OnClientEvent:Fire({ tipo = "grabar", motivo = "arrancones" })
 			Gui.run(12)
 			s.capture.ready(s.success, { TimeLength = 12.4 })
 			Gui.run(2)
-			if state == "clips" then s:tapOn(s.playerGui.StreamHUD:FindFirstChild("Clips", true)) end
+			if state == "clips" then s:tapOn(s.playerGui.StreamHUD.Frame.ClipListo.Row.Cerrar) s:tapOn(s.playerGui.StreamHUD:FindFirstChild("Clips", true)) end
+			if state == "guardar" or state == "guardar2" then s:tapOn(s.playerGui.StreamHUD.Frame.ClipListo.Row.Guardar) end -- onto the phone
+			if state == "guardar2" then s:tapOn(s.playerGui.StreamHUDGuardar.GuardarClip.Telefono.No) s.prompts[2].done({ true }) Gui.run(0.1) end
 		end
 		if state == "pill" then s:tapOn(s.playerGui.StreamHUD:FindFirstChild("Mini", true)) end
 		local r = s.controls.rects
-		if r.Steer and state ~= "rest" and state ~= "options" and state ~= "clips" and state ~= "menu" then
+		if r.Steer and state ~= "rest" and state ~= "options" and state ~= "clips" and state ~= "menu" and state ~= "guardar" and state ~= "guardar2" then
 			local press = (state == "wheelie" or state == "horsestand") and r.Trick or (state == "burn" or state == "horsespurs") and r.Nitro or r.Gas
 			s:finger(press.x + press.w / 2, press.y + press.h * 0.4)
 			if state == "wheelie" then

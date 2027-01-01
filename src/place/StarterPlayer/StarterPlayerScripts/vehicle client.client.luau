@@ -1,5 +1,5 @@
 --[[
-  DE CERO A STREAMER - Vehicle client v25 - real driving
+  DE CERO A STREAMER - Vehicle client v26 - real driving
 
   WHERE IT GOES: StarterPlayer > StarterPlayerScripts > "vehicle client" (LocalScript).
   The driving itself is in ReplicatedStorage > Shared > Vehicle:
@@ -24,14 +24,16 @@
                      CABALLITO (motorcycle, above the gas) = front wheel up while it is held; off a ramp it is a backflip.
                      On the horse: ARRE, FRENO, RAYAR (slides to a stop), ESPUELAS (a sprint) and SALTAR (jumps; while it
                      stands still, CABALLITO: up on its hind legs)
-      above them   = camera, back on the road, and the gear: how fast it turns, size of the pedals, steering on the
-                     right, vibration. vehicleServer keeps it for the next visit
+      above them   = CLIP, big and round (the stream panel draws it: Shared/Stream/ClipButton), and next to it camera, back on
+                     the road, and the gear: how fast it turns, size of the pedals, steering on the right, vibration.
+                     vehicleServer keeps it for the next visit
       drag anywhere else = look around     BAJAR = get off
   - PC: W S A D or arrows, Space handbrake, F get off, Shift or N nitro, V camera, B look back, R / Q shift by hand,
         T back on the road, X tricks on the motorcycle and jumps on the horse, H L M garage extras, right mouse button looks
   - Gamepad: triggers and left stick, A handbrake, X nitro, Y get off, RB / LB shift (motorcycle and horse: LB = tricks),
         right stick look, R3 camera
 
+  v26: a big CLIP button above the gas, one push of the thumb away.
   v25: nobody's head comes through the roof any more (Cabin). In a race one shifts by oneself: the pedal says CAMBIO or ARRE and
        lights up when it is time (Carrera/Mine), and behind the line the pedals make room for the photo finish from the sky.
   v24: the races on the drag strip (src/client/Arrancones): on the start line somebody else holds the vehicle until the green
@@ -306,6 +308,8 @@ local function layout()
 	placeToast()
 	screen:SetAttribute("Left", plan.left) -- the stream chat ends there
 	screen:SetAttribute("Talk", plan.talk) -- and the mission messages go there
+	local clip = plan.Clip
+	screen:SetAttribute("Clip", clip and Vector3.new(clip.x, clip.y, clip.w) or nil) -- and the big CLIP button (StreamHUDv2)
 end
 
 -- the player's own way to drive (the window CONTROLES). vehicleServer keeps it and gives it back in the attribute
@@ -750,7 +754,7 @@ local function checkup(dt)
 	local sim, wheels = car.sim, {}
 	for i, w in ipairs(sim.wheels) do wheels[i] = w.contact and tostring(math.floor(w.s / w.travel * 100 + 0.5)) or "-" end
 	local heard, sounds = fx:loaded()
-	dash:report(string.format("v25 %s · %d fps · física %.1f ms · error %.2f %.2f máx %.1f · llantas %s · %s · %s · sonidos %d/%d",
+	dash:report(string.format("v26 %s · %d fps · física %.1f ms · error %.2f %.2f máx %.1f · llantas %s · %s · %s · sonidos %d/%d",
 		car.spec.name, math.floor(check.fps + 0.5), check.step * 1000, check.off, check.twist, check.worst, table.concat(wheels, " "),
 		sim.wheels[#sim.wheels].surfaceName, car.chassis.ReceiveAge == 0 and "propio" or "ajeno", heard, sounds))
 	check.worst = 0
@@ -828,7 +832,7 @@ RunService:BindToRenderStep("ManejoCamara", Enum.RenderPriority.Camera.Value + 1
 		steep = sim.climb.steep, ground = sim.climb.n, tail = fx and fx.tail, chute = chute and chute.tail, low = dash:top(),
 	}, controls:takeLook())
 	dash:show(not Lead.sky)
-	controls:aside(Lead.sky)
+	if controls:aside(Lead.sky) then screen:SetAttribute("Cielo", Lead.sky == true) end -- (the CLIP button goes, too)
 	-- a horse: its gait, and the lights show how hard it runs
 	local gait = spec.animal and (math.abs(sim.forward or 0) < 0.8 and "PARADO" or Horse.Names[horse and horse.gait or 1]) or nil
 	local race = not gait and Lead.race or nil

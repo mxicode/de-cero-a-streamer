@@ -207,7 +207,11 @@ local function sizes()
 					done += 1
 					local good, r = pcall(Ui.plan, W, H, true, { tamano = tamano, lado = lado }, chat, { nitro = all, mods = all, trick = trick })
 					if not good then note("error: " .. tostring(r), at) continue end
-					local things = { Steer = r.Steer, Gas = r.Gas, Brake = r.Brake, Hand = r.Hand, Camera = r.Camera, Reset = r.Reset, Options = r.Options, Exit = r.Exit, Dash = r.Dash }
+					local things = { Steer = r.Steer, Gas = r.Gas, Brake = r.Brake, Hand = r.Hand, Camera = r.Camera, Reset = r.Reset, Options = r.Options, Exit = r.Exit, Dash = r.Dash, Clip = r.Clip, Menu = { x = W - 136, y = 8, w = 124, h = 42 } }
+					-- CLIP stands out (bigger than the small buttons), and with the pedals on the right it is one push of the thumb up from the gas
+					if not r.Clip then if W > H or h > 700 then note("CLIP is missing", at) end
+					elseif r.Clip.w < 44 or r.Clip.w < 1.15 * r.Camera.w then note("CLIP is tiny", at .. string.format(": %d, a small button %d", r.Clip.w, r.Camera.w)) end
+					if W > H and lado == "izquierda" and r.Gas.y - r.Clip.y - r.Clip.h > 1.1 * r.unit then note("CLIP is far from the gas", at) end
 					if all then things.Nitro, things.Mod1, things.Mod2, things.Mod3 = r.Nitro, r.Mod1, r.Mod2, r.Mod3 end
 					if trick then
 						things.Trick = r.Trick

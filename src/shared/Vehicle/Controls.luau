@@ -10,7 +10,7 @@
                                calm = that button does not give any gas now (a horse that stands still),
                                race = Lead.race: what the gas pedal says and when it lights up })
     local look = c:takeLook()        how much the player dragged the camera: { yaw, pitch, zoom, back }
-    c:aside(on)                      the pedals are not drawn for a moment (the photo finish from the sky)
+    c:aside(on)                      the pedals are not drawn for a moment (the photo finish from the sky); true = this changed something
 
   PHONE  steering: a button that slides from side to side: the further from the middle, the harder it turns; a tap on an
          arrow turns all the way. What is drawn is small, so the chat has room; the place that answers to the thumb is much
@@ -228,13 +228,14 @@ end
 -- are still there for a finger, and the steering stays as it always is
 function Controls:aside(on)
 	on = on == true
-	if (self.faded == true) == on then return end
+	if (self.faded == true) == on then return false end
 	self.faded = on
 	for _, list in ipairs({ self.buttons, self.small, self.mods }) do
 		for _, b in pairs(list) do
 			for _, o in ipairs(b.button:GetChildren()) do if o:IsA("GuiObject") then o.Visible = not on end end
 		end
 	end
+	return true
 end
 function Controls:choose(choice)
 	for k, v in pairs(choice) do self.choice[k] = v end

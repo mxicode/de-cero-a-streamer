@@ -102,6 +102,7 @@ function Stage.new(root, device, opt)
 		Lighting = { ClockTime = 14 },
 		GuiService = { TouchControlsEnabled = true, GetGuiInset = function() return Vector2.new(0, device.top), Vector2.zero end },
 		ContextActionService = { BindActionAtPriority = function() end, UnbindAction = function() end },
+		LocalizationService = { SystemLocaleId = opt.language or "es-mx", RobloxLocaleId = opt.language or "es-es" },
 		HttpService = { JSONEncode = function(_, v) return serde.encode("json", v) end, JSONDecode = function(_, v) return serde.decode("json", v) end },
 		Debris = { AddItem = function() end },
 		MarketplaceService = { GetProductInfo = function() return { PriceInRobux = 99 } end, PromptGamePassPurchase = function() end, PromptProductPurchase = function() end },
@@ -303,6 +304,13 @@ function Stage:lift(t)
 end
 function Stage:tap(x, y) local t = self:finger(x, y) Gui.run(0.05) self:lift(t) Gui.run(0.05) return t.on end
 function Stage:tapOn(o) local r = Gui.rect(o) return self:tap(r.x + r.w / 2, r.y + r.h / 2) end
+-- CLIP: the big one next to the gas where it is there, or the one in the stream panel
+function Stage:clipButton()
+	local big = self.playerGui:FindFirstChild("StreamHUDClip")
+	if big and big.Enabled then return big.ClipGrande.Look, true end
+	return self.playerGui.StreamHUD:FindFirstChild("Clip", true), false
+end
+function Stage:tapClip() return self:tapOn((self:clipButton())) end
 
 -- Roblox's own round buttons in the corner, and the iPhone's bar at the bottom, to see what is close to them
 local function glass(d)
