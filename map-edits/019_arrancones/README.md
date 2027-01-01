@@ -112,3 +112,10 @@ estrella), `ArranconesTablero` (Lane 1 to 4, 0 = the big one), `ArranconesGanado
   made-up drivers, also in crowds), `house.luau` (how a rival drives in, lamps, La Chispa, songs), `clear_way.luau` (nobody and nothing stands where somebody drives),
   `cloud/strip.luau` (the real game on the real map), `screen/check.sh arrancones` (all phones), `cloud/recordings.luau` (sounds).
 - The strip stays hidden and every way open: `cloud/hidden_view.luau`, `hidden_track.luau`, `rock_ends.luau`.
+
+## Versions, going back
+Live 198 -> Saved 199 (this map with the old scripts: never publish that one) -> 200 with the scripts, published 2027-01-01. The hidden view got
+better with it (0.03 % of the strip on average, before 0.13 %). Going back: version 198 with the `src/` of commit `20e0b2b`.
+
+## Ideas, nothing decided
+A tournament with rounds, races at night that pay more, one's own car in a pit of one's own, a lap race at the Speedway (offered with the stores).
