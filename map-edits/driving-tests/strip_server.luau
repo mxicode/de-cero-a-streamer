@@ -363,7 +363,7 @@ if only ~= "crowd" then
 
 		-- REVANCHA
 		local from = W.clock
-		p:takes(1)
+		p:takes(0.5) -- (on its best day La Cafetera is 0.88 s slower than a perfect run)
 		p:say("otra")
 		check(W.till(function() return p.run.mode == "linea" end, 6) ~= nil and W.clock - from < 1.5, string.format("REVANCHA: back on the line after %.1f s", W.clock - from))
 		check(W.till(function() return #p.results == 3 end, 40) ~= nil and p.results[3].gano and p.results[3].premio == 200 and p.feria == 350, "and this time it pays $200")

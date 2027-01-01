@@ -219,7 +219,7 @@ local function advice(r)
 	local much = string.format("PERDISTE %.2f EN ", most)
 	if worst == "react" then return much .. "LA SALIDA", "ARRE en cuanto suene la campana" end
 	if worst == "ritmo" then return much .. "EL PASO", "ARRE cada que se junten las marcas" end
-	if worst == "espuelas" then return much .. "ESPUELAS", "Tócalas una vez, en lo azul" end
+	if worst == "espuelas" then return much .. "ESPUELAS", "Tócalas cuando las marcas salgan azules" end
 	return "¡POR NADA!", "Traían lo mismo: es cosa de montar"
 end
 local function headline(r)
@@ -344,9 +344,11 @@ local early, mid, lame = false, false, 0
 local lastTalk = -99
 local touch = UserInputService.TouchEnabled
 local BEAT = touch and "ARRE cada que se junten las marcas" or "W cada que se junten las marcas"
+local BLUE = touch and "Toca ESPUELAS en vez de ARRE: vale por los dos" or "Shift o N en vez de W: vale por los dos"
 local raced, fresh, shownSpurs = 0, 0, false -- races since I came here; how often the spurs had been used when I stood in the gate
 local WORDS = {                 -- what the last ARRE was worth
 	perfecto = { "¡PERFECTO!", Screen.GOLD }, bien = { "BIEN", Screen.GREEN }, temprano = { "TEMPRANO", Screen.RED }, tarde = { "TARDE", Screen.RED }, nada = { "¡ARRE!", Screen.RED },
+	nitro = { "¡ESPUELAS!", Screen.BLUE },
 }
 local function happened()
 	for _, e in ipairs(race:take()) do
@@ -381,9 +383,9 @@ local function happened()
 		elseif what == "arre" then
 			local w = WORDS[e[2]] or WORDS.bien
 			local many = e[4] or 0
-			screen:verdict(many >= 3 and w[1] .. " ×" .. many or w[1], w[2])
-			if many == 5 then chat("carrilritmo", 2) end
-			lame = (e[2] == "perfecto" or e[2] == "bien") and 0 or lame + 1
+			screen:verdict(many >= 3 and e[2] ~= "nitro" and w[1] .. " ×" .. many or w[1], w[2])
+			if many == 5 and e[2] ~= "nitro" then chat("carrilritmo", 2) end
+			lame = (e[2] == "perfecto" or e[2] == "bien" or e[2] == "nitro") and 0 or lame + 1
 			if lame == 3 then chat("carriltropiezo", 2) end
 		elseif what == "falso" then
 			early = true
@@ -434,7 +436,7 @@ local function waiting(dt)
 		screen:say("¡LISTOS!", touch and "Suelta ARRE… y písale cuando suene la campana" or "Espera la campana… ¡y dale gas!", Screen.RED)
 	else
 		local left = math.ceil(gate.t - now())
-		local lines = { who, next(beaten()) == nil and "Campana → ARRE, ARRE, ARRE al paso → ESPUELAS" or "FRENO = salirte" }
+		local lines = { who, next(beaten()) == nil and "Campana → ARRE, ARRE al paso · marcas azules → ESPUELAS" or "FRENO = salirte" }
 		table.insert(lines, 2, "CARRERA PAREJA: todos los caballos con la misma fuerza")
 		if against then table.insert(lines, 3, "👀 " .. against.weak) end
 		screen:say(gate.s == "espera" and left > 0 and left < 20 and "SALIMOS EN " .. left or "CAJÓN " .. (race.lane or ""), lines[math.floor(stood / 2.2) % #lines + 1], Screen.GOLD)
@@ -554,9 +556,9 @@ RunService.PreSimulation:Connect(function(dt)
 		screen:bar(near and race.mode == "libre" and t > 0 and { time = t, marks = marks, of = #marks } or nil)
 	else screen:bar(nil) end
 	screen:pulse(race.mode == "corre" and race.race or nil)
-	if race.race and race.race.nitro and not shownSpurs and raced <= 3 and next(beaten()) == nil and race.time - race.react > 3.6 then
+	if race.mode == "corre" and race.race and race.race.blue and not shownSpurs and raced <= 3 and next(beaten()) == nil then
 		shownSpurs = true
-		screen:say("¡ESPUELAS!", touch and "Tócalas UNA vez y sigue con ARRE" or "Shift o N, una sola vez", Screen.BLUE, 1.6)
+		screen:say("¡MARCAS AZULES!", BLUE, Screen.BLUE, 2)
 	end
 	if running and lead and lead >= Carril.LONG and not grounds.cheered then grounds:cheer() end
 	if running and lead and lead < 60 then grounds.cheered = nil end

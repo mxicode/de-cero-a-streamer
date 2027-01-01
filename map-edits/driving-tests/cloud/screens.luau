@@ -70,14 +70,32 @@ if good then
 	h.draw() check(h.list.List:FindFirstChild("Clip1") ~= nil, "it waits in the list")
 	h.share(h.clips[1]) check(asked[1] and asked[1].kind == "share" and string.find(asked[1].launch, "777") ~= nil, "share: Roblox's window gets the clip and " .. tostring(asked[1] and asked[1].launch))
 	asked[1].yes() check(h.clips[1].shared == true, "shared")
-	-- onto the phone: what to tap there, then the phone's own window, then the question; and the other way, through Roblox's gallery
+	-- onto the phone: at the tap the phone's own window, behind it the question; and the other way, through Roblox's gallery
 	local win = h.saver.frame
-	h.save(h.clips[1]) check(win.Visible and win.Telefono.Visible and #asked == 1, "save: first it says what to tap on the phone (" .. win.Telefono.Renglon.Texto.Text .. ")")
-	task.wait(2.5) check(asked[2] and asked[2].kind == "share" and win.Telefono.Si.Visible, "then the phone's window gets the clip, and it asks: " .. win.Telefono.Pregunta.Text)
+	h.save(h.clips[1]) check(asked[2] and asked[2].kind == "share" and asked[2].launch == asked[1].launch and win.Visible and win.Telefono.Visible, "save: at the tap the phone's window gets the clip, and it asks: " .. win.Telefono.Pregunta.Text .. " (" .. win.Telefono.Renglon.Texto.Text .. ")")
 	h.saver:gallery() check(asked[3] and asked[3].kind == "save" and win.Roblox.Visible and not win.Telefono.Visible, "the other way: Roblox's gallery gets it")
 	asked[3].done({ [film] = true }) check(win.Roblox.Numero1.Texto.Text == "✓" and not h.clips[1].saved, "the first step is ticked off")
-	h.saver:yes() check(h.clips[1].saved == true and not win.Visible, "saved")
-	h.save(h.clips[1]) check(asked[4] and asked[4].kind == "save" and win.Roblox.Visible, "the next time it goes that way right away") h.saver:close()
+	h.saver:yes() check(h.clips[1].saved == true and not win.Visible and not h.saver.sure, "saved")
+	h.save(h.clips[1]) check(asked[4] and asked[4].kind == "share" and win.Telefono.Visible, "once more: the phone's window again, not the gallery") h.saver:yes() check(h.saver.sure and not win.Visible, "that one works")
+	-- AUTO-GUARDAR, with every window of the game around it: the first clip asks, after a yes the phone's window comes by itself
+	if OPT.TOUCH == "1" then
+		local function clip() wait(20) h.clip() task.wait(0.05) wait(6) h.clip() task.wait(0.05) end
+		local function still(seconds) for _ = 1, seconds * 4 do wait(0.25) end end
+		local function told() for i = #MOCK.streamRemote.sent, 1, -1 do local m = MOCK.streamRemote.sent[i] if m[1] == "clips" then return tostring(m[2]) .. " " .. tostring(m[3]) end end return "nothing" end
+		me:SetAttribute("StreamClips", "nada") me:SetAttribute("StreamFotos", true)
+		clip() check(not win.Visible, "it does not ask at once") still(1.25) check(win.Visible and win.Permiso.Visible and #asked == 4, "standing still, the first clip asks: " .. win.Permiso.Pregunta.Text)
+		h.saver:pick("solo") check(#asked == 5 and asked[5].kind == "share" and told() == "solo true", "yes: the phone's window, and the server hears " .. told())
+		me:SetAttribute("StreamClips", "solo") asked[5].yes() still(1)
+		clip() check(#asked == 5, "it does not come at once") still(1.25) check(#asked == 6 and asked[6].kind == "share" and not win.Visible and gui.StreamHUD:GetAttribute("Guardando") == true, "standing still, the phone's window comes by itself")
+		asked[6].yes() still(0.5) check(h.clips[1].saved == true and gui.StreamHUD:GetAttribute("Guardando") == nil, "saved with one tap")
+		me:SetAttribute("StreamEnMision", true) clip() still(3) check(#asked == 6, "not during a mission") me:SetAttribute("StreamEnMision", nil) still(1.25) check(#asked == 7, "but after it") asked[7].no()
+		h.list.Visible = true clip() still(3) check(#asked == 7, "not over a window") h.list.Visible = false still(1.25) check(#asked == 8, "but when that is closed") asked[8].no()
+		local sw = h.list.AutoGuardar
+		check(sw.Visible and sw.Look.TextFits and sw.AbsolutePosition.X + sw.AbsoluteSize.X <= h.list.Cerrar.AbsolutePosition.X + 1, "the switch: " .. tostring(sw.AbsoluteSize))
+		h.saver:pick("yo") me:SetAttribute("StreamClips", "yo") clip() still(3) check(#asked == 8 and told() == "yo true", "switched off, and the server hears " .. told())
+	end
+	while #h.clips > 1 do table.remove(h.clips) end
+	if h.card.Visible then h.close() end
 	-- the big CLIP next to the gas, with everything it can look like
 	local b = h.big
 	b:place(Vector3.new(640, 62, 68), false)
@@ -111,7 +129,7 @@ if good then
 	end
 	check(#small == 0, n .. " texts of the clips fit" .. (#small > 0 and ", not: " .. table.concat(small, " | ") or ""))
 	-- by itself at a hype spot, stopped by the time limit, and it goes away on its own
-	wait(100) MOCK.streamRemote.OnClientEvent:Fire({ tipo = "grabar", motivo = "arrancones" }) task.wait(0.05)
+	wait(100) MOCK.streamRemote.OnClientEvent:Fire({ tipo = "grabar", motivo = "arrancones" }) task.wait(0.05) -- (the last one is long ago)
 	MOCK.ready(Enum.VideoCaptureResult.TimeLimitReached, film)
 	check(h.card.Visible and #h.clips == 2, "a clip that started by itself shows in the panel")
 	wait(11) check(h.card.Visible, "still there after 11 seconds") wait(2) check(not h.card.Visible and #h.clips == 2, "gone after 13, the clip stays")

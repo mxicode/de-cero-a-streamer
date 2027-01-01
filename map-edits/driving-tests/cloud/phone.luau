@@ -109,6 +109,15 @@ print("checkup line: " .. client.dash.line.Text)
 check(string.find(client.dash.line.Text, "error 0%.0") ~= nil and string.find(client.dash.line.Text, "propio") ~= nil, "checkup line has its numbers")
 local version = string.match(SRC["src/place/StarterPlayer/StarterPlayerScripts/vehicle client.client.luau"], "Vehicle client (v%d+)")
 check(version ~= nil and string.find(client.dash.line.Text, "^" .. version .. " ") ~= nil, "it says which version of the driving this is")
+-- it ends with what became of the phone's window for saving a clip, and all of it shows, the longest one too
+do
+	local saver = Instance.new("ScreenGui") saver.Name = "StreamHUDGuardar" saver:SetAttribute("Nota", "sola error 12.3") saver.Parent = me.PlayerGui
+	run(1) local line = client.dash.line
+	check(string.find(line.Text, " · clip sola error 12.3", 1, true) ~= nil, "it ends with the clip: " .. string.sub(line.Text, -32))
+	client.dash:report(string.format("%s Mamalona Jalisco · 120 fps · física 16.7 ms · error 10.25 10.25 máx 10.5 · llantas 100 100 100 100 · CrackedLava · propio · sonidos 14/14 · clip sola error 12.3", version))
+	check(line.TextFits, string.format("all of it shows: %s, has %s", tostring(line.TextBounds), tostring(line.AbsoluteSize)))
+	saver:Destroy()
+end
 
 -- the window CONTROLES, all the way to the server and back
 local options = client.options

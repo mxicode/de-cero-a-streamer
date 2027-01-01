@@ -104,13 +104,13 @@ end
 -- for Screen.new: an asphalt bar with marks at 60 feet and in the middle, the colors of the lanes...
 Slip.STYLE = {
 	hud = "ArranconesHUD", curtain = "ArranconesTelon", road = Color3.fromRGB(58, 60, 68), lines = { Arrancones.SPLITS[1] / Arrancones.LONG, Arrancones.SPLITS[2] / Arrancones.LONG },
-	cloth = Arrancones.COLOR, seconds = Arrancones.REVENGE, good = Pace.GOOD, body = Slip,
+	cloth = Arrancones.COLOR, seconds = Arrancones.REVENGE, good = Pace.GOOD, body = Slip, blue = "NITRO",
 	rows = { "", "REACCIÓN", "CAMBIOS", "NITRO", "META" }, red = "LUZ ROJA", clock = Arrancones.clock,
 }
 -- ...and a bar of dirt with the quarters of the track, the colors of the saddle cloths
 Slip.CABALLOS = {
 	hud = "CarrilHUD", curtain = "CarrilTelon", road = Color3.fromRGB(150, 112, 76), lines = { 0.25, 0.5, 0.75 },
-	cloth = Carril.CLOTH, seconds = Carril.REVENGE, good = Pace.HORSES.close, body = Slip,
+	cloth = Carril.CLOTH, seconds = Carril.REVENGE, good = Pace.HORSES.close, body = Slip, blue = "ESPUELAS",
 	rows = { "", "SALIDA", "PASO", "ESPUELAS", "META" }, red = "EN FALSO", clock = Carril.clock,
 }
 

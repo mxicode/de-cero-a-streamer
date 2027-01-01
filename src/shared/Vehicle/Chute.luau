@@ -22,11 +22,11 @@ local Workspace = game:GetService("Workspace")
 local Chute = {}
 Chute.__index = Chute
 
--- The strip runs toward +X (FINISH_X = 980 and LANES in ArranconesCarrera). It opens a little behind the line, so it takes
+-- The strip runs toward +X (FINISH = 1256 in Shared/Arrancones since edit 021, 980 before). It opens a little behind the line, so it takes
 -- nothing off the speed that is measured there
-local FROM, LAST, SIDE_A, SIDE_B = 992, 1100, 440, 504
+local FROM, LAST, SIDE_A, SIDE_B = 1268, 1416, 440, 504 -- (edit 021: 276 further east, and 40 more room to let go)
 local SPEED = 150              -- faster than this it opens; anybody slower has room to brake
-local SLOW, TO = 55, 1132      -- by x = TO the vehicle is down to this speed, however fast it came
+local SLOW, TO = 55, 1448      -- by x = TO the vehicle is down to this speed, however fast it came
 local MOST = 420               -- studs/s2
 Chute.Speed, Chute.Slow, Chute.To = SPEED, SLOW, TO
 

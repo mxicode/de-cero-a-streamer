@@ -4,11 +4,16 @@
   rival. The vehicle does that speed (Physics: input.goal) with everything else as always: tires, springs, sounds, and the steering is
   all mine. Whoever brakes or hits something is where the vehicle is, and the run goes on from there.
 
+  One thumb has to do for two buttons: to hit every mark, and to press NITRO (ESPUELAS) once. So that one never costs the other:
+    - when the nitro belongs to the next mark, that one is blue (call.blue): NITRO pressed there is good for both
+    - NITRO pressed up to THUMB seconds before a mark is good for that one as well: the thumb is still on its way back
+
     local mine = Mine.new(rules, strength, long, word)      word = what the gas pedal says: "CAMBIO", "ARRE"
     mine:frame(dt, far, speed, input, bottle)     in every frame, before the vehicle moves. far = studs from the line to its nose,
                                                   speed = studs/s, input as in Physics:step (and `press`: the gas was pressed anew)
     mine.call                                     for Lead.race; with due, after = seconds until the next two moments to press
-    mine.news                                     what the last press was worth, once: { word, seconds off, good ones in a row }, or nil
+    mine.news                                     what the last press was worth, once: { word, seconds off, good ones in a row }, or nil.
+                                                  word = "nitro": it was opened (the mark that goes with it says nothing more)
     mine:lost(seconds, react)                     at the line: seconds lost on the way, and with the nitro
     mine.best                                     the perfect run with this strength
     mine.zone                                     { from, to }, parts of the way: here the nitro is worth all of it
@@ -33,10 +38,13 @@ local SPARE = 40      -- studs/s2: so much harder than the run itself it may pul
 -- counts as late because of it
 Mine.Lag = 0.045
 local LEARN, MOST = 0.2, 0.12
+local THUMB = 0.6     -- seconds from one button to the other and back: half a beat of a horse, or the next gear
+local REST = 0.3      -- seconds after a mark that was hit that way: a press that comes late for it counts for nothing
 
 function Mine.new(rules, strength, long, word)
 	local self = setmetatable({
 		pace = Pace.new(rules, strength, long), best = Pace.best(rules, strength, long), strength = strength, word = word, heard = 0, call = {}, news = nil,
+		down = false, good = -1, rest = 0.25,
 	}, Mine)
 	self.pace.lag = Mine.Lag
 	local from, to = Pace.window(rules, strength, long)
@@ -52,7 +60,15 @@ function Mine:frame(dt, far, speed, input, bottle)
 	if braked or gap > HELD then p:at(max(0, far + Mine.Behind * (1 - clamp(far / NEAR, 0, 1)))) end
 	local was = p.speed
 	-- (the press that started it is not the first change)
-	p:step(dt, input.press == true and p.t > 0.25, bottle ~= nil and bottle.on == true)
+	local press, alone, due = input.press == true and p.t > self.rest, false, p.due[1]
+	local tapped = input.nitro == true and not self.down and p.t > 0.25
+	self.down = input.nitro == true
+	local opens = tapped and self:ready(bottle)
+	if opens then self.good = p.t + THUMB end
+	-- NITRO on a mark is a press like any other; a bit before it, the mark is hit by itself
+	if tapped and due and -due - p.lag >= (opens and 0 or -Pace.GOOD) then press = true end
+	if not press and due and p.t <= self.good and -due - p.lag >= -dt / 2 then press, alone, self.rest = true, true, p.t + REST end
+	p:step(dt, press, bottle ~= nil and bottle.on == true)
 	input.goal = not braked and min(p.speed + clamp(gap * 4, -10, 10), speed + (max(0, (p.speed - was) / dt) + SPARE) * dt) or nil
 	input.gas, input.hand = braked and 0 or 1, 0
 
@@ -60,20 +76,25 @@ function Mine:frame(dt, far, speed, input, bottle)
 	local said = p.said
 	if said and said[3] ~= self.heard then
 		self.heard = said[3]
-		if said[1] ~= "nada" and abs(said[2]) < 0.2 then
+		if said[1] ~= "nada" and not alone and abs(said[2]) < 0.2 then
 			Mine.Lag = clamp(Mine.Lag + LEARN * said[2], 0, MOST)
 			p.lag = Mine.Lag
 		end
-		self.news = { said[1], said[2], p.streak }
+		if not alone then self.news = { said[1], said[2], p.streak } end
 	end
+	if opens then self.news = { "nitro", 0, p.streak } end
 	self:show(bottle)
 end
+
+-- is there a bottle to open?
+function Mine:ready(bottle) return bottle ~= nil and not bottle.on and bottle.charge > 0.3 end
 
 function Mine:show(bottle)
 	local p, c = self.pace, self.call
 	local due = p.due[1]
 	c.word, c.due, c.after, c.shifts, c.streak = self.word, due, p.due[2], p.shifts, p.streak
-	c.nitro = p.far >= self.from and bottle ~= nil and not bottle.on and bottle.charge > 0.3
+	c.nitro = p.far >= self.from and self:ready(bottle)
+	c.blue = due ~= nil and self:ready(bottle) and p:ahead(max(due, 0)) >= self.from
 	if p.beat then
 		c.glow = clamp(1.25 - abs(due) / 0.16, 0, 1)
 		c.tact = (0.55 + (p.t - p.beat) / p.rules.beat * 2) % 1 -- (on the beat the leading front foot comes down)

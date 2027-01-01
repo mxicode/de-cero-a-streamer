@@ -26,6 +26,7 @@
         run.zone                              the nitro is worth all of it now
     run.lag                                   seconds from what one sees to the press arriving here (0 = none): doesn't count as late
     run:at(far)                               it was held up, and really is here: the run goes on from there
+    run:ahead(seconds)                        how far it will be by then, if everything goes on like this
     Pace.lost(missed, seconds, react, best)   a finished run: seconds lost on the way, and with the nitro
     Pace.plan(rules, strength, long, driver, seed, best, room)     the whole run of a rival, from the green light to standing still
     Pace.rival(track, who, strength, seed)    the same for one of Arrancones.RIVALS or Carril.RIVALS against somebody with this strength
@@ -92,6 +93,14 @@ local function profile(top, pull, long)
 end
 local function farOf(p, t) return t <= 0 and 0 or p.v * p.v / p.pull * lncosh(p.pull * t / p.v) + p.rise * t * t end
 local function speedOf(p, t) return t <= 0 and 0 or p.v * tanh(p.pull * t / p.v) + 2 * p.rise * t end
+local function timeOf(p, far, most)
+	local a, b = 0, most
+	for _ = 1, 30 do
+		local m = (a + b) / 2
+		if farOf(p, m) < far then a = m else b = m end
+	end
+	return b
+end
 
 function Pace.strength(attr, stock)
 	stock = stock or {}
@@ -104,11 +113,18 @@ function Pace.strength(attr, stock)
 end
 
 -- where one changes gear, in seconds of the perfect run without nitro: closer together at the start, as in a real car. A run that
--- is over sooner has fewer of them, so there is always time to think of the next one
-local function changes(time)
+-- is over sooner has fewer of them, so there is always time to think of the next one. One of them, never the first, comes right after
+-- the tires got their grip (`grip` = when): there the nitro belongs, and one press of NITRO is good for both (Carrera/Mine)
+local WITH = 0.2
+local function changes(time, grip)
 	local n = clamp(floor(1.6 + 0.33 * time + 0.5), 3, 6)
 	local list = {}
 	for i = 1, n do list[i] = time * (i / (n + 1)) ^ 1.2 end
+	-- the one next to it moves there, and the others with it
+	local at, k = grip + WITH, 2
+	for i = 3, n do if abs(list[i] - at) < abs(list[k] - at) then k = i end end
+	local was = list[k]
+	for i = 1, n do list[i] = i <= k and list[i] * at / was or at + (list[i] - was) * (time - at) / (time - was) end
 	return list
 end
 
@@ -123,7 +139,7 @@ function Pace.new(rules, strength, long)
 		t = 0, clock = 0, far = 0, speed = 0, boost = 0, debt = 0, drag = 0, missed = 0, streak = 0, count = 0, strays = 0,
 		gear = 1, shifts = 0, rpm = 0.35, since = 0, late = false, zone = false, rhythm = 0.5, due = {}, lag = 0,
 	}, Pace)
-	if rules.kind == "cars" then self.marks = changes(p.time) else self.beat = rules.first end
+	if rules.kind == "cars" then self.marks = changes(p.time, timeOf(p, rules.grip, p.time)) else self.beat = rules.first end
 	self:look(1)
 	return self
 end
@@ -244,14 +260,15 @@ function Pace:step(dt, tap, open)
 	self:look(max(0.05, (1 + self.gain * self.boost - self.drag) * self.pace))
 end
 
+-- how far it will be in so many seconds, if everything goes on like this
+function Pace:ahead(seconds)
+	return farOf(self.road, self.clock + seconds * max(0.05, (1 + self.gain * self.boost - self.drag) * self.pace))
+end
+
 -- something held it up (a wall, another car, the brake): it is here and not where it should be. The run goes on from here
 function Pace:at(far)
 	local p = self.road
-	local a, b = 0, self.clock
-	for _ = 1, 30 do
-		local m = (a + b) / 2
-		if farOf(p, m) < far then a = m else b = m end
-	end
+	local b = timeOf(p, far, self.clock)
 	self.missed += max(0, self.clock - b)
 	self.clock, self.far = b, farOf(p, b)
 	self:look(1)

@@ -175,7 +175,8 @@ local function places()
 							ok(b.x >= right and b.x + b.w <= p.x + p.w + 1, n .. " is not in the panel")
 							right = b.x + b.w
 						end
-						-- onto the phone: that window fits, both pages of it, and everything on them
+						-- onto the phone: that window fits, all three pages of it, and everything on them
+						s.player:SetAttribute("StreamClips", "nada")
 						s:tapOn(offer:FindFirstChild("Guardar", true)) Gui.run(3, 0.1)
 						local save = s.playerGui.StreamHUDGuardar.GuardarClip
 						local function fits(page)
@@ -187,10 +188,13 @@ local function places()
 									local q = rectOf(o)
 									ok(q.w >= 44 and q.h >= 28 and q.x >= w.x and q.x + q.w <= w.x + w.w and q.y + q.h <= w.y + w.h, string.format("%s of the window %s is %.0f x %.0f", o.Name, page, q.w, q.h))
 									ok(Gui.buttonAt(s.playerGui, q.x + q.w / 2, q.y + q.h / 2) == o, "something is in front of " .. o.Name)
-								elseif o:IsA("TextLabel") and o.Text ~= "" then ok(o.TextSize * Gui.rect(o).s >= 8.5, string.format("%s of the window %s has letters of %.1f", o.Name, page, o.TextSize * Gui.rect(o).s)) end
+								elseif o:IsA("TextLabel") and o.Text ~= "" and Gui.shown(o) then
+									ok(o.TextSize * Gui.rect(o).s >= 8.5, string.format("%s of the window %s has letters of %.1f", o.Name, page, o.TextSize * Gui.rect(o).s))
+									ok(Gui.fits(o), string.format("%s of the window %s does not fit", o.Name, page))
+								end
 							end
 						end
-						fits("Telefono") s:tapOn(save.Telefono.No) fits("Roblox") s:tapOn(save.Cerrar) ok(not save.Visible, "the X of the window does not close it")
+						fits("Telefono") s:tapOn(save.Telefono.No) fits("Roblox") s:tapOn(save.Roblox.Volver) s:tapOn(save.Telefono.Si) fits("Permiso") s:tapOn(save.Cerrar) ok(not save.Visible, "the X of the window does not close it")
 					end
 					-- and the windows fit
 					s.options:toggle()
@@ -200,6 +204,9 @@ local function places()
 					clips.Size = roblox.UDim2.fromOffset(410, 74 + 5 * 54)
 					o = rectOf(clips)
 					ok(o.x >= 0 and o.y >= 0 and o.x + o.w <= Gui.W and o.y + o.h <= Gui.H, string.format("the window MIS CLIPS leaves the screen (%.0f %.0f %.0f %.0f)", o.x, o.y, o.w, o.h))
+					-- AUTO-GUARDAR stands between the title and the X
+					local lamp, shut = rectOf(clips.AutoGuardar), rectOf(clips.Cerrar)
+					ok(lamp.x > o.x + 0.3 * o.w and lamp.x + lamp.w <= shut.x + 0.5 and lamp.y >= o.y and lamp.h >= 34 and lamp.w >= 120, string.format("AUTO-GUARDAR in MIS CLIPS: %.0f x %.0f at %.0f, the X is at %.0f", lamp.w, lamp.h, lamp.x - o.x, shut.x - o.x))
 					-- on foot: messages next to the chat
 					s:getOff()
 					s.missionEvent.OnClientEvent:Fire("toast", "¡Buen trabajo! Ahora ve al siguiente punto") Gui.run(0.2, 0.1)

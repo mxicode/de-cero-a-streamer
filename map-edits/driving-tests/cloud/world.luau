@@ -35,7 +35,7 @@ local function fakePlayer(name, id)
 	local pm = Instance.new("ModuleScript") pm.Name = "PlayerModule"
 	pm.Source = "local t = { on = true } t.GetControls = function() return { Enable = function() t.on = true end, Disable = function() t.on = false end } end return t"
 	pm.Parent = scripts
-	local p = { UserId = id, Name = name, DisplayName = name, Parent = Players, CharacterAdded = Signal(), Character = character(name) }
+	local p = { UserId = id, Name = name, DisplayName = name, Parent = Players, CharacterAdded = Signal(), Character = character(name), PlayerGui = gui, PlayerScripts = scripts }
 	p.walk = require(pm)
 	function p:GetAttribute(n) return attributes[n] end
 	function p:SetAttribute(n, v) if attributes[n] ~= v then attributes[n] = v if signals[n] then signals[n]:Fire() end end end
