@@ -13,6 +13,8 @@ local sim, chassis = car.sim, model.Chassis
 local animal = sim.spec.animal ~= nil -- a horse: no tires, no lamps, and spurs instead of nitro
 print("screen", client.screen.AbsoluteSize, "touch controls shown", controls.pad.Visible, "roblox's own touch controls on", MOCK.Gui.TouchControlsEnabled)
 check(controls.pad.Visible and not MOCK.Gui.TouchControlsEnabled, "driving buttons on, Roblox's own off")
+local round, gas = client.screen:GetAttribute("Clip"), controls.rects.Gas -- (StreamHUDv2 puts the big CLIP there: screens.luau)
+check(typeof(round) == "Vector3" and round.Z >= 46 and round.Y + round.Z < gas.y and round.X < gas.x + gas.w and round.X + round.Z > gas.x, "CLIP goes above the gas: " .. tostring(round) .. ", the gas at " .. gas.x .. ", " .. gas.y)
 -- every button got the place the plan gives it (where that really is on the screen: screen/check.luau)
 for name, b in controls.buttons do
 	local r, p, s = controls.rects[name], b.button.Position, b.button.Size
