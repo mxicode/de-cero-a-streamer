@@ -89,7 +89,7 @@ Strips.RESULTS = {
 local gas, off = Races.gas, Races.off
 -- the whole way up to a moment: "entra", "linea", "listo", "ambar", "verde", "corre", "atras", "roja", "perfecta", "dormido", "meta" or
 -- one of RESULTS
-function Strips.till(s, moment)
+function Strips.till(s, moment, fast) -- fast = a car: everything goes by sooner than on the motorcycle
 	if moment == "libre" then return end
 	Strips.enter(s)
 	if moment == "entra" then return end
@@ -112,8 +112,7 @@ function Strips.till(s, moment)
 	Strips.drive(s, 0.3, 14)
 	if moment == "perfecta" or moment == "dormido" then return end
 	if moment == "atras" then Strips.drive(s, 4, 9) return end -- (La Pulga is ahead)
-	Strips.drive(s, 1.5, 24)
-	Strips.drive(s, 5, 62)
+	if fast then Strips.drive(s, 0.9, 58) Strips.drive(s, 1.5, 104) else Strips.drive(s, 1.5, 24) Strips.drive(s, 5, 62) end
 	if moment == "corre" then return end
 	while s.run.mode == "corre" do Strips.drive(s, 0.1, 76) end
 	off(s)
@@ -130,10 +129,10 @@ function Strips.till(s, moment)
 	Gui.run(1.3)
 end
 -- pictures: arrlinea, arrquema, arrlisto, arrambar, arrverde, arrcorre, arratras, arrroja, arrperfecta, arrdormido, arrmeta, arrgana, arrpierde, ...
-function Strips.look(s, state)
+function Strips.look(s, state, ride) -- ride = in what one sits (RIDE=Toro), otherwise the motorcycle
 	s.player:SetAttribute("ArranconesVencidos", "")
-	Strips.start(s)
-	Strips.till(s, string.sub(state, 4))
+	Strips.start(s, ride and { ride = ride, mods = { MaxSpeed = 145, Accel = 46, NitroPower = 1.35, NitroTime = 3, NitroNivel = 1 } })
+	Strips.till(s, string.sub(state, 4), ride ~= nil)
 	if state == "arrtelon" then s.race.OnClientEvent:Fire("telon", true) Gui.run(0.4) end
 end
 

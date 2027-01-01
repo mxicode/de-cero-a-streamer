@@ -112,14 +112,14 @@ Test place for dry runs: `78689508614588` (same universe). Full commands: `map-e
 - **Map and scripts belong together**: 199 is the new map with the old scripts, never publish that one. The last version without all this is 198; going back = 198 with the `src/` of commit `20e0b2b`.
 - It stays clandestine (rules of edit 015). After an edit near it run `cloud/hidden_view.luau`, `hidden_track.luau`, `rock_ends.luau` and `cloud/strip.luau WHAT=walls,enter`.
 
-## Everybody moves, fair races, the photo finish (edit 020, saved, not published yet)
+## Everybody moves, fair races, the photo finish (edit 020, saved as version 202, not published yet)
 - Eze, 2027-01-01: "all the npcs are standing frozen", "a clipping system at every race car and horses / Fotofinish from sky view", "my characters head pops out the roof on any car", "For the rivals they were actually pretty easy / How can we get the player to actually have to try? / For the horse races also I'd like for the race to be fair and the player to actually try to win." What, why, numbers, checks: `map-edits/020_people_move/README.md`.
 - **Everybody on the map has joints and something to do** (tag `Gente`, role in the attribute `Papel`): nobody may stand frozen again. They move on each phone by itself (`src/shared/Gente/`), as much as it can take. Somebody new is made with `020_people_move/people.luau`. After a change there run `people.sh <place>` and `cloud/strip.luau WHAT=people`.
 - **A race is won by who drives better, never by what one bought**: the rival of the house always has exactly the strength of what one drives, a slower vehicle gets its green light first, all horses are as strong as the best one. Rules: `src/shared/Carrera/Pace.luau` (gas at the green light, CAMBIO or ARRE in time, nitro in its zone). What one buys = a better time and at most 0.15 s of a start over the house. Never give a rival a time or a strength of its own again. Only holding the gas has to lose against everybody, somebody new has to beat the first one most of the time. After a change to speed, pull or nitro of any vehicle or to a rival: `pace.luau`, `arrancones.luau`, `carril.luau`, `cloud/strip.luau WHAT=times`, `cloud/races.luau WHAT=times`.
 - **Every race is one clip by itself** (AUTO is on from the start): the race as one sees it from behind the wheel, and only at the end the finish line from the sky in slow motion, with the photo finish (`Carrera/Photo`, `Carrera/Finish`). Meanwhile pedals and gauges step aside; steering button and chat stay. Nobody (chat, boards, banners) may say who won before the picture shows it.
 - **Nobody's head through a roof**: `Vehicle/Cabin` seats everybody; a new car needs its line in `ROOMS` there, then `cabin.luau`.
 - The line of numbers starts with v25.
-- **Map and scripts belong together**: the map alone with the old scripts must never be published. The last version without all this is 200; going back = 200 with the `src/` of commit `245718c`.
+- **Map and scripts belong together**: 201 is the new map with the old scripts, never publish that one. The last version without all this is 200; going back = 200 with the `src/` of commit `245718c`.
 
 ## Open points
 - Limits on some properties in headless execution.

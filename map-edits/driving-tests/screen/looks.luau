@@ -5,7 +5,7 @@
 --   (the horse races: carrilcajon = waiting in the gate, carrillisto, carrilsale, carrilfalso, carril = racing, carrilatras = the rival is ahead, carrilmeta, carrilcielo = the photo finish from the sky, carrildicho = with who won, carrilgana, carrilpierde, carrilnariz, carrilestrella, carrilvarios, carrilnada, carriltelon)
 --   (the drag races: arrlinea = on the line, arrquema = smoke, arrlisto, arrambar, arrroja, arrverde, arrperfecta, arrdormido, arrcorre = racing, arratras, arrmeta, arrcielo = the photo finish from the sky, arrdicho = with who won, arrgana, arrpierde, arrfoto, arrestrella, arrvarios, arrnada, arrtelon)
 --   CHOICE="tamano=chico;lado=derecha"      what the player picked in the window CONTROLES
---   NITRO=1..4   the level of the nitro    CAR=Toro   the car in the garage    ORIGIN=Mochis
+--   NITRO=1..4   the level of the nitro    CAR=Toro   the car in the garage    ORIGIN=Mochis    RIDE=Toro   the vehicle of a drag race
 -- then:   node draw.js <out.json> <folder> [scale] [font folder]
 local process = require("@lune/process")
 local Stage, Stores, Billar, Races, Strips = require("./stage"), require("./stores"), require("./billar"), require("./races"), require("./strip")
@@ -32,7 +32,7 @@ for name in string.gmatch(OPT.DEVICES or "iphone16pro", "[^,]+") do
 			continue
 		end
 		if string.sub(state, 1, 6) == "carril" or string.sub(state, 1, 3) == "arr" then -- the horse races, the drag races
-			if string.sub(state, 1, 3) == "arr" then Strips.look(s, state) else Races.look(s, state) end
+			if string.sub(state, 1, 3) == "arr" then Strips.look(s, state, OPT.RIDE) else Races.look(s, state) end
 			table.insert(out, s:picture(name .. "-" .. state, OPT.BACK))
 			for _, e in Gui.errors do print(e) end
 			errors += #Gui.errors

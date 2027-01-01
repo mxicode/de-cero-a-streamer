@@ -7,6 +7,9 @@ actually have to try? For the horse races also I'd like for the race to be fair 
 
 The map edit is only the people. Everything else is scripts, and described here because it came in the same version.
 
+Versions (2027-01-01): live 200 -> Saved 201 (the new people with the old scripts: never publish that one) -> Saved 202 (with the scripts), not published yet. Going back: 200 with the
+`src/` of commit `245718c`.
+
 ## Everybody moves
 Until now every person was one or two fused pieces, or a pile of blocks. All of them (582) are made anew from 8 to 19 pieces with joints, in the same place, looking the same
 way, in the same shirt, with the same job:
