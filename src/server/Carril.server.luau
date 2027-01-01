@@ -5,17 +5,23 @@
   horse of the house, the next one on the list (Shared/Carril: RIVALS). Free, and nobody bets anything: the first time one beats
   a rival pays its prize, after that a little, with the games of the arcade (the same limit per day).
 
+  Every race is fair (Shared/Carrera/Pace): all horses in it are exactly as strong as each other. Against the house that is the
+  strength of one's own horse; with several players everybody gets that of the best horse in the race. The better rider wins.
+
   The gate closes, and some time later, nobody knows when, the bell rings and the doors open on every phone at the same moment
   (server time). Every phone measures its own rider from its own doors to its own nose on the line; here is checked whether that
   can be true, who won by how much, what it pays, and what the boards say.
 
   ReplicatedStorage.CarrilEstado, attribute Estado (JSON), is what every phone goes by:
       s = "libre" | "espera" (somebody stands in a stall) | "listos" (the bell rings at t) | "corre" (since t) | "foto" (results)
-      t = server time, n = number of the race, c = { user id or 0 per stall }, r = { id, lado, t, c }: the horse of the house, its
-      side of the border, its time today, its stall
-  ReplicatedStorage.CarrilRemote, from a phone: "listo" stall, "sale", "meta" seconds speed early, "fuera", "otra"
+      t = server time, n = number of the race, c = { user id or 0 per stall }, k = { strength (Pace) or 0 per stall },
+      m = { time at the line or 0 per stall } (once somebody is there),
+      r = { id, lado, t, c, k, q }: the horse of the house, its side of the border, its time today, its stall, its strength, its luck
+  ReplicatedStorage.CarrilRemote, from a phone: "listo" stall, "sale", "meta" seconds speed early { reaction, seconds lost out of
+                                  step, with the spurs }, "fuera", "otra"
                                   to a phone:   "alCajon" stall, "telon" on, "no" text, "aviso" text, "resultado" {...}
-  The best times of the week and what everybody has beaten are kept in the DataStore DeCeroAStreamer_Carril_v1.
+  The best times of the week and what everybody has beaten are kept in the DataStore DeCeroAStreamer_Carril_v1: `duelo` = the rivals
+  beaten in a fair race; `won` = those from before (version 200), kept and not used any more.
 ]]
 local Players = game:GetService("Players")
 local RunService = game:GetService("RunService")
@@ -24,7 +30,11 @@ local ServerStorage = game:GetService("ServerStorage")
 local CollectionService = game:GetService("CollectionService")
 local DataStoreService = game:GetService("DataStoreService")
 local HttpService = game:GetService("HttpService")
-local Carril = require(ReplicatedStorage:WaitForChild("Shared"):WaitForChild("Carril"))
+local Shared = ReplicatedStorage:WaitForChild("Shared")
+local Carril = require(Shared:WaitForChild("Carril"))
+local Pace = require(Shared:WaitForChild("Carrera"):WaitForChild("Pace"))
+local Upper = require(Shared:WaitForChild("Upper"))
+local RULES = Pace[Carril.RULES]
 local map = workspace:FindFirstChild("Map")
 if not (map and map:GetAttribute("CarrilLargo")) then return end -- a map from before the long track (map edit 018): no gate, no races
 
@@ -32,7 +42,8 @@ local STORE = "DeCeroAStreamer_Carril_v1"
 local RESULTS = 4        -- seconds the result stands before the next riders can come in
 local LATE = 9           -- seconds the others get once the first one is there
 local RESERVED = 9       -- seconds somebody who was sent to a stall has to get there
-local LEAST = 7.6        -- seconds: no horse is faster than that, whatever one buys for it
+local LEAST = 7.6        -- seconds: no horse is faster than that, whatever one buys for it (everything and a perfect ride: 7.83)
+local HARD = 3           -- whoever has beaten all rivals meets one of the last ones again
 local TOP = 5            -- names on the boards
 local CIRCLE = 75        -- seconds the winner has to come to the circle for the photo
 
@@ -61,13 +72,13 @@ local function nameOf(player) return player.DisplayName ~= "" and player.Display
 ---------------------------------------------------------------------
 local store
 pcall(function() store = DataStoreService:GetDataStore(STORE) end)
-local data = {} -- [player] = { won = { [rival id] = true }, best = seconds or nil, races, wins }
+local data = {} -- [player] = { duelo = { [rival id] = true }, won = the same from before, best = seconds or nil, races, wins }
 
 local function show(player)
 	local d = data[player]
 	if not d then return end
 	local won = {}
-	for _, r in ipairs(Carril.RIVALS) do if d.won[r.id] then table.insert(won, r.id) end end
+	for _, r in ipairs(Carril.RIVALS) do if d.duelo[r.id] then table.insert(won, r.id) end end
 	player:SetAttribute("CarrilVencidos", table.concat(won, ","))
 	player:SetAttribute("CarrilMejor", d.best)
 end
@@ -75,11 +86,14 @@ local function key(player) return "u_" .. player.UserId end
 -- two records become one: nobody ever loses a horse they have beaten, or a better time
 local function merge(a, b)
 	a, b = type(a) == "table" and a or {}, type(b) == "table" and b or {}
-	local won = {}
-	for _, x in ipairs({ a.won, b.won }) do if type(x) == "table" then for id, yes in pairs(x) do if yes then won[id] = true end end end end
+	local function both(x, y)
+		local all = {}
+		for _, list in ipairs({ type(x) == "table" and x or {}, type(y) == "table" and y or {} }) do for id, yes in pairs(list) do if yes then all[id] = true end end end
+		return all
+	end
 	local best = math.min(tonumber(a.best) or math.huge, tonumber(b.best) or math.huge)
 	return {
-		won = won, best = best < math.huge and best or nil,
+		duelo = both(a.duelo, b.duelo), won = both(a.won, b.won), best = best < math.huge and best or nil,
 		races = math.max(tonumber(a.races) or 0, tonumber(b.races) or 0), wins = math.max(tonumber(a.wins) or 0, tonumber(b.wins) or 0),
 	}
 end
@@ -96,7 +110,7 @@ end
 local function save(player)
 	local d = data[player]
 	if not (d and store) then return end
-	local mine = { won = table.clone(d.won), best = d.best, races = d.races, wins = d.wins }
+	local mine = { duelo = table.clone(d.duelo), won = table.clone(d.won), best = d.best, races = d.races, wins = d.wins }
 	local ok, err = pcall(function() store:UpdateAsync(key(player), function(old) return merge(old, mine) end) end)
 	if not ok then warn("[Carril] save: " .. tostring(err)) end
 end
@@ -174,11 +188,16 @@ local queue = {} -- who wants to be in the next one
 local winners = {} -- [player] = { till, text }: the photo in the winner's circle
 
 local function publish()
-	local c = {}
-	for i = 1, #Carril.LANES do c[i] = race.lanes[i] and race.lanes[i].uid or 0 end
+	local c, k, m, there = {}, {}, {}, false
+	for i = 1, #Carril.LANES do
+		local r = race.lanes[i]
+		c[i], k[i], m[i] = r and r.uid or 0, r and r.strength or 0, r and r.time or 0
+		if m[i] > 0 then there = true end
+	end
 	local r = race.rival
 	local text = HttpService:JSONEncode({
-		s = race.s, t = math.floor(race.t * 1000 + 0.5) / 1000, n = race.n, c = c, r = r and { id = r.n, lado = r.side, t = math.floor(r.today * 1000 + 0.5) / 1000, c = r.lane } or nil,
+		s = race.s, t = math.floor(race.t * 1000 + 0.5) / 1000, n = race.n, c = c, k = k, m = there and m or nil,
+		r = r and { id = r.n, lado = r.side, t = r.today, c = r.lane, k = r.strength, q = r.luck } or nil,
 	})
 	if text ~= race.text then
 		race.text = text
@@ -228,16 +247,27 @@ end
 local random = Random.new()
 local function nextFor(player)
 	local d = data[player] or merge(nil, nil)
-	for n, r in ipairs(Carril.RIVALS) do if not d.won[r.id] then return n end end
-	-- has beaten them all: one that makes it hard
-	local hard = {}
-	for n, r in ipairs(Carril.RIVALS) do if r.time < (d.best or 12) + 1.8 or r.star then table.insert(hard, n) end end
-	return hard[random:NextInteger(1, #hard)]
+	for n, r in ipairs(Carril.RIVALS) do if not d.duelo[r.id] then return n end end
+	return random:NextInteger(#Carril.RIVALS - HARD + 1, #Carril.RIVALS)
 end
+-- it is as strong as the horse it runs against. How it is ridden is up to its rider, and to the luck of today
 local function invite(lane, r)
-	local n, side = nextFor(r.player), sideOf(r.player)
+	local n, side, luck = nextFor(r.player), sideOf(r.player), random:NextInteger(1, 99999)
 	local who = Carril.rival(n, side)
-	race.rival = { n = n, side = side, who = who, today = Carril.today(who, random:NextNumber()), lane = lane < #Carril.LANES and lane + 1 or lane - 1, against = r.player }
+	local plan = Pace.rival(Carril, who, r.strength, luck)
+	race.rival = {
+		n = n, side = side, who = who, lane = lane < #Carril.LANES and lane + 1 or lane - 1, against = r.player, strength = r.strength, luck = luck,
+		today = math.floor(plan.time * 1000 + 0.5) / 1000, slip = Pace.slip(plan),
+	}
+end
+-- several players: all horses are as strong as the best one in the race
+local function even()
+	local most
+	for _, r in pairs(race.lanes) do
+		r.best = Pace.best(RULES, r.strength, Carril.LONG)
+		if not most or r.best < most.best then most = r end
+	end
+	for _, r in pairs(race.lanes) do r.strength, r.best = most.strength, most.best end
 end
 
 ---------------------------------------------------------------------
@@ -253,8 +283,18 @@ local function leave(player)
 		race.lanes[lane].out = true
 	end
 end
+-- how strong its horse is now (the garage puts the upgrades on a horse that was just called a moment later)
+local function weigh(r)
+	local m = horseOf(r.player)
+	local k = m and Pace.strength(m:GetAttributes())
+	if k and not (r.strength and table.concat(k, " ") == table.concat(r.strength, " ")) then
+		r.strength = k
+		if race.rival and race.rival.against == r.player then race.rival = nil end
+	end
+end
 local function settle(player, lane) -- it stands in its stall
 	local r = race.lanes[lane]
+	weigh(r)
 	r.ready = true
 	r.name = nameOf(player)
 	race.t = math.max(race.t, now() + 2)
@@ -315,19 +355,20 @@ CollectionService:GetInstanceAddedSignal("CarrilNacho"):Connect(onNacho)
 -- The result
 ---------------------------------------------------------------------
 local PLACES = { "1°", "2°", "3°", "4°", "5°", "6°" }
+local function numbers(q) return q and { nombre = q.name, react = q.react, ritmo = q.missed, espuelas = q.nitro, t = q.time } or nil end
 local function finish()
 	local there, missing, rival = {}, {}, race.rival
 	for lane, r in pairs(race.lanes) do
-		if r.time then table.insert(there, { name = r.name, time = r.time, speed = r.speed, lane = lane, player = r.player, early = r.early })
+		if r.time then table.insert(there, { name = r.name, time = r.time, speed = r.speed, lane = lane, player = r.player, early = r.early, react = r.react, missed = r.missed, nitro = r.nitro })
 		else table.insert(missing, { name = r.name, lane = lane, player = r.player }) end
 	end
-	if rival then table.insert(there, { name = rival.who.name, time = rival.today, speed = 50, lane = rival.lane, house = true }) end
-	table.sort(there, function(a, b) return a.time < b.time or (a.time == b.time and a.lane < b.lane) end)
-	local rows, lines = {}, {}
-	for i, q in ipairs(there) do
-		rows[i] = { q.name, math.floor(q.time * 1000 + 0.5) / 1000, q.lane }
-		lines[i] = string.format("%s  %s  %s", PLACES[i], q.name, Carril.clock(q.time))
+	if rival then
+		local slip = rival.slip
+		table.insert(there, { name = rival.who.name, time = rival.today, speed = slip.speed, lane = rival.lane, house = true, react = slip.react, missed = slip.missed, nitro = slip.nitro })
 	end
+	table.sort(there, function(a, b) return a.time < b.time or (a.time == b.time and a.lane < b.lane) end)
+	local lines = {}
+	for i, q in ipairs(there) do lines[i] = string.format("%s  %s  %s", PLACES[i], q.name, Carril.clock(q.time)) end
 	for _, q in ipairs(missing) do table.insert(lines, "NO LLEGÓ: " .. q.name) end
 	local first = there[1]
 	write("todo", "Reloj", first and string.format("%.2f", first.time) or "--")
@@ -343,9 +384,9 @@ local function finish()
 			local bodies = against and Carril.lengths(ahead, ahead > 0 and against.speed or q.speed) or 0
 			local won = place == 1 and (#there > 1 or #missing > 0)
 			local out = {
-				n = race.n, lugar = place, de = #there + #missing, tiempo = q.time, gano = won, filas = rows, falso = q.early or nil,
-				contra = against and against.name or nil, cuerpos = against and Carril.by(bodies) or nil, largo = against and math.floor(bodies * 100) / 100 * (ahead < 0 and -1 or 1) or nil,
-				foto = against ~= nil and Carril.photo(bodies) or nil,
+				n = race.n, lugar = place, de = #there + #missing, tiempo = q.time, gano = won, falso = q.early or nil,
+				yo = numbers(q), el = numbers(against),
+				cuerpos = against and Carril.by(bodies) or nil, foto = against ~= nil and Carril.photo(bodies) or nil,
 			}
 			d.races += 1
 			local record = d.best ~= nil and q.time < d.best
@@ -356,24 +397,24 @@ local function finish()
 			local feria = 0
 			if won then
 				d.wins += 1
-				if rival and not d.won[rival.who.id] then
-					d.won[rival.who.id] = true
+				if rival and not d.duelo[rival.who.id] then
+					d.duelo[rival.who.id] = true
 					out.premio, out.primera = rival.who.prize, true
 					call("Economia", "add", player, rival.who.prize)
 				else feria = rival and Carril.again(rival.n) or 30 + 15 * (out.de - 1) end
-				winners[player] = { till = now() + CIRCLE, name = q.name, text = string.format("%s · LE GANÓ A %s", Carril.clock(q.time), string.upper(against and against.name or "TODOS")) }
+				winners[player] = { till = now() + CIRCLE, name = q.name, text = string.format("%s · LE GANÓ A %s", Carril.clock(q.time), Upper(against and against.name or "TODOS")) }
 			end
 			local paid = call("Streaming", "juego", player, feria, { juego = "carrera", gano = won, record = won and (record or out.semana) or nil }) or {}
 			if feria > 0 then out.premio, out.queda = paid.pagado or 0, paid.queda end
 			out.sigue = nextFor(player)
-			if Carril.RIVALS[out.sigue] and d.won[Carril.RIVALS[out.sigue].id] then out.todos = true end -- (has beaten them all)
+			if Carril.RIVALS[out.sigue] and d.duelo[Carril.RIVALS[out.sigue].id] then out.todos = true end -- (has beaten them all)
 			show(player)
 			task.spawn(save, player)
 			remote:FireClient(player, "resultado", out)
 		end
 	end
 	for _, q in ipairs(missing) do
-		if q.player and q.player.Parent then remote:FireClient(q.player, "resultado", { n = race.n, gano = false, de = #there + #missing, filas = rows }) end
+		if q.player and q.player.Parent then remote:FireClient(q.player, "resultado", { n = race.n, gano = false, de = #there + #missing, el = numbers(first) }) end
 	end
 	task.spawn(function()
 		readBest()
@@ -386,8 +427,10 @@ end
 ---------------------------------------------------------------------
 -- What the phones say
 ---------------------------------------------------------------------
+-- a number that is only for looking at, if it can be one
+local function good(v, most) return type(v) == "number" and v == v and v >= 0 and v <= most and v or nil end
 local lastAsked = {}
-remote.OnServerEvent:Connect(function(player, what, a, b, c)
+remote.OnServerEvent:Connect(function(player, what, a, b, c, d)
 	if what == "otra" then
 		if os.clock() - (lastAsked[player] or -10) < 1 then return end
 		lastAsked[player] = os.clock()
@@ -427,14 +470,16 @@ remote.OnServerEvent:Connect(function(player, what, a, b, c)
 		local real = now() - race.t
 		local _, chassis = horseOf(player)
 		local near = chassis ~= nil and chassis.Position.X < Carril.FINISH + 120 and chassis.Position.X > Carril.WEST - 40
-		-- nobody is that fast, the clock can't have run ahead of ours, and one has to be at the line
-		if a < LEAST or a > real + 0.8 or not near then
+		-- nobody is faster than a perfect ride, the clock can't have run ahead of ours, and one has to be at the line
+		if a < math.max(LEAST, r.best - 0.08) or a > real + 0.8 or not near then
 			r.out = true
 			return
 		end
 		if real - a > 4 then a = real - 4 end
 		r.time, r.speed, r.early = a, type(b) == "number" and math.clamp(b, 10, 160) or 50, c == true
+		if type(d) == "table" then r.react, r.missed, r.nitro = good(d[1], a), good(d[2], a), good(d[3], a) end
 		race.first = race.first or now()
+		publish() -- (the others' photo finish needs it)
 	end
 end)
 
@@ -463,7 +508,7 @@ local function waiting(t)
 			if not r.ready and r.player.Parent == Players then remote:FireClient(r.player, "telon", false) end
 			race.lanes[lane] = nil
 			if race.rival and race.rival.against == r.player then race.rival = nil end
-		end
+		elseif r.ready then weigh(r) end
 	end
 	while #queue > 0 do
 		local p = queue[1]
@@ -493,7 +538,8 @@ local function waiting(t)
 		race.t = t + 0.5 + random:NextNumber(Carril.HOLD[1], Carril.HOLD[2])
 		for _, r in pairs(race.lanes) do call("Streaming", "grabar", r.player, "carrera") end
 		race.first = nil
-		for _, r in pairs(race.lanes) do r.time, r.out = nil, nil end
+		for _, r in pairs(race.lanes) do r.time, r.out, r.react, r.missed, r.nitro = nil, nil, nil, nil, nil end
+		even()
 		write("todo", "Reloj", "0.00") write("reloj", "Reloj", "0.00")
 		local list = {}
 		for lane = 1, #Carril.LANES do
@@ -528,7 +574,7 @@ local function circle(t)
 			winners[player] = nil
 			for _, l in ipairs(w:GetDescendants()) do
 				if l:IsA("TextLabel") then
-					if l.Name == "Nombre" then l.Text = "¡GANÓ " .. string.upper(q.name) .. "!" elseif l.Name == "Raya2" then l.Text = q.text end
+					if l.Name == "Nombre" then l.Text = "¡GANÓ " .. Upper(q.name) .. "!" elseif l.Name == "Raya2" then l.Text = q.text end
 				end
 			end
 			remote:FireAllClients("circulo", player.UserId)

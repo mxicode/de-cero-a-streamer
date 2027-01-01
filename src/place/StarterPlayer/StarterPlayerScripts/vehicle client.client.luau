@@ -82,6 +82,7 @@ local Ui = require(Vehicle:WaitForChild("Ui"))
 local Effects = require(Vehicle:WaitForChild("Effects"))
 local Engines = require(Vehicle:WaitForChild("Engines"))
 local Rider = require(Vehicle:WaitForChild("Rider"))
+local Cabin = require(Vehicle:WaitForChild("Cabin"))
 local Horse = require(Vehicle:WaitForChild("Horse"))
 local Nitro = require(Vehicle:WaitForChild("Nitro"))
 local Chute = require(Vehicle:WaitForChild("Chute"))
@@ -242,6 +243,7 @@ local cam = Camera.new()
 local car, fx, driving -- car = the vehicle this device is moving; driving = its model while you are at the wheel
 local box -- the gears you hear and see on a motorcycle (Engines.box); nil on everything else
 local rider -- how you sit on the motorcycle or the horse; nil on everything else
+local crew -- how you and your passengers sit in a car; nil on everything else
 local horse -- the horse you are on; nil on everything else
 local chute -- the parachute of the car you are moving
 local others = Others.new(nil)
@@ -263,7 +265,7 @@ local function feel(kind) haptics:play(kind) end
 local options
 local controls = Controls.new(screen, {
 	exit = getOff,
-	camera = function() toast("Cámara: " .. cam:next(), 1.2) end,
+	camera = function() if not Lead.sky then toast("Cámara: " .. cam:next(), 1.2) end end,
 	reset = function()
 		if car and driving and os.clock() - lastReset > 3 then
 			lastReset = os.clock()
@@ -338,7 +340,7 @@ end
 
 local function extras(model, input, dt)
 	local maxSpeed = car.spec.maxSpeed
-	input.limp = overheated()
+	input.limp = overheated() and not Lead.race
 	-- straight pipes: pop when you lift off the gas going fast
 	if model:GetAttribute("EscapeDirecto") and lastGas > 0.5 and input.gas < 0.1 and car.sim.forward > maxSpeed * 0.55 and os.clock() - lastPop > 0.7 then
 		lastPop = os.clock()
@@ -351,7 +353,7 @@ local function extras(model, input, dt)
 		local opened, closed = bottle.opened, bottle.closed
 		input.nitro = bottle:update(dt, {
 			time = model:GetAttribute("NitroTime") or 3, recharge = model:GetAttribute("NitroRecharge") or 20,
-			held = input.nitro and not overheated(), gas = input.gas, brake = (chute.open or Lead.holds) and 1 or input.brake, fun = showing(car.sim),
+			held = input.nitro and not overheated(), gas = input.gas, brake = (chute.open or Lead.holds) and 1 or input.brake, fun = showing(car.sim), dry = Lead.race ~= nil,
 		})
 		if input.nitro and input.gas < 0.05 then input.gas = 1 end -- after a tap the thumb is on its way back to the gas
 		if bottle.opened ~= opened then
@@ -359,7 +361,7 @@ local function extras(model, input, dt)
 			cam:hit(0.2)
 		end
 		-- Chuy's is not made for this engine: the more of it at once, the easier it overheats
-		if bottle.closed ~= closed and model:GetAttribute("NitroCasero") and math.random() < 0.25 * bottle.burnt then
+		if bottle.closed ~= closed and model:GetAttribute("NitroCasero") and not Lead.race and math.random() < 0.25 * bottle.burnt then
 			bottle.hot = os.clock() + 8
 			event:FireServer("sobrecalentado")
 		end
@@ -472,6 +474,7 @@ end
 -- are stronger ones, when the whole bottle it came with has burned for the first time
 local sinceOn = 0
 local function nitroHint(dt)
+	if Lead.race or Lead.holds then return end -- (a race says what it needs by itself)
 	sinceOn += dt
 	if has.animal then
 		if hinted.spurs or not has.nitro or sinceOn < 9 or not bottle:ready() or (car.sim.forward or 0) < 15 then return end
@@ -508,10 +511,23 @@ local function park()
 	fx:destroy()
 	chute:destroy()
 	if rider then rider:free() end
-	car, fx, rider, chute, horse = nil, nil, nil, nil, nil
+	if crew then crew:free() end
+	car, fx, rider, crew, chute, horse = nil, nil, nil, nil, nil, nil
 end
 
 local lastSeat
+-- how many gear changes so far, for the sounds, the gauges and the hands. A race counts its own (Lead.race): then only those
+local gears = { off = 0, last = 0 }
+local function changes(n)
+	local r = Lead.race
+	if r and r.gear then
+		if not gears.at then gears.at, gears.from = n + gears.off, r.shifts end
+		gears.last = gears.at + r.shifts - gears.from
+		return gears.last
+	elseif gears.at then gears.off, gears.at = gears.last - n, nil end
+	return n + gears.off
+end
+
 local function getOn(seat)
 	local model = seat.Parent
 	if car and car.model == model and car.rig:alive() then
@@ -524,7 +540,9 @@ local function getOn(seat)
 		chute = Chute.new(model, car.chassis)
 		box = Engines.box(car.spec.engine.sound, car.spec)
 		rider = Rider.new(model, car.rig)
+		crew = Cabin.new(model, car.rig)
 		horse = car.spec.animal and (others:horseOf(model) or Horse.new(model, car.rig)) or nil
+		gears.off, gears.at = 0, nil
 	end
 	driving, lastSeat = model, seat
 	lastGas, sinceOn = 0, 0
@@ -619,7 +637,7 @@ local function happenings()
 			for _, h in ipairs(horse.landed) do if h.front and h.side == "D" then feel("hoof") end end
 		end
 	else
-		local changed = box and box.shifted or sim.shifted or 0
+		local changed = changes(box and box.shifted or sim.shifted or 0)
 		if changed ~= shifts then
 			shifts = changed
 			if math.abs(sim.forward or 0) > 6 then feel("gear") end
@@ -659,6 +677,7 @@ local function run(dt, input)
 	local rear = driving ~= nil and calm and input.trick == true and input.gas < 0.05 and input.brake < 0.05
 	if rear and not how.rear then player:SetAttribute("DeManos", (player:GetAttribute("DeManos") or 0) + 1) end -- (for the stream chat)
 	how.rear = rear
+	how.tact = Lead.race and Lead.race.tact or nil
 	horse:pose(dt, how)
 end
 
@@ -683,6 +702,8 @@ local function show(dt)
 		rpm = box:update(dt, { rim = rim / math.max(1, nr) + 44 * burn, road = sim.forward or 0, throttle = throttle, air = sim.grounded == 0, reverse = sim.gear == -1, top = car.spec.maxSpeed * sim.extra })
 		shifted = box.shifted
 	end
+	shifted = changes(shifted)
+	if driving and Lead.race and Lead.race.rpm then rpm = Lead.race.rpm end
 	local state = {
 		speed = sim.speed or 0, rpm = rpm, throttle = throttle, on = driving ~= nil, shifted = shifted,
 		brake = sim.brake > 0.08, reverse = sim.gear == -1, nitro = sim.nitro, air = sim.grounded == 0,
@@ -747,7 +768,7 @@ RunService.PreSimulation:Connect(function(dt)
 			if driving then
 				if needs(model) then layout() end
 				local does = trickText()
-				input = controls:read(dt, { speed = car.sim.forward or 0, nitro = nitroText(model), charge = bottle.charge, level = nitroLevel(model), trick = does, calm = calm, mods = {
+				input = controls:read(dt, { speed = car.sim.forward or 0, nitro = nitroText(model), charge = bottle.charge, level = nitroLevel(model), trick = does, calm = calm, race = Lead.race, mods = {
 					Corneta = model:GetAttribute("Corneta") == true, Estrobos = model:GetAttribute("Estrobos") == true, Bocinas = model:GetAttribute("Bocinas") == true,
 				} })
 				if chute.open then input.gas = 0 end -- the engine rests until the parachute lets go
@@ -762,6 +783,7 @@ RunService.PreSimulation:Connect(function(dt)
 				end
 			end
 			input.chute = pull
+			if crew then crew:pose(dt, { steer = car.sim.wheels[1].angle, side = car.sim.latAcc, push = car.sim.longAcc }) end
 			if car:frame(dt, input) then
 				local k = math.min(1, dt * 3)
 				check.step += (dt - check.step) * k
@@ -801,14 +823,16 @@ RunService:BindToRenderStep("ManejoCamara", Enum.RenderPriority.Camera.Value + 1
 		airTime = sim.airTime, nitro = sim.nitro, level = nitroLevel(driving), offroad = loose, hood = spec.hood, hoodDown = spec.hoodDown, bike = spec.bike ~= nil, animal = spec.animal,
 		steep = sim.climb.steep, ground = sim.climb.n, tail = fx and fx.tail, chute = chute and chute.tail, low = dash:top(),
 	}, controls:takeLook())
+	dash:show(not Lead.sky)
 	-- a horse: its gait, and the lights show how hard it runs
 	local gait = spec.animal and (math.abs(sim.forward or 0) < 0.8 and "PARADO" or Horse.Names[horse and horse.gait or 1]) or nil
+	local race = not gait and Lead.race or nil
 	dash:update({
 		-- 1 stud/second is about 1 km/h with Roblox's standard character scale
 		speed = sim.forward or 0, mph = (player:GetAttribute("Origin") or "") == "McAllen", gait = gait,
-		gear = (box and sim.gear > 0) and box.gear or sim.gear, throttle = lastInput.gas,
-		rpm = gait and 0.3 + 0.68 * math.abs(sim.forward or 0) / (spec.maxSpeed * sim.extra) or box and box.rpm or math.max(sim:revs(), 0.86 * Lead.burn),
-		cvt = spec.gearbox == "CVT" and not box, last = gait ~= nil or box ~= nil and box.gear == #box.list, manual = lastInput.manual,
+		gear = race and race.gear or (box and sim.gear > 0) and box.gear or sim.gear, throttle = lastInput.gas,
+		rpm = race and race.rpm or gait and 0.3 + 0.68 * math.abs(sim.forward or 0) / (spec.maxSpeed * sim.extra) or box and box.rpm or math.max(sim:revs(), 0.86 * Lead.burn),
+		cvt = spec.gearbox == "CVT" and not box and not race, last = gait ~= nil or race ~= nil and race.last or not race and box ~= nil and box.gear == #box.list, manual = lastInput.manual,
 		abs = sim.abs, tcs = sim.tcs, esc = sim.esc, nitro = has.nitro and bottle.charge or nil, nitroOn = bottle.on, level = nitroLevel(driving), hot = overheated(),
 	})
 	checkup(dt)

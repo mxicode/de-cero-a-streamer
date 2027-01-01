@@ -3,6 +3,7 @@
 
     local dash = Dash.new(screenGui)
     dash:place(rect)                                      dash:top()    pixels from the top of the screen
+    dash:show(on)                                         false = not for a moment (the photo finish)
     dash:update({ speed, mph, gear, rpm, throttle, abs, tcs, esc, nitro (0..1 or nil), nitroOn,
                   level = 1..4 (4 = Chuy's), manual, hot,
                   cvt = a belt instead of gears, last = in the last gear (nothing to shift to: the lights don't flash),
@@ -156,6 +157,10 @@ end
 
 function Dash:top()
 	return self.frame.AbsolutePosition.Y + GuiService:GetGuiInset().Y
+end
+
+function Dash:show(on)
+	if self.frame.Visible ~= on then self.frame.Visible = on end
 end
 
 function Dash:report(text)
