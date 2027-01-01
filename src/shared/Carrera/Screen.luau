@@ -3,7 +3,11 @@
 
     local screen = Screen.new(playerGui, { again = f, close = f }, style)     style = Screen.CABALLOS (also without it) or
                                 Shared/Arranque/Slip: names, colors, and what stands in the middle of the card
-    screen:bar(info)            the race: info = { time, place, of, marks = { { lane, part = 0..1, me }, ... } }, nil = gone
+    screen:bar(info)            the race: info = { time, place, of, marks = { { lane, part = 0..1, me }, ... },
+                                zone = { from, to } = here the nitro belongs (blue), nil = not any more }, nil = gone
+    screen:pulse(call)          right under it: two marks run to the middle and meet when it is time for CAMBIO (ARRE). call = Lead.race
+                                (due, after: seconds until the next two), nil = gone
+    screen:verdict(word, color) what the last press was worth, for a moment
     screen:say(text, sub, color, seconds)     big letters under it (nil seconds = until the next ones; nil text = gone)
     screen:lights(info)         the start lights, where the race will be: info = { ambers = 0..3, green, red }, nil = gone
     screen:card(result, more)   who won, by how much, what it pays, REVANCHA. nil = gone
@@ -21,6 +25,7 @@ local Workspace = game:GetService("Workspace")
 
 local Shared = script.Parent.Parent
 local Carril = require(Shared.Carril)
+local Pace = require(Shared.Carrera.Pace)
 local Ui = require(Shared.Vehicle.Ui)
 local Icons = require(Shared.Icons)
 
@@ -29,12 +34,14 @@ Screen.__index = Screen
 
 local BLACK, BOLD = Enum.Font.GothamBlack, Enum.Font.GothamBold
 local GOLD, GREEN, GREY, RED = Color3.fromRGB(255, 214, 80), Color3.fromRGB(70, 220, 120), Color3.fromRGB(176, 182, 194), Color3.fromRGB(255, 96, 84)
-Screen.GOLD, Screen.GREEN, Screen.GREY, Screen.RED = GOLD, GREEN, GREY, RED
+Screen.GOLD, Screen.GREEN, Screen.GREY, Screen.RED, Screen.BLUE = GOLD, GREEN, GREY, RED, Ui.BLUE
 -- the start lights: three ambers, green, red
 local AMBER = Color3.fromRGB(255, 186, 30)
 local ON = { AMBER, AMBER, AMBER, Color3.fromRGB(50, 255, 100), Color3.fromRGB(255, 46, 40) }
 local OFF = { Color3.fromRGB(64, 48, 22), Color3.fromRGB(64, 48, 22), Color3.fromRGB(64, 48, 22), Color3.fromRGB(20, 56, 32), Color3.fromRGB(62, 22, 22) }
 local function rgb(c) return Color3.fromRGB(c[1], c[2], c[3]) end
+local LEAD = 0.9 -- seconds one sees the moment coming
+local function goodOf(style) return style.hud == "CarrilHUD" and Pace.HORSES.close or Pace.GOOD end
 
 local function gui(name, order, inset)
 	local g = Instance.new("ScreenGui")
@@ -157,6 +164,27 @@ function Screen.new(playerGui, on, style)
 		q.Position, q.Size = UDim2.fromScale(i % 2 * 0.5, i / 4), UDim2.fromScale(0.5, 0.25)
 	end
 
+	local zone = Ui.frame(way, "Zona", Ui.BLUE, 0.1)
+	zone.Visible, zone.ZIndex = false, 2
+	Ui.corner(zone, 4)
+	self.zona = zone
+
+	---------------------------------------------------------------- the beat
+	local pulse = Ui.frame(g, "Pulso", Ui.INK, 0.12)
+	pulse.ClipsDescendants, pulse.Visible = true, false
+	Ui.corner(pulse, 8)
+	self.pulso = pulse
+	self.good, self.perfect = Ui.frame(pulse, "Bien", GREEN, 0.62), Ui.frame(pulse, "Perfecto", GOLD, 0.12)
+	self.hands = {}
+	for i = 1, 4 do -- two pairs: the next one, and the one after that
+		local m = Ui.frame(pulse, "Marca" .. i, Ui.WHITE, i > 2 and 0.55 or 0)
+		m.ZIndex, m.AnchorPoint = 3, Vector2.new(0.5, 0.5)
+		Ui.corner(m, 3)
+		self.hands[i] = m
+	end
+	self.word2 = text(g, "Fallo", BLACK, 20, GOLD)
+	self.word2.TextStrokeTransparency, self.word2.Visible = 0.35, false
+
 	---------------------------------------------------------------- the start lights
 	local lamps = Ui.frame(g, "Luces", Ui.INK, 0.08)
 	Ui.corner(lamps, 9)
@@ -253,6 +281,14 @@ function Screen:fit()
 	self.clock:each(function(l) put(l, w - 100, 1, 90, math.floor(24 * k)) end)
 	local thick = math.floor(9 * k)
 	put(self.way, 16, h - thick - math.floor(8 * k), w - 32, thick)
+	-- the beat: as wide as the bar. The marks need LEAD seconds from the edge to the middle
+	local ph = math.floor(24 * k)
+	self.ph, self.run = ph, (w / 2 - 8) / LEAD
+	self.pulso.Size = UDim2.fromOffset(w, ph)
+	local function middle(f, seconds) put(f, math.floor(w / 2 - seconds * self.run), 0, math.floor(2 * seconds * self.run), ph) end
+	middle(self.good, goodOf(self.style)) middle(self.perfect, Pace.PERFECT)
+	for _, m in ipairs(self.hands) do m.Size = UDim2.fromOffset(math.max(4, math.floor(6 * k)), ph - 4) end
+	self.word2.Size, self.word2.TextSize = UDim2.fromOffset(w, math.floor(24 * k)), math.floor(21 * k)
 	self.luces.Size = UDim2.fromOffset(w, h)
 	local size, space = math.floor(34 * k), math.floor(12 * k)
 	if size * 5 + space * 4 > w - 20 then size, space = math.floor((w - 20) * 0.16), math.floor((w - 20) * 0.05) end
@@ -294,7 +330,10 @@ function Screen:stand()
 	self.tarjeta.Position = UDim2.fromOffset(self.cx, math.floor(y + (busy and 21 * k or 26))) -- (the card stands in front of it)
 	y = math.floor(y + (clock and clock.Visible and 99 * k or busy and 64 * k or 26))
 	self.barra.Position, self.luces.Position = UDim2.fromOffset(self.x, y), UDim2.fromOffset(self.x, y)
-	self.aviso.Position = UDim2.fromOffset(self.x, top and y + self.h + 6 or y)
+	if top then y += self.h + 5 end
+	self.pulso.Position, self.word2.Position = UDim2.fromOffset(self.x, y), UDim2.fromOffset(self.x, y + self.ph + 1)
+	if self.pulso.Visible then y += self.ph + math.floor(26 * k) end
+	self.aviso.Position = UDim2.fromOffset(self.x, y)
 end
 
 ---------------------------------------------------------------------
@@ -333,6 +372,42 @@ function Screen:bar(info)
 		d.frame.Position = UDim2.fromScale(math.clamp(m.part, 0, 1), 0.5)
 	end
 	for i = #info.marks + 1, #self.marks do self.marks[i].frame.Visible = false end
+	local z = info.zone
+	if self.zona.Visible ~= (z ~= nil) then self.zona.Visible = z ~= nil end
+	if z and z ~= self.zoned then
+		self.zoned = z
+		self.zona.Position, self.zona.Size = UDim2.fromScale(z[1], 0), UDim2.fromScale(z[2] - z[1], 1)
+	end
+end
+
+function Screen:pulse(call)
+	if self.pulso.Visible ~= (call ~= nil) then
+		self.pulso.Visible = call ~= nil
+		if not call then self.word2.Visible = false end
+		self:stand()
+	end
+	if not call then return end
+	local w, y = self.sky and math.floor(self.sky.w) or 300, self.ph / 2
+	local late = call.due ~= nil and call.due < -Pace.PERFECT
+	for i, m in ipairs(self.hands) do
+		local due = i > 2 and call.after or i <= 2 and call.due or nil
+		local on = due ~= nil and math.abs(due) < LEAD + 0.05
+		if m.Visible ~= on then m.Visible = on end
+		if on then
+			m.Position = UDim2.fromOffset(w / 2 + (i % 2 == 0 and 1 or -1) * math.abs(due) * self.run, y)
+			if i <= 2 then m.BackgroundColor3 = late and RED or Ui.WHITE end
+		end
+	end
+	local shine = (call.glow or 0) > 0.95 and 0 or 0.35
+	if self.perfect.BackgroundTransparency ~= shine then self.perfect.BackgroundTransparency = shine end
+end
+
+local verdicts = 0
+function Screen:verdict(word, color)
+	verdicts += 1
+	local my = verdicts
+	self.word2.Text, self.word2.TextColor3, self.word2.Visible = word, color or GOLD, self.pulso.Visible
+	task.delay(0.55, function() if verdicts == my then self.word2.Visible = false end end)
 end
 
 function Screen:lights(info)

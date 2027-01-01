@@ -5,6 +5,7 @@
     local pedal = Cockpit.pedal(parent, w, h, { text, accent, grip = { columns, rows } or icon = "nitro", levels = true,
                                                 leather = true (a horse has no metal pedals) })
                   pedal:set(held, level 0..1)     pedal:text(words)     pedal:grade(1..4)  how many of its lights are on
+                  pedal:glow(0..1)                it shines in its color: press it now (races)
     local b     = Cockpit.round(parent, size, icon, accent)  the look of a small round button; b:set(held)
 
   Everything is made of frames, gradients and rounded corners in the pixels of this screen; Controls draws it again when
@@ -133,6 +134,19 @@ function Cockpit.pedal(parent, w, h, o)
 			l.BackgroundColor3 = n == 4 and Ui.CHUY or Ui.SKY
 			l.BackgroundTransparency = i > n and 1 or 0
 		end
+	end
+	local halo, glowing
+	function self:glow(k) -- every frame
+		k = math.floor(math.clamp(k, 0, 1) * 12 + 0.5) / 12
+		if k == (glowing or 0) then return end
+		glowing = k
+		if not halo then
+			halo = Ui.frame(face, "Glow", o.accent, 1)
+			halo.Size, halo.ZIndex = UDim2.fromScale(1, 1), 2
+			Ui.corner(halo, math.floor(least * 0.16))
+		end
+		halo.BackgroundTransparency = 1 - 0.8 * k
+		edge.Color = k > 0.6 and Ui.WHITE or o.accent
 	end
 	function self:text(t) -- every frame
 		steady = steady or Ui.steady(label)

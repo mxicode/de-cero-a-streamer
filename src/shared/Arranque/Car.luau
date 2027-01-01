@@ -108,7 +108,7 @@ function Car:move(dt, x, z, look, how)
 	self.back = (self.back + (speed + 46 * burn) * dt / data.rr) % (2 * math.pi)
 	-- its front comes up when it pulls (go.lift = how high with all it has) and dips when it brakes
 	local pull = how.pull or 0
-	local want = pull >= 0 and go.lift * min(1, pull / max((self.rival.plan and self.rival.plan.pace or 60) * go.quick, 1) * 1.25) or max(-0.03, pull * 0.0006)
+	local want = pull >= 0 and go.lift * min(1, pull / max(self.rival.plan and self.rival.plan.pull or 30, 1) * 1.4) or max(-0.03, pull * 0.0006)
 	self.pitch = ease(self.pitch, want, want > self.pitch and 11 or 5, dt)
 	-- an engine that runs shakes the whole car
 	self.roll = how.on == false and 0 or 0.004 * sin(self.clock * 31) * (1 - min(1, speed / 30)) + 0.006 * burn * sin(self.clock * 47)

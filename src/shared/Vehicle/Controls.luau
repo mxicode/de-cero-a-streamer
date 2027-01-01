@@ -7,7 +7,8 @@
     c:choose(choice)                 the player's options: sensibilidad, tamano, lado (see Options). Lay out after
     local input = c:read(dt, { speed, mods = { Corneta = bool, ... }, nitro = "text" or nil, charge = 0..1,
                                trick = what the button for tricks says, or nil when this vehicle does none,
-                               calm = that button does not give any gas now (a horse that stands still) })
+                               calm = that button does not give any gas now (a horse that stands still),
+                               race = Lead.race: what the gas pedal says and when it lights up })
     local look = c:takeLook()        how much the player dragged the camera: { yaw, pitch, zoom, back }
 
   PHONE  steering: a button that slides from side to side: the further from the middle, the harder it turns; a tap on an
@@ -19,6 +20,8 @@
          on to the edges of the screen. Drag anywhere else to look around.
          A horse has the same places, in leather and with a rider's words (REINS): ARRE, FRENO, RAYAR (it slides to a stop on
          its hind legs), ESPUELAS (a sprint, what the nitro is for a car) and SALTAR.
+         In a race every new touch of the gas counts (`input.press`): CAMBIO, the next gear; ARRE, a stride ridden along with.
+         The same on a keyboard (W, arrow up or R) and a gamepad (R2 or RB).
   PC     W A S D or arrows · Space handbrake · Shift or N nitro · F get off · V camera · B look back · R / Q shift ·
          T back on the road · X tricks on the motorcycle, jumps on the horse · H L M garage extras · right mouse button look
   GAMEPAD triggers, left stick · A handbrake · X nitro · Y get off · RB / LB shift (on the motorcycle LB = tricks) ·
@@ -229,6 +232,8 @@ function Controls:connect()
 	UserInputService.InputBegan:Connect(function(input, processed)
 		if not self.on then return end
 		local k = input.KeyCode
+		-- (the same keys as the gas, and R / RB, which shift up)
+		if (k == Key.W or k == Key.Up or k == Key.R or k == Key.ButtonR2 or k == Key.ButtonR1) and not UserInputService:GetFocusedTextBox() then self.pressed = true end
 		-- gamepad buttons are held back from the walking controls, so they arrive as "processed"
 		if k == Key.ButtonY then self.actions.exit()
 		elseif k == Key.ButtonR3 then self.actions.camera()
@@ -270,7 +275,9 @@ function Controls:connect()
 		local role
 		-- (a finger on another button counts for that button only: the zones around the steering and the pedals give way)
 		if not self:holding("steer") and self:steers(at, processed) then role = "steer"
-		elseif self:pedalAt(at, processed) then role = "pedals"
+		elseif self:pedalAt(at, processed) then
+			role = "pedals"
+			if self:pedalAt(at, processed) == "Gas" then self.pressed = true end
 		elseif not processed then role = "look" end
 		if role then self.touches[touch] = { role = role, last = at } end
 	end)
@@ -337,7 +344,7 @@ function Controls:show(on)
 	self.on = on
 	self.pad.Visible = on and UserInputService.TouchEnabled
 	walkingControls(not on)
-	self.steer, self.manualLeft, self.shiftUp, self.shiftDown = 0, 0, false, false
+	self.steer, self.manualLeft, self.shiftUp, self.shiftDown, self.pressed = 0, 0, false, false, false
 	table.clear(self.touches)
 	for name in pairs(self.buttons) do self:press(name, false, 0) end
 	if self.mouseLook then
@@ -456,6 +463,13 @@ function Controls:read(dt, info)
 			n.look:grade(info.level or 1)
 			n.look:set(n.held, info.charge or 1) -- the bottle fills up again
 		end
+		local race, g = info.race, self.buttons.Gas.look
+		if race or self.raced then
+			self.raced = race ~= nil
+			g:text(race and race.word or self.looks.Gas.text)
+			g:glow(race and race.glow or 0)
+			n.look:glow(race and race.nitro and 0.5 + 0.5 * math.sin(os.clock() * 11) or 0)
+		end
 		local t = self.buttons.Trick
 		if t.button.Visible ~= (info.trick ~= nil) then t.button.Visible = info.trick ~= nil end
 		if info.trick then t.look:text(info.trick) end
@@ -468,6 +482,10 @@ function Controls:read(dt, info)
 	-- the motorcycle that does tricks has no gears to shift by hand (and a horse has none at all)
 	if info.trick then self.shiftUp, self.shiftDown = false, false end
 
+	local pressed = self.pressed == true
+	self.pressed = false
+	if info.race then self.shiftUp, self.shiftDown = false, false end
+
 	-- shifting by hand takes over from the automatic for a few seconds
 	local up, down = self.shiftUp == true, self.shiftDown == true
 	self.shiftUp, self.shiftDown = false, false
@@ -475,7 +493,7 @@ function Controls:read(dt, info)
 	self.manualLeft = math.max(0, self.manualLeft - dt)
 	if math.abs(info.speed or 0) < 3 then self.manualLeft = 0 end
 	self.look.back = lookBack
-	return { steer = self.steer, gas = gas, brake = brake, hand = hand, nitro = nitro, trick = trick, manual = self.manualLeft > 0, shiftUp = up, shiftDown = down, assist = 1 }
+	return { steer = self.steer, gas = gas, brake = brake, hand = hand, nitro = nitro, trick = trick, manual = self.manualLeft > 0, shiftUp = up, shiftDown = down, assist = 1, press = pressed }
 end
 
 function Controls:showMods(mods)

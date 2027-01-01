@@ -1,12 +1,12 @@
 --[[
   DE CERO A STREAMER - Slip: "el boleto" of the drag strip (client), the middle of the card that Carrera/Screen shows
-  Every strip hands one out behind the line: how long until one moved, how long to 60 feet, to the middle and to the line, mine next
-  to the other one's. All of it counts from the green light, so whoever has the smaller number was ahead there: one sees where
-  the race was won. The better number of each row is marked, like with a yellow marker.
+  Every strip hands one out behind the line. On this one stands where the time went, mine next to the other one's: how long until
+  one moved, what the gear changes cost, what the nitro cost (the strides and the spurs on horseback), and the time at the line.
+  Both had the same strength, so these numbers are the whole race. The better one of each row is marked, like with a yellow marker.
 
     Screen.new(playerGui, on, Slip.STYLE)
     screen:card({ ..., slip = { me, other, unit = "mph", k = 0.621 } })
-        me, other = { name, react, [1], [2], time, speed, red }   a number that is missing is a dash; red = gas before green
+        me, other = { name, react, missed, nitro, time, speed, red }   a number that is missing is a dash; red = gas before green
 ]]
 local Shared = script.Parent.Parent
 local Arrancones = require(Shared.Arrancones)
@@ -18,7 +18,7 @@ Slip.__index = Slip
 
 local BLACK, BOLD = Enum.Font.GothamBlack, Enum.Font.GothamBold
 local PAPER, INK, FAINT, MARKER, RED = Color3.fromRGB(246, 239, 220), Color3.fromRGB(28, 30, 36), Color3.fromRGB(112, 108, 98), Color3.fromRGB(255, 222, 74), Color3.fromRGB(206, 30, 30)
-local LINES = { { nil, "" }, { "react", "REACCIÓN" }, { 1, "60 PIES" }, { 2, "MITAD" }, { "time", "META" } }
+local LINES = { { nil, "" }, { "react", "REACCIÓN" }, { "missed", "CAMBIOS" }, { "nitro", "NITRO" }, { "time", "META" } }
 
 function Slip.new(card)
 	local self = setmetatable({ rows = {} }, Slip)
@@ -45,7 +45,7 @@ function Slip.new(card)
 end
 
 -- where it goes on the card -> how much room it takes. On a phone held upright the card is narrow: then each line has its name over
--- its two numbers, and the middle of the strip is left out
+-- its two numbers
 function Slip:place(x, y, w, small)
 	local narrow = w < 200 and not small
 	local row, over = (small and 13) or (narrow and 14) or 15, narrow and 9 or 0
@@ -54,10 +54,7 @@ function Slip:place(x, y, w, small)
 	self.each = each
 	local top = 2
 	for i, r in ipairs(self.rows) do
-		r.off = narrow and r.what == 2
-		r.label.Visible = i > 1 and not r.off
-		for k = 1, 2 do r.cells[k].Visible = not r.off end
-		if r.off then continue end
+		r.label.Visible = i > 1
 		if narrow and i > 1 then
 			Screen.put(r.label, 4, top, w - 8, over)
 			top += over
@@ -88,14 +85,14 @@ function Slip:show(r)
 				cell.Text, color = "LUZ ROJA", RED
 			else
 				local v = one[row.what]
-				cell.Text = v and Arrancones.clock(v) or "—"
+				cell.Text = v and ((row.what == "missed" or row.what == "nitro") and string.format("+%.2f", v) or Arrancones.clock(v)) or "—"
 				if v and row.what == "time" and one.speed and self.each >= 104 then
 					cell.Text ..= string.format(" · %d %s", math.floor(one.speed * (s.k or 1) + 0.5), s.unit or "km/h")
 				end
 				local other = k == 1 and b or a
-				better = v ~= nil and (other == nil or v < other) and both[2].name ~= nil and not (row.what == "react" and other == nil)
+				better = v ~= nil and (other == nil or v < other - 0.0005) and both[2].name ~= nil and not (row.what ~= "time" and other == nil)
 			end
-			cell.TextColor3, mark.Visible = color, better and not row.off
+			cell.TextColor3, mark.Visible = color, better
 		end
 	end
 end

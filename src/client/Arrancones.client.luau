@@ -127,16 +127,22 @@ end
 ---------------------------------------------------------------------
 -- The card with the slip
 ---------------------------------------------------------------------
-local TIPS = {
-	"Suelta el gas en los ámbar y písale en cuanto prenda la verde.",
-	"NITRO: espera a que agarre la llanta y suéltalo después de los 60 pies.",
-	"Motor, turbo y nitro de Speeding Vibes: aquí es donde se notan.",
-	"Mira tu boleto: lo que pierdes en la REACCIÓN ya no lo recuperas.",
-	"Si tu carro ya no da para más, el lote tiene otros más rápidos.",
-}
-local tip = 0
 local function numbers(q, name)
-	return q and { name = name, react = q.react, q.pies, q.mitad, time = q.t, speed = q.v, red = q.roja } or nil
+	return q and { name = name, react = q.react, missed = q.cambios, nitro = q.nitro, time = q.t, speed = q.v, red = q.roja } or nil
+end
+-- where the race was lost: the biggest difference between the two slips (against nobody: the biggest loss)
+local function advice(mine, other)
+	if mine.roja then return "Gas antes de la verde son .5 perdidos. Suéltalo en los ámbar." end
+	local worst, most = nil, 0.03
+	for _, what in ipairs({ "react", "cambios", "nitro" }) do
+		local d = (mine[what] or 0) - (other and other[what] or 0)
+		if d > most then worst, most = what, d end
+	end
+	local much = string.format("%.2f", most)
+	if worst == "react" then return "La perdiste en la SALIDA (" .. much .. "): písale en cuanto prenda la verde." end
+	if worst == "cambios" then return "La perdiste en los CAMBIOS (" .. much .. "): písalo cuando se junten las marcas." end
+	if worst == "nitro" then return "La perdiste con el NITRO (" .. much .. "): tócalo una vez, en lo azul de la barra." end
+	return "Por nada. Traían lo mismo: es cosa de manejar."
 end
 local function showCard(r)
 	local k, unit = units()
@@ -163,15 +169,13 @@ local function showCard(r)
 		out.again = after and not r.todos and "CONTRA " .. Strip.upper(after.name) or "OTRA CARRERA"
 		-- who leaves later and is faster all the same gets beaten at the start
 		local c = r.contra
-		if c and c.t and c.t - mine.t > 3.5 then chat("arranqueabuso", 2) end
 		if c and c.t and mine.react and c.react and (mine.t - mine.react) > (c.t - c.react) then out.tip = "¡Le ganaste en la salida! " .. (rival and rival.rider .. ": «" .. rival.lost .. "»" or "")
 		elseif rival then out.tip = rival.rider .. ": «" .. rival.lost .. "»"
 		else out.tip = "¿Otra? La raya no miente." end
 		if after and not r.todos then out.tip ..= " Sigue " .. after.name .. " ($" .. after.prize .. ")." end
 	else
 		out.again = "REVANCHA"
-		tip = tip % #TIPS + 1
-		out.tip = mine.roja and TIPS[1] or rival and tip % 2 == 1 and rival.rider .. ": «" .. rival.won .. "»" or TIPS[tip]
+		out.tip = advice(mine, r.contra)
 	end
 	screen:card(out)
 end
@@ -199,6 +203,12 @@ local lastTalk = -99
 local greenAt                   -- when the green light came on for me (for the lights on the screen)
 local touch = UserInputService.TouchEnabled
 local GAS = touch and "el acelerador" or "el gas"
+local CHANGE = touch and "Pisa CAMBIO cuando se junten las marcas" or "W o R cuando se junten las marcas"
+local shownNitro = false
+local raced, fresh = 0, 0       -- races since I came here; how often the bottle had been opened when I stood on the line
+local WORDS = {                 -- what the last change was worth
+	perfecto = { "¡PERFECTO!", Screen.GOLD }, bien = { "BIEN", Screen.GREEN }, temprano = { "TEMPRANO", Screen.RED }, tarde = { "TARDE", Screen.RED }, nada = { "¡CAMBIO!", Screen.RED },
+}
 local function happened()
 	for _, e in ipairs(run:take()) do
 		local what = e[1]
@@ -207,7 +217,7 @@ local function happened()
 			screen:say("CARRIL " .. e[2], "Tranquilo, te acomodan en la raya…", Screen.GOLD)
 		elseif what == "listo" then
 			remote:FireServer("listo", e[2])
-			mid, greenAt = false, nil
+			mid, greenAt, shownNitro = false, nil, false
 			if not e[3] and os.clock() - lastTalk > 20 then -- (the second time it only asks again)
 				lastTalk = os.clock()
 				chat(mounted and "arranquecaballo" or "arranquelinea", 3)
@@ -230,8 +240,18 @@ local function happened()
 				screen:say("¡TE DORMISTE!", "Reacción " .. A.clock(e[2]), Screen.RED, 1.3)
 				chat("arranquedormido", 2)
 			else screen:say("¡¡PÍSALE!!", "Reacción " .. A.clock(e[2]), Screen.GREEN, 1) end
+			raced += 1
+			if raced <= 3 and next(beaten()) == nil then
+				-- somebody who is new here: how it goes
+				task.delay(0.9, function() if run.mode == "corre" then screen:say("CAMBIOS", CHANGE, Screen.GOLD, 2.4) end end)
+			end
+		elseif what == "cambio" then
+			local w = WORDS[e[2]] or WORDS.bien
+			local many = e[4] or 0
+			screen:verdict(many >= 3 and w[1] .. " ×" .. many or w[1], w[2])
+			if many == 3 then chat("arranqueritmo", 2) elseif e[2] == "nada" and math.random() < 0.5 then chat("arranquetarde", 1) end
 		elseif what == "meta" then
-			remote:FireServer("meta", e[2], e[3], { run.react, run.splits[1], run.splits[2] })
+			remote:FireServer("meta", e[2], e[3], { run.react, e[4][1], e[4][2] })
 			strip:click()
 			strip:cheer()
 			screen:bar(nil)
@@ -264,9 +284,13 @@ local function waiting(dt)
 	shownAt = 0.1
 	if run.red then return end -- (what it says about the red light stays)
 	local against = gate.r and A.rival(gate.r.id, gate.r.lado)
-	if gate.s == "listos" then
-		local ambers = A.lamps(gate.t - now())
-		if ambers > 0 then screen:say("ESPERA LA VERDE…", "", Screen.GOLD)
+	if gate.s == "listos" or gate.s == "corre" then
+		-- (who drives something faster lets the others go first: its own light comes later)
+		local later = gate.h and gate.h[run.lane] or 0
+		local ambers = A.lamps(gate.t + later - now())
+		if later > 0.3 and ambers == 0 then
+			screen:say("TÚ SALES DESPUÉS", string.format("Traes más carro: les das %.1f s de ventaja", later), Screen.GOLD)
+		elseif ambers > 0 then screen:say("ESPERA LA VERDE…", "", Screen.GOLD)
 		else screen:say("SUELTA EL GAS", "Tres ámbar, verde… ¡y písale!", Screen.RED) end
 		return
 	end
@@ -276,9 +300,13 @@ local function waiting(dt)
 	if against then
 		table.insert(lines, "Contra " .. against.name .. " · maneja " .. against.rider)
 		table.insert(lines, "«" .. against.says .. "»")
-	elseif others > 0 then table.insert(lines, "Corren " .. others + 1 .. " carros")
+		table.insert(lines, "TIRO PAREJO: trae la misma fuerza que tú")
+		table.insert(lines, "👀 " .. against.weak)
+	elseif others > 0 then
+		table.insert(lines, "Corren " .. others + 1 .. " carros")
+		table.insert(lines, "TIRO PAREJO: el más rápido sale después")
 	else table.insert(lines, "Carril " .. (run.lane or "")) end
-	table.insert(lines, next(beaten()) == nil and "Verde → " .. GAS .. " → NITRO" or "GAS = quemar llanta · FRENO = salirte")
+	table.insert(lines, next(beaten()) == nil and "Verde → " .. GAS .. " → CAMBIO → NITRO" or "GAS = quemar llanta · FRENO = salirte")
 	local left = math.ceil(gate.t - now())
 	screen:say(gate.s == "espera" and left > 0 and left < 20 and "SALIMOS EN " .. left or "CARRIL " .. (run.lane or ""), lines[math.floor(stood / 2) % #lines + 1], Screen.GOLD)
 end
@@ -286,11 +314,16 @@ end
 ---------------------------------------------------------------------
 -- `vehicle client` asks here before my vehicle moves
 ---------------------------------------------------------------------
+local spent = false             -- the nitro of this race is open or gone
 Lead.take(function(dt, car, input, bottle)
 	driven, mounted = os.clock(), car.spec ~= nil and car.spec.animal == true
-	run:frame(dt, car, input, now(), gate, me)
-	Lead.walk, Lead.holds, Lead.burn = run.walk, run.holds, run.burn
-	if run.mode == "linea" or run.mode == "guia" then bottle:rest(60, 1) end -- with a full bottle
+	run:frame(dt, car, input, now(), gate, me, bottle)
+	Lead.walk, Lead.holds, Lead.burn, Lead.race = run.walk, run.holds, run.burn, run.race
+	if run.mode == "linea" or run.mode == "guia" then
+		bottle:rest(60, 1) -- with a full bottle and a cool engine
+		bottle.hot, fresh = nil, bottle.opened
+	end
+	spent = bottle.opened ~= fresh
 end, true)
 
 ---------------------------------------------------------------------
@@ -349,8 +382,8 @@ RunService.PreSimulation:Connect(function(dt)
 
 	-- the lights, also on the screen: big, where the race will be in a moment
 	local racing = run.mode == "corre"
-	local left = racing and -run.time or gate.t - now()
-	if run.mode == "linea" and gate.s == "listos" or racing and greenAt and os.clock() - greenAt < 0.8 then
+	local left = racing and -run.time or gate.t + (run.lane and gate.h and gate.h[run.lane] or 0) - now()
+	if run.mode == "linea" and (gate.s == "listos" or gate.s == "corre") or racing and greenAt and os.clock() - greenAt < 0.8 then
 		local ambers, green = A.lamps(left)
 		screen:lights({ ambers = ambers, green = racing and not run.red, red = run.red == true })
 	else screen:lights(nil) end
@@ -359,7 +392,7 @@ RunService.PreSimulation:Connect(function(dt)
 	local running = gate.s == "corre" or racing
 	local shown = racing and not (greenAt and os.clock() - greenAt < 0.8)
 	if shown then
-		screen:bar({ time = run.time, place = place, of = #marks, marks = marks })
+		screen:bar({ time = run.time, place = place, of = #marks, marks = marks, zone = run.mine and not spent and run.mine.zone or nil })
 		if not mid and run.far > A.LONG * 0.55 then
 			mid = true
 			if #marks > 1 then chat(place == 1 and "arranqueva" or "arranqueatras", 2) end
@@ -370,6 +403,11 @@ RunService.PreSimulation:Connect(function(dt)
 		local near = eye and A.inside(A.AREA, eye.X, eye.Z) and eye.Y < 90
 		screen:bar(near and run.mode == "libre" and left < 0 and { time = -left, marks = marks, of = #marks } or nil)
 	else screen:bar(nil) end
+	screen:pulse(racing and run.race or nil)
+	if racing and run.race and run.race.nitro and not shownNitro and raced <= 3 and next(beaten()) == nil and run.time - run.react > 3.4 then
+		shownNitro = true
+		screen:say("¡NITRO!", touch and "Tócalo UNA vez: se quema solito" or "Shift o N, una sola vez", Screen.BLUE, 1.6)
+	end
 	if running and lead and lead >= A.LONG and not strip.cheered then strip:cheer() end
 	if running and lead and lead < 60 then strip.cheered = nil end
 	strip:update(dt, {

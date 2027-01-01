@@ -1,5 +1,6 @@
 -- The server of the drag races (src/place/ServerScriptService/ArranconesCarrera), run without the game: made-up drivers with phones of
--- their own (the real Shared/Arranque/Run on a dot that runs as fast as we want), slow connections, people who leave, people who cheat.
+-- their own (the real Shared/Arranque/Run on a dot that runs as well as we want), slow connections, people who leave, people who cheat.
+-- How good a driver is stands in `behind`: so many seconds slower than a perfect run of what it drives.
 --   lune run strip_server.luau                  -> what happened and "RESULT: OK"
 --   lune run strip_server.luau crowd [minutes] [seed]   -> only the long one: drivers who do anything at any time
 local fs, luau, serde, process = require("@lune/fs"), require("@lune/luau"), require("@lune/serde"), require("@lune/process")
@@ -9,15 +10,20 @@ local V3, CF = roblox.Vector3, roblox.CFrame
 local CFrameX = setmetatable({ lookAlong = function(p, d) return CF.lookAt(p, p + d) end }, { __index = CF })
 local EAST, FRONT = V3.new(1, 0, 0), 7
 local A = luau.load(fs.readFile(root .. "src/shared/Arrancones.luau"), { debugName = "Arrancones" })()
+local Pace, Mine = require("../../src/shared/Carrera/Pace"), require("./racing").Mine
+local Shared = { Arrancones = A, Carrera = { Pace = Pace, Mine = Mine } }
 local Run = luau.load(fs.readFile(root .. "src/shared/Arranque/Run.luau"), {
-	debugName = "Run", environment = { Vector3 = V3, CFrame = CFrameX, script = { Parent = { Parent = { Arrancones = "Arrancones" } } }, require = function() return A end },
+	debugName = "Run", environment = { Vector3 = V3, CFrame = CFrameX, script = { Parent = { Parent = Shared } }, require = function(what) return what end },
 })()
-local PLAIN = { react = 0.25, quick = 0.5, shifts = {}, shift = 0.1, lift = 0, smoke = 0 } -- (how the made-up drivers run)
+-- how the made-up drivers run: a perfect run, stretched to the time they need
+local PLAIN = { react = 0.25, off = 0, early = 0, nitro = { 0, 1 } }
 local plans = {}
-local function plan(time)
-	plans[time] = plans[time] or A.plan(PLAIN, time)
-	return plans[time]
+local function plan(top)
+	plans[top] = plans[top] or Pace.plan(Pace.CARS, Pace.strength({ MaxSpeed = top, Accel = 28 }), A.LONG, PLAIN, 1)
+	return plans[top]
 end
+local function best(top) return Pace.best(Pace.CARS, Pace.strength({ MaxSpeed = top, Accel = 28 }), A.LONG) end
+local BEST = best(60) -- (what they drive when nothing else is said)
 
 local bad, quiet = 0, false
 local function check(ok, what)
@@ -132,7 +138,9 @@ local function newWorld(o)
 		end,
 	}
 	local services = {
-		Players = W.Players, RunService = { Heartbeat = W.Heartbeat }, ReplicatedStorage = { WaitForChild = function(s) return s end, FindFirstChild = function() return {} end }, HttpService = { JSONEncode = function(_, t) return serde.encode("json", t) end },
+		Players = W.Players, RunService = { Heartbeat = W.Heartbeat }, ReplicatedStorage = { WaitForChild = function()
+			return { WaitForChild = function(_, n) return n == "Carrera" and { WaitForChild = function(_, x) return Shared.Carrera[x] end } or Shared[n] end }
+		end, FindFirstChild = function() return {} end }, HttpService = { JSONEncode = function(_, t) return serde.encode("json", t) end },
 		ServerStorage = { FindFirstChild = function(_, n) return functions[n] and { Invoke = function(_, ...) return functions[n](...) end } or nil end },
 		CollectionService = { GetTagged = function(_, t) return tags[t] or {} end, GetInstanceAddedSignal = function() return Signal() end },
 		DataStoreService = { GetDataStore = function(_, n) return store(n) end, GetOrderedDataStore = ordered },
@@ -146,7 +154,7 @@ local function newWorld(o)
 			end,
 			Terrain = { ReadVoxels = function() return { Size = V3.zero }, {} end, WriteVoxels = function() end },
 		}, task = task, Vector3 = V3, CFrame = CFrameX, Region3 = { new = function() return { ExpandToGrid = function(s) return s end } end }, Enum = roblox.Enum,
-		require = function() return A end, warn = function(...) table.insert(W.warns, table.concat({ ... }, " ")) end, print = function() end,
+		require = function(what) return what end, warn = function(...) table.insert(W.warns, table.concat({ ... }, " ")) end, print = function() end,
 		os = { clock = function() return W.clock end, time = function() return 1798761600 + math.floor(W.clock) end },
 		Random = { new = function() return { NextNumber = function(_, a, b) return (a or 0) + ((b or 1) - (a or 0)) * W.random() end, NextInteger = function(_, a, b) return a + math.floor(W.random() * (b - a + 0.999999)) end } end },
 		Instance = { new = function(c)
@@ -178,8 +186,9 @@ local function newWorld(o)
 		p.Character = { FindFirstChildOfClass = function() return hum end, FindFirstChild = function(_, n) return n == "HumanoidRootPart" and rootPart or nil end }
 		-- what it drives: a dot with a seat
 		local function build(key)
-			local m = { Name = key == "Motoneta" and key or "Carro", attributes = { VehicleKey = key ~= "Motoneta" and key or nil, OwnerUserId = p.UserId, IsMoped = true, MaxSpeed = p.top or 60, HalfLength = FRONT } }
+			local m = { Name = key == "Motoneta" and key or "Carro", attributes = { VehicleKey = key ~= "Motoneta" and key or nil, OwnerUserId = p.UserId, IsMoped = true, MaxSpeed = p.top or 60, Accel = 28, HalfLength = FRONT } }
 			function m:GetAttribute(n) return m.attributes[n] end
+			function m:GetAttributes() return table.clone(m.attributes) end
 			function m:IsA(c) return c == "Model" end
 			m.chassis = { Position = V3.zero, CFrame = CF.new() }
 			m.Seat = { Parent = m, CFrame = CF.new(), GetAttribute = function(_, n) return m.attributes[n] end }
@@ -225,21 +234,22 @@ local function newWorld(o)
 				p.last = what
 				if what == "listo" then p:say("listo", e[2])
 				elseif what == "rojo" then p:say("rojo")
-				elseif what == "meta" then p.real = e[2] p:say("meta", e[2], e[3], { p.run.react, p.run.splits[1], p.run.splits[2] })
+				elseif what == "meta" then p.real = e[2] p:say("meta", e[2], e[3], { p.run.react, e[4][1], e[4][2] })
 				elseif what == "fuera" then p:say("fuera")
 				elseif what == "sale" or (what == "suelto" and e[2]) then p:say("sale")
 				elseif what == "verde" then p.opened = W.clock end
 			end
 		end
-		-- time = how long it takes to the other line
-		function p:takes(time) p.plan = plan(time) end
+		-- to the other line it takes that much longer than a perfect run
+		function p:takes(behind) p.behind = behind end
 		function p:frame(dt)
 			if not hum.SeatPart then return end
 			local input = { gas = p.run.mode == "corre" and p.run.time > 0.25 and 1 or 0, brake = p.braking and 1 or 0, hand = 0, steer = 0, nitro = false, trick = false }
 			if p.pressing then input.gas = 1 end
 			p.run:frame(dt, car, input, W.clock, p.gate, p.UserId)
-			if p.run.mode == "corre" and p.plan then
-				local far, speed = A.at(p.plan, p.run.time)
+			if p.run.mode == "corre" then
+				local top = p.model.attributes.MaxSpeed
+				local far, speed = Pace.where(plan(top), p.run.time * plan(top).time / (best(top) + p.behind))
 				if p.slowdown then far, speed = far * p.slowdown, speed * p.slowdown end
 				car.sim.forward = speed
 				go(CFrameX.lookAlong(V3.new(A.START - FRONT + far, 2, A.LANES[p.run.lane or 2]), EAST))
@@ -251,7 +261,7 @@ local function newWorld(o)
 		end
 		table.insert(W.Players.list, p)
 		W.Players.PlayerAdded:Fire(p)
-		p:takes(p.time or 10)
+		p:takes(p.behind or 1)
 		return p
 	end
 	function W.gone(p)
@@ -290,15 +300,24 @@ if only ~= "crowd" then
 	print("alone: a rival of the house comes")
 	do
 		local W = newWorld()
-		local p = W.player({ name = "Eze", time = 11 })
+		local p = W.player({ name = "Eze", behind = 1 })
 		check(W.state.s == "libre" and W.bujias ~= nil and string.find(W.says(0), "QUIÉN SE AVIENTA", 1, true) ~= nil and W.says(2) == "CARRIL 2", "nobody there: the boards invite")
 		p:ride(2)
 		check(W.till(function() return W.state.s == "espera" end, 3) ~= nil, "somebody drives up to the line in lane 2")
 		check(W.state.c[2] == p.UserId, "the lane is theirs")
 		W.step(0.1) W.step(0.1)
-		check(W.state.r and W.state.r.id == 1 and W.state.r.c == 3 and near(W.state.r.t, A.RIVALS[1].time, 0.11), "Doña Chelo comes into lane 3, today " .. tostring(W.state.r and W.state.r.t))
+		local r = W.state.r
+		check(r and r.id == 1 and r.c == 3 and r.t > BEST + 1.5 and r.t < BEST + 2.7, string.format("Doña Chelo comes into lane 3 and needs %.3f s today; a perfect run: %.3f", r and r.t or 0, BEST))
+		check(table.concat(r.k, " ") == table.concat(W.state.k[2], " ") and r.k[1] == 60 and r.k[2] == 28 and W.state.k[1] == 0 and W.state.h == nil, "as strong as my car: " .. table.concat(r.k, " "))
+		check(near(Pace.rival(A, A.rival(1, "Mochis"), r.k, r.q).time, r.t, 0.001), "every phone works out the same run from that")
+		-- the garage is late with the upgrades
+		p.model.attributes.MaxSpeed = 72
+		W.pass(0.3)
+		check(W.state.r.k[1] == 72 and W.state.k[2][1] == 72 and W.state.r.t < r.t - 1, "a better engine a moment later: the rival has it too")
+		p.model.attributes.MaxSpeed = 60
+		W.pass(0.3)
 		local waited = W.till(function() return W.state.s == "listos" end, 20)
-		check(near(waited, 4, 0.4), string.format("the lights wait %.1f s for others", waited or -1))
+		check(near(waited, 3.4, 0.4), string.format("the lights wait %.1f s for others", waited or -1))
 		check(#W.clips == 1 and W.clips[1] == p, "the clip starts")
 		local hold = W.state.t - W.clock
 		check(hold > A.HOLD[1] + 0.3 and hold < A.HOLD[2] + 0.7, string.format("green comes %.2f s later", hold))
@@ -307,15 +326,15 @@ if only ~= "crowd" then
 		check(W.till(function() return p.run.mode == "corre" end, 6) ~= nil and near(p.opened, green, 0.05), "green for me when it is green")
 		check(W.till(function() return p.run.mode == "frena" end, 30) ~= nil, "over the line")
 		W.pass(0.3)
-		check(string.match(W.says(2), "^CARRIL 2\n10%.9%d%d  %d+ km/h$") ~= nil or string.match(W.says(2), "^CARRIL 2\n11%.0%d%d  %d+ km/h$") ~= nil, "its time over its lane at once: " .. (string.gsub(W.says(2), "\n", " / ")))
+		check(near(tonumber(string.match(W.says(2), "^CARRIL 2\n(%d+%.%d%d%d)  %d+ km/h$")), BEST + 1, 0.03), "its time over its lane at once: " .. (string.gsub(W.says(2), "\n", " / ")))
 		check(W.till(function() return #p.results == 1 end, 30) ~= nil, "a result arrives")
-		local r = p.results[1]
-		check(r.gano and r.lugar == 1 and r.de == 2 and near(r.yo.t, 11, 0.02), string.format("won in %.3f s", r.yo.t or 0))
+		r = p.results[1]
+		check(r.gano and r.lugar == 1 and r.de == 2 and near(r.yo.t, BEST + 1, 0.03), string.format("won in %.3f s", r.yo.t or 0))
 		check(r.contra.nombre == "La Pulga" and r.carros ~= nil and not r.foto and r.rival == 1, "by " .. tostring(r.carros) .. " over " .. tostring(r.contra.nombre))
-		check(near(r.yo.react, 0.26, 0.05) and r.yo.react < r.yo.pies and r.yo.pies < r.yo.mitad and r.yo.mitad < r.yo.t and r.contra.react == 0.48 and r.contra.pies < r.contra.mitad and r.contra.mitad < r.contra.t and r.contra.v > 30,
-			string.format("the slip: %.3f %.3f %.3f %.3f at %.0f, the other one %.3f %.3f %.3f %.3f at %.0f", r.yo.react or -1, r.yo.pies or -1, r.yo.mitad or -1, r.yo.t, r.yo.v, r.contra.react, r.contra.pies, r.contra.mitad, r.contra.t, r.contra.v))
+		check(near(r.yo.react, 0.26, 0.05) and near(r.yo.react + r.yo.cambios + r.yo.nitro, r.yo.t - BEST, 0.01) and r.contra.react == A.RIVALS[1].drive.react and near(r.contra.react + r.contra.cambios + r.contra.nitro, r.contra.t - BEST, 0.01) and r.contra.v > 30,
+			string.format("the slip: start %.3f, changes %.3f, nitro %.3f = %.3f at %.0f, the other one %.3f %.3f %.3f = %.3f at %.0f", r.yo.react or -1, r.yo.cambios or -1, r.yo.nitro or -1, r.yo.t, r.yo.v, r.contra.react, r.contra.cambios, r.contra.nitro, r.contra.t, r.contra.v))
 		check(r.premio == 150 and r.primera and p.feria == 150, "$150, once")
-		check(p.attributes.ArranconesVencidos == "pulga" and near(p.attributes.ArranconesMejor, 11, 0.02) and r.sigue == 2 and not r.todos, "Don Toño is next")
+		check(p.attributes.ArranconesVencidos == "pulga" and near(p.attributes.ArranconesMejor, BEST + 1, 0.03) and r.sigue == 2 and not r.todos, "Don Toño is next")
 		check(W.paid[#W.paid].d.gano and W.paid[#W.paid].d.juego == "arrancon" and W.paid[#W.paid].n == 0, "the chat hears about it, and no money twice")
 		check(string.find(W.says(0), "ÚLTIMA CARRERA\n1°  Eze  1", 1, true) ~= nil and string.find(W.says(0), "2°  La Pulga  1", 1, true) ~= nil and string.find(W.says(3), "km/h", 1, true) ~= nil, "the big board: " .. (string.gsub(W.says(0), "\n", " / ")))
 		W.pass(0.3)
@@ -331,7 +350,7 @@ if only ~= "crowd" then
 		check(string.find(W.says(0), "LOS MÁS RÁPIDOS DE LA SEMANA\n1°  Eze  1", 1, true) ~= nil, "after a while the best of the week: " .. (string.gsub(W.says(0), "\n", " / ")))
 
 		-- loses against the next one
-		p:takes(13)
+		p:takes(3)
 		p.run.cool = 0
 		p:ride(1)
 		W.pass(3)
@@ -339,16 +358,16 @@ if only ~= "crowd" then
 		check(W.till(function() return #p.results == 2 end, 40) ~= nil, "again")
 		r = p.results[2]
 		check(not r.gano and r.lugar == 2 and r.contra.nombre == "La Cafetera" and not r.premio and p.feria == 150 and r.sigue == 2, "La Cafetera wins: no money, the same one again")
-		check(r.mejor and near(r.mejor, 11, 0.02) and not r.record, "the best time stays")
+		check(r.mejor and near(r.mejor, BEST + 1, 0.03) and not r.record, "the best time stays")
 
 		-- REVANCHA
 		local from = W.clock
-		p:takes(11)
+		p:takes(1)
 		p:say("otra")
 		check(W.till(function() return p.run.mode == "linea" end, 6) ~= nil and W.clock - from < 1.5, string.format("REVANCHA: back on the line after %.1f s", W.clock - from))
 		check(W.till(function() return #p.results == 3 end, 40) ~= nil and p.results[3].gano and p.results[3].premio == 200 and p.feria == 350, "and this time it pays $200")
 		-- all the others
-		p:takes(5)
+		p:takes(0.12)
 		for i, prize in { 250, 400, 600, 900, 1500 } do
 			W.pass(0.5)
 			p:say("otra")
@@ -358,7 +377,7 @@ if only ~= "crowd" then
 		end
 		check(r.contra.nombre == "Texas Tornado", "the star for somebody from Los Mochis")
 		check(p.feria == 4000, "altogether $" .. p.feria)
-		-- and now it is a game like the others, against somebody about as fast
+		-- and now it is a game like the others, against one of the last three
 		for i = 1, 10 do
 			W.pass(0.5)
 			p:say("otra")
@@ -366,13 +385,10 @@ if only ~= "crowd" then
 		end
 		r = p.results[18]
 		check(r ~= nil and r.todos and p.feria == 4600 and r.premio == 0 and r.queda == 0, "beaten them all: $" .. p.feria - 4000 .. " more today, then nothing")
-		local seen = {}
-		for i = 9, 18 do seen[p.results[i].contra.nombre] = true end
-		local only2 = true
-		for name in seen do if name ~= "Texas Tornado" and name ~= "El Alacrán" then only2 = false end end
-		check(only2, "only the ones who are about as fast come")
-		-- the same driver on a slow motorcycle: somebody else comes
-		p:takes(11.5)
+		local seen, least = {}, 99
+		for i = 9, 18 do seen[p.results[i].contra.nombre] = true least = math.min(least, p.results[i].rival) end
+		check(least >= #A.RIVALS - 2, "only the hard ones come")
+		-- the same driver on a slow motorcycle: the rival gets one like that
 		p:off()
 		p.top = 48
 		p.run.cool = 0
@@ -380,14 +396,15 @@ if only ~= "crowd" then
 		p.car.sim.forward = 10
 		W.till(W.free, 10)
 		W.till(function() return #p.results == 19 end, 50)
-		check(p.results[19] and A.RIVALS[p.results[19].rival].time > 10, "on a motorcycle somebody slower: " .. tostring(p.results[19] and p.results[19].contra.nombre))
+		r = p.results[19]
+		check(r and r.contra.t > best(48) and r.contra.t < best(48) + 1.2 and near(r.yo.t, best(48) + 0.12, 0.03), string.format("on a motorcycle the other one is as slow: %.2f against %.2f", r and r.yo.t or 0, r and r.contra.t or 0))
 		check(#W.warns == 0, "no warnings " .. table.concat(W.warns, " | "))
 	end
 
 	print("somebody from McAllen meets the other star")
 	do
-		local W = newWorld({ saved = { DeCeroAStreamer_Arrancones_v1 = { u_500 = serde.encode("json", { won = { pulga = true, cafetera = true, bala = true, consentida = true, caprichito = true, alacran = true }, best = 5.6, races = 9, wins = 6 }) } }, slow = 2, first = 499 })
-		local p = W.player({ origin = "McAllen", time = 5 })
+		local W = newWorld({ saved = { DeCeroAStreamer_Arrancones_v1 = { u_500 = serde.encode("json", { won = { pulga = true }, duelo = { pulga = true, cafetera = true, bala = true, consentida = true, caprichito = true, alacran = true }, best = 50, races = 9, wins = 6 }) } }, slow = 2, first = 499 })
+		local p = W.player({ origin = "McAllen", behind = 0.12 })
 		W.pass(3)
 		p:ride(4)
 		W.till(function() return #p.results == 1 end, 40)
@@ -395,13 +412,27 @@ if only ~= "crowd" then
 		check(r and r.contra.nombre == "La Chuparrosa" and r.premio == 1500 and r.todos and r.record, "La Chuparrosa, $1500, what was beaten before counts")
 		W.pass(3)
 		local s = serde.decode("json", W.saved.DeCeroAStreamer_Arrancones_v1.u_500)
-		check(s.won.estrella and s.won.pulga and s.races == 10 and s.wins == 7, "kept: everything that was won")
+		check(s.duelo.estrella and s.duelo.pulga and s.won.pulga and not s.won.estrella and s.races == 10 and s.wins == 7, "kept: everything that was won")
+	end
+
+	print("somebody who had beaten them all before the races were fair")
+	do
+		local W = newWorld({ saved = { DeCeroAStreamer_Arrancones_v1 = { u_600 = serde.encode("json", { won = { pulga = true, cafetera = true, bala = true, consentida = true, caprichito = true, alacran = true, estrella = true }, best = 4.1, races = 30, wins = 20 }) } }, first = 599 })
+		local p = W.player({ behind = 1 })
+		W.pass(0.5)
+		check(p.attributes.ArranconesVencidos == "" and p.attributes.ArranconesMejor == 4.1, "starts the list again, the best time stays")
+		p:ride(2)
+		W.till(function() return #p.results == 1 end, 40)
+		check(p.results[1].contra.nombre == "La Pulga" and p.results[1].premio == 150, "La Pulga pays again")
+		W.pass(1)
+		local s = serde.decode("json", W.saved.DeCeroAStreamer_Arrancones_v1.u_600)
+		check(s.won.estrella and s.won.alacran and s.duelo.pulga and not s.duelo.estrella and s.races == 31 and s.best == 4.1, "nothing is lost of what was there")
 	end
 
 	print("the store answers late, or not at all")
 	do
-		local W = newWorld({ saved = { DeCeroAStreamer_Arrancones_v1 = { u_501 = serde.encode("json", { won = { pulga = true }, best = 9, races = 4, wins = 1 }) } }, slow = 60, first = 500 })
-		local p = W.player({ time = 12 })
+		local W = newWorld({ saved = { DeCeroAStreamer_Arrancones_v1 = { u_501 = serde.encode("json", { duelo = { pulga = true }, best = 9, races = 4, wins = 1 }) } }, slow = 60, first = 500 })
+		local p = W.player({ behind = 1 })
 		p:ride(2)
 		W.till(function() return #p.results == 1 end, 40)
 		check(p.results[1].contra.nombre == "La Pulga" and p.results[1].premio == 150, "nobody knows yet what was beaten")
@@ -409,7 +440,7 @@ if only ~= "crowd" then
 		check(p.attributes.ArranconesVencidos == "pulga" and p.attributes.ArranconesMejor == 9, "the old best time is back: " .. tostring(p.attributes.ArranconesMejor))
 		local down = newWorld()
 		down.storeDown = true
-		local q = down.player({ time = 12 })
+		local q = down.player({ behind = 1 })
 		q:ride(2)
 		check(down.till(function() return #q.results == 1 end, 40) ~= nil and q.results[1].gano, "without any store one can race as well")
 	end
@@ -417,13 +448,15 @@ if only ~= "crowd" then
 	print("two drivers, a red light")
 	do
 		local W = newWorld()
-		local a, b = W.player({ name = "Ana", time = 9 }), W.player({ name = "Beto", time = 9.02, lag = 0.3 })
+		local a, b = W.player({ name = "Ana", behind = 0.5 }), W.player({ name = "Beto", behind = 0.52, lag = 0.3 })
 		a:ride(2)
 		W.pass(2)
 		check(W.state.r ~= nil, "a rival of the house is ready")
 		b:ride(3)
 		W.pass(2)
 		check(W.state.r == nil and W.state.c[2] == a.UserId and W.state.c[3] == b.UserId, "it leaves when the second driver comes")
+		W.till(function() return W.state.s == "listos" end, 20)
+		check(W.state.h == nil, "the same car: the same green light")
 		W.till(function() return #a.results == 1 and #b.results == 1 end, 40)
 		local x, y = a.results[1], b.results[1]
 		check(x.gano and not y.gano and x.contra.nombre == "Beto" and y.contra.nombre == "Ana" and x.lugar == 1 and y.lugar == 2 and x.rival == nil, "Ana beats Beto")
@@ -446,17 +479,44 @@ if only ~= "crowd" then
 		check(W.state.e == nil, "the next race starts without it")
 	end
 
+	print("a motorcycle against the fastest car there is")
+	do
+		local W = newWorld()
+		local a, b = W.player({ name = "Ana", behind = 0.4, top = 48 }), W.player({ name = "Beto", behind = 0.6, top = 145 })
+		a:ride(2) b:ride(3)
+		W.till(function() return W.state.s == "listos" end, 20)
+		local first = best(48) - best(145)
+		check(W.state.h and W.state.h[2] == 0 and near(W.state.h[3], first, 0.002), string.format("the car gets its green light %.3f s later", W.state.h and W.state.h[3] or -1))
+		local green = W.state.t
+		W.till(function() return a.run.mode == "corre" end, 10)
+		check(near(a.opened, green, 0.05) and b.run.mode == "linea", "the motorcycle goes")
+		W.till(function() return b.run.mode == "corre" end, 10)
+		check(near(b.opened, green + first, 0.05), "and the car after it")
+		W.till(function() return #a.results == 1 and #b.results == 1 end, 40)
+		local x, y = a.results[1], b.results[1]
+		check(x.gano and x.lugar == 1 and y.lugar == 2 and y.yo.t < x.yo.t - 3, string.format("who drove better wins: %.2f s against %.2f", x.yo.t, y.yo.t))
+		check(string.find(W.says(0), "1°  Ana", 1, true) ~= nil and x.contra.nombre == "Beto" and x.carros ~= nil, "Ana by " .. tostring(x.carros))
+		-- the other way around
+		b:takes(0.1)
+		W.till(W.free, 10)
+		a.run.cool, b.run.cool = 0, 0
+		a:ride(2) b:ride(3)
+		W.till(function() return #a.results == 2 and #b.results == 2 end, 60)
+		check(b.results[2].gano and not a.results[2].gano, "and when the car is driven better, the car")
+		check(#W.warns == 0, "no warnings " .. table.concat(W.warns, " | "))
+	end
+
 	print("all four lanes, and one too many")
 	do
 		local W = newWorld()
 		local drivers = {}
 		for i = 1, 4 do
-			drivers[i] = W.player({ time = 8 + i * 0.5, lag = 0.03 * i })
+			drivers[i] = W.player({ behind = i * 0.5, lag = 0.03 * i })
 			drivers[i]:ride(i)
 			W.pass(0.3)
 		end
 		W.pass(1.6)
-		local late = W.player({ time = 7 })
+		local late = W.player({ behind = 0.5 })
 		late:mount(CF.new(426, 1.65, 510))
 		W.bujias.Triggered:Fire(late)
 		W.pass(0.3)
@@ -474,7 +534,7 @@ if only ~= "crowd" then
 	print("on foot, to El Bujías")
 	do
 		local W = newWorld()
-		local p = W.player({ time = 12 })
+		local p = W.player({ behind = 1 })
 		W.bujias.Triggered:Fire(p)
 		W.pass(1.2)
 		check(#W.given == 1 and near(W.given[1].cf.Position.X, 451, 0.01) and near(W.given[1].cf.Position.Z, 465, 0.01) and W.given[1].cf.LookVector.X > 0.99, "gets the motorcycle on the line in lane 2, looking down the strip")
@@ -509,7 +569,7 @@ if only ~= "crowd" then
 	print("changing one's mind, getting out, leaving the game")
 	do
 		local W = newWorld()
-		local p = W.player({ time = 10 })
+		local p = W.player({ behind = 1 })
 		p:ride(2)
 		W.pass(2.5)
 		p.braking = true
@@ -537,7 +597,7 @@ if only ~= "crowd" then
 		W.pass(3)
 		W.gone(p)
 		check(W.till(W.free, 8) ~= nil, "gone in the middle of the race: the line is free again")
-		local a, b = W.player({ time = 8 }), W.player({ time = 9 })
+		local a, b = W.player({ behind = 0.5 }), W.player({ behind = 1.5 })
 		a:ride(2) b:ride(3)
 		W.till(function() return a.run.mode == "corre" end, 20)
 		W.till(function() return a.run.mode == "frena" end, 20)
@@ -551,7 +611,7 @@ if only ~= "crowd" then
 	print("somebody who never arrives, somebody slow")
 	do
 		local W = newWorld()
-		local a, b = W.player({ time = 8 }), W.player({ time = 9 })
+		local a, b = W.player({ behind = 0.5 }), W.player({ behind = 1.5 })
 		b.slowdown = 0.3
 		a:ride(2) b:ride(3)
 		W.till(function() return a.run.mode == "frena" end, 30)
@@ -561,7 +621,7 @@ if only ~= "crowd" then
 		check(a.results[1].gano and a.results[1].contra == nil and a.results[1].de == 2 and b.results[1] and b.results[1].yo.t == nil, "won, the other one did not arrive")
 		W.pass(40)
 		local c = newWorld()
-		local d = c.player({ time = 10 })
+		local d = c.player({ behind = 1 })
 		d.slowdown = 0.1
 		d:ride(2)
 		check(c.till(function() return #d.results == 1 end, 60) ~= nil and d.results[1].yo.t == nil, "alone and asleep: over after the limit")
@@ -578,7 +638,7 @@ if only ~= "crowd" then
 	print("people who cheat")
 	do
 		local W = newWorld()
-		local p = W.player({ time = 10 })
+		local p = W.player({ behind = 1 })
 		p:mount(CF.new(500, 1.65, 700))
 		p:say("listo", 2)
 		W.pass(0.5)
@@ -597,17 +657,26 @@ if only ~= "crowd" then
 		W.till(function() return p.run.mode == "corre" end, 20)
 		p:say("meta", 6, 60)
 		W.till(function() return #p.results == n + 1 end, 50)
-		check(p.results[n + 1].yo.t == nil and p.feria == 0 or near(p.results[n + 1].yo.t, 10, 0.05), "a time that can't be true: not arrived, or only the real one counts")
+		check(p.results[n + 1].yo.t == nil and p.feria == 0 or near(p.results[n + 1].yo.t, BEST + 1, 0.05), "a time that can't be true: not arrived, or only the real one counts")
+		W.till(W.free, 10)
+		-- at the line, and a little faster than anybody can be with that car
+		p.run.mode, p.run.cool = "libre", 0
+		p:ride(2)
+		W.till(function() return p.run.mode == "corre" and p.run.time > BEST + 0.8 end, 40)
+		p:say("meta", BEST - 0.15, 60)
+		n = #p.results
+		W.till(function() return #p.results == n + 1 end, 20)
+		check(p.results[n + 1].yo.t == nil, "faster than a perfect run: does not count")
 		W.till(W.free, 10)
 		-- at the line, with a time shorter than it was
 		p.run.mode, p.run.cool = "libre", 0
-		p:takes(14)
+		p:takes(8)
 		p:ride(2)
-		W.till(function() return p.run.mode == "corre" and p.run.time > 13.6 end, 40)
-		p:say("meta", 4.5, 60)
+		W.till(function() return p.run.mode == "corre" and p.run.time > BEST + 7.6 end, 40)
+		p:say("meta", BEST + 0.1, 60)
 		n = #p.results
 		W.till(function() return #p.results == n + 1 end, 20)
-		check(p.results[n + 1].yo.t == nil or p.results[n + 1].yo.t > 9.5, "nine seconds too fast counts at most four: " .. tostring(p.results[n + 1].yo.t))
+		check(p.results[n + 1].yo.t and p.results[n + 1].yo.t > BEST + 3.4, "eight seconds too fast counts at most four: " .. tostring(p.results[n + 1].yo.t))
 		W.till(W.free, 10)
 		-- two in the same lane
 		local a, b = W.player({ lag = 0.05 }), W.player({ lag = 0.2 })
@@ -621,9 +690,9 @@ if only ~= "crowd" then
 	print("slow phones, far away")
 	do
 		local W = newWorld()
-		local p = W.player({ time = 12.2, lag = 0.9 })
+		local p = W.player({ behind = 1.2, lag = 0.9 })
 		p:ride(2)
-		check(W.till(function() return #p.results == 1 end, 60) ~= nil and near(p.results[1].yo.t, 12.2, 0.05), "0.9 s each way: the time is right " .. tostring(p.results[1] and p.results[1].yo.t))
+		check(W.till(function() return #p.results == 1 end, 60) ~= nil and near(p.results[1].yo.t, BEST + 1.2, 0.05), "0.9 s each way: the time is right " .. tostring(p.results[1] and p.results[1].yo.t))
 	end
 end
 
@@ -657,6 +726,12 @@ do
 		end
 		check2(s.r == nil or n <= 1, "the rival of the house runs against several")
 		check2(s.r == nil or (s.r.c >= 1 and s.r.c <= 4), "a lane that does not exist")
+		if s.r then for lane, id in s.c do if id ~= 0 then check2(type(s.k[lane]) == "table" and table.concat(s.k[lane], " ") == table.concat(s.r.k, " "), "the rival is not as strong") end end end
+		if s.h and (s.s == "listos" or s.s == "corre") then
+			local least = math.huge
+			for lane, id in s.c do if id ~= 0 then least = math.min(least, s.h[lane]) check2(s.h[lane] >= 0 and s.h[lane] < 12, "a green light after " .. s.h[lane]) end end
+			check2(least == 0 and n > 1, "nobody gets the first green light")
+		end
 		check2(s.s == "libre" or s.s == "espera" or s.s == "foto" or n > 0, "a race without drivers: " .. s.s)
 		lastN = s.n
 	end
@@ -675,7 +750,7 @@ do
 		end
 	end
 	local function new()
-		local p = W.player({ time = math.floor(50 + 70 * math.random()) / 10, lag = 0.02 + 0.4 * math.random() ^ 3, origin = math.random() < 0.5 and "McAllen" or "Mochis" })
+		local p = W.player({ behind = 0.1 + 3 * math.random() ^ 2, top = ({ 48, 62, 78, 122, 145 })[math.random(1, 5)], lag = 0.02 + 0.4 * math.random() ^ 3, origin = math.random() < 0.5 and "McAllen" or "Mochis" })
 		p.seen = {}
 		p.onResult = onResult(p)
 		return p

@@ -18,6 +18,7 @@ local Lead = require(Shared:WaitForChild("Vehicle"):WaitForChild("Lead"))
 local Carrera = Shared:WaitForChild("Carrera")
 local Race = require(Carrera:WaitForChild("Race"))
 local Rival = require(Carrera:WaitForChild("Rival"))
+local Pace = require(Carrera:WaitForChild("Pace"))
 local Grounds = require(Carrera:WaitForChild("Grounds"))
 local Screen = require(Carrera:WaitForChild("Screen"))
 local remote = ReplicatedStorage:WaitForChild("CarrilRemote", 60)
@@ -118,7 +119,11 @@ local function runHouse(dt)
 		end
 	elseif not r and house and not house.ran then return dismiss() end -- somebody else came: it is not needed
 	if not house then return end
-	if r and r.t ~= house.time then house.time, house.plan = r.t, Carril.plan(house.who.style, r.t) end
+	-- as strong as the horse it runs against (r.k), and its luck of today (r.q). It crosses the line exactly when the server says (r.t)
+	if r and r.k and (r.t ~= house.time or r.q ~= house.luck) then
+		house.time, house.luck, house.plan = r.t, r.q, Pace.rival(Carril, house.who, r.k, r.q)
+		house.quick = r.t and r.t > 0 and house.plan.time / r.t or 1
+	end
 	if gate.s == "corre" or gate.s == "listos" then house.t = gate.t end
 	local horse = house.horse
 	if not horse then return end
@@ -126,7 +131,7 @@ local function runHouse(dt)
 	local t = clock()
 	if house.plan and t > 0 then
 		house.ran = true
-		local far, speed, spur = Carril.at(house.plan, t)
+		local far, speed, spur = Pace.where(house.plan, t * house.quick)
 		local x = stall - far
 		-- behind the line it goes on at a trot and leaves
 		if far > Carril.LONG and speed < 12 then
@@ -185,13 +190,21 @@ end
 ---------------------------------------------------------------------
 -- The card
 ---------------------------------------------------------------------
-local TIPS = {
-	"Suelta el gas y písale en cuanto suene la campana: no antes.",
-	"ESPUELAS: aviéntate con ellas al salir y guarda un poco para la raya.",
-	"Lo que le pones a tu moto en Speeding Vibes (motor, turbo, nitro) también es para tu caballo.",
-	"Vete derechito: cada zigzag son varas de más.",
-}
-local tip = 0
+-- where the race was lost: the biggest difference between my numbers and the other one's (against nobody: the biggest loss)
+local function advice(r)
+	if r.falso then return "Salida en falso: suelta ARRE y espera la campana." end
+	local mine, other = r.yo or {}, r.el
+	local worst, most = nil, 0.03
+	for _, what in ipairs({ "react", "ritmo", "espuelas" }) do
+		local d = (mine[what] or 0) - (other and other[what] or 0)
+		if d > most then worst, most = what, d end
+	end
+	local much = string.format("%.2f", most)
+	if worst == "react" then return "La perdiste en la PUERTA (" .. much .. "): ARRE en cuanto suene la campana." end
+	if worst == "ritmo" then return "La perdiste en el PASO (" .. much .. "): ARRE cada que se junten las marcas." end
+	if worst == "espuelas" then return "La perdiste con las ESPUELAS (" .. much .. "): primero agarra el paso, luego úsalas en lo azul." end
+	return "Por nada. Los caballos traían lo mismo: es cosa de montar."
+end
 local function showCard(r)
 	if not r.tiempo then
 		local first = r.filas and r.filas[1]
@@ -222,11 +235,10 @@ local function showCard(r)
 	else out.pay, out.payColor = "TU MEJOR: " .. Carril.clock(r.mejor or r.tiempo), Screen.GREY end
 	if r.gano then
 		out.again = nextOne and not r.todos and "CONTRA " .. string.upper(nextOne.name) or "OTRA CARRERA"
-		out.tip = nextOne and not r.todos and "Sigue " .. nextOne.name .. ": corre en " .. Carril.clock(nextOne.time) .. " y paga $" .. nextOne.prize or "¡Ya les ganaste a todos! Ahora a bajar tu tiempo."
+		out.tip = nextOne and not r.todos and "Sigue " .. nextOne.name .. " ($" .. nextOne.prize .. "). " .. nextOne.weak or "¡Ya les ganaste a todos! Ahora a bajar tu tiempo."
 	else
 		out.again = "REVANCHA"
-		tip = tip % #TIPS + 1
-		out.tip = r.falso and TIPS[1] or TIPS[tip]
+		out.tip = advice(r)
 	end
 	screen:card(out)
 end
@@ -249,9 +261,14 @@ end
 ---------------------------------------------------------------------
 -- What happened to my horse since the last frame
 ---------------------------------------------------------------------
-local early, mid = false, false
+local early, mid, lame = false, false, 0
 local lastTalk = -99
 local touch = UserInputService.TouchEnabled
+local BEAT = touch and "ARRE cada que se junten las marcas" or "W cada que se junten las marcas"
+local raced, fresh, shownSpurs = 0, 0, false -- races since I came here; how often the spurs had been used when I stood in the gate
+local WORDS = {                 -- what the last ARRE was worth
+	perfecto = { "¡PERFECTO!", Screen.GOLD }, bien = { "BIEN", Screen.GREEN }, temprano = { "TEMPRANO", Screen.RED }, tarde = { "TARDE", Screen.RED }, nada = { "¡ARRE!", Screen.RED },
+}
 local function happened()
 	for _, e in ipairs(race:take()) do
 		local what = e[1]
@@ -267,18 +284,35 @@ local function happened()
 					chat("carrilcajon", 3)
 				end
 			end
-			early, mid = false, false
+			early, mid, shownSpurs = false, false, false
 		elseif what == "abre" then
 			grounds:bell()
 			if house then house.mine = nil end
 			screen:say("¡¡ARRANCAN!!", "", Screen.GREEN, 1.1)
+		elseif what == "arranca" then
+			if not early then
+				if e[2] < 0.15 then screen:say("¡QUÉ SALIDA!", "Salió pegado a la campana", Screen.GOLD, 1.1)
+				elseif e[2] > 0.8 then screen:say("¡TE DORMISTE!", "ARRE en cuanto suene la campana", Screen.RED, 1.1) end
+			end
+			raced += 1
+			if raced <= 3 and next(beaten()) == nil then
+				-- somebody who is new here: how it goes
+				task.delay(0.8, function() if race.mode == "corre" then screen:say("AGARRA EL PASO", BEAT, Screen.GOLD, 2.6) end end)
+			end
+		elseif what == "arre" then
+			local w = WORDS[e[2]] or WORDS.bien
+			local many = e[4] or 0
+			screen:verdict(many >= 3 and w[1] .. " ×" .. many or w[1], w[2])
+			if many == 5 then chat("carrilritmo", 2) end
+			lame = (e[2] == "perfecto" or e[2] == "bien") and 0 or lame + 1
+			if lame == 3 then chat("carriltropiezo", 2) end
 		elseif what == "falso" then
 			early = true
 			screen:say("¡SALIDA EN FALSO!", "Se paró de manos: espera la campana", Screen.RED, 1.8)
 			chat("carrilfalso", 2)
 		elseif what == "meta" then
 			if house then house.mine, house.at = e[2], os.clock() end -- (its clock goes on from mine)
-			remote:FireServer("meta", e[2], e[3], early)
+			remote:FireServer("meta", e[2], e[3], early, { race.react, e[4][1], e[4][2] })
 			grounds:click()
 			grounds:cheer()
 			screen:bar(nil)
@@ -317,7 +351,9 @@ local function waiting(dt)
 		screen:say("¡LISTOS!", touch and "Suelta ARRE… y písale cuando suene la campana" or "Espera la campana… ¡y dale gas!", Screen.RED)
 	else
 		local left = math.ceil(gate.t - now())
-		local lines = { who, next(beaten()) == nil and "Campana → " .. (touch and "ARRE" or "gas") .. " → ESPUELAS" or "FRENO = salirte" }
+		local lines = { who, next(beaten()) == nil and "Campana → ARRE, ARRE, ARRE al paso → ESPUELAS" or "FRENO = salirte" }
+		table.insert(lines, 2, "CARRERA PAREJA: todos los caballos con la misma fuerza")
+		if against then table.insert(lines, 3, "👀 " .. against.weak) end
 		screen:say(gate.s == "espera" and left > 0 and left < 20 and "SALIMOS EN " .. left or "CAJÓN " .. (race.lane or ""), lines[math.floor(stood / 2.2) % #lines + 1], Screen.GOLD)
 	end
 end
@@ -325,11 +361,16 @@ end
 ---------------------------------------------------------------------
 -- `vehicle client` asks here before my horse moves
 ---------------------------------------------------------------------
+local spent = false             -- the spurs of this race are in use or used up
 Lead.take(function(dt, car, input, bottle)
 	ridden = os.clock()
-	race:frame(dt, car, input, now(), gate, me)
-	Lead.walk, Lead.holds = race.walk, race.holds
-	if race.mode == "cajon" or race.mode == "guia" then bottle:rest(60, 1) end -- it comes out of the gate rested
+	race:frame(dt, car, input, now(), gate, me, bottle)
+	Lead.walk, Lead.holds, Lead.race = race.walk, race.holds, race.race
+	if race.mode == "cajon" or race.mode == "guia" then
+		bottle:rest(60, 1) -- it comes out of the gate rested
+		fresh = bottle.opened
+	end
+	spent = bottle.opened ~= fresh
 end)
 
 ---------------------------------------------------------------------
@@ -411,7 +452,7 @@ RunService.PreSimulation:Connect(function(dt)
 	local running = gate.s == "corre" or race.mode == "corre"
 	local t = running and (race.mode == "corre" and race.time or now() - gate.t) or nil
 	if race.mode == "corre" then
-		screen:bar({ time = race.time, place = place, of = #marks, marks = marks })
+		screen:bar({ time = race.time, place = place, of = #marks, marks = marks, zone = race.mine and not spent and race.mine.zone or nil })
 		if not mid and race.far > Carril.LONG * 0.5 then
 			mid = true
 			chat(place == 1 and "carrilva" or "carrilatras", 2)
@@ -422,6 +463,11 @@ RunService.PreSimulation:Connect(function(dt)
 		local near = eye and Carril.inside(Carril.AREA, eye.X, eye.Z) and eye.Y < 90
 		screen:bar(near and race.mode == "libre" and t > 0 and { time = t, marks = marks, of = #marks } or nil)
 	else screen:bar(nil) end
+	screen:pulse(race.mode == "corre" and race.race or nil)
+	if race.race and race.race.nitro and not shownSpurs and raced <= 3 and next(beaten()) == nil and race.time - race.react > 3.6 then
+		shownSpurs = true
+		screen:say("¡ESPUELAS!", touch and "Tócalas UNA vez y sigue con ARRE" or "Shift o N, una sola vez", Screen.BLUE, 1.6)
+	end
 	if running and lead and lead >= Carril.LONG and not grounds.cheered then grounds:cheer() end
 	if running and lead and lead < 60 then grounds.cheered = nil end
 	grounds:update(dt, {

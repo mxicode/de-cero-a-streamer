@@ -1,7 +1,7 @@
 --[[
   DE CERO A STREAMER - Strip: the drag strip comes alive (client; src/client/Arrancones uses it)
-  A Carrera/Grounds of another place: how people jump and who is near enough to be seen is the same as at the horse track, the rest
-  is its own. Everything here is this phone's own, and it costs nothing while one is somewhere else in the city.
+  A Carrera/Grounds of another place. Everything here is this phone's own, and it costs nothing while one is somewhere else in the
+  city. The people move by themselves (Shared/Gente): here they only hear what goes on.
 
     local strip = Strip.new()
     strip:update(dt, s)      every frame. s = { now, gate (what the server says), left = seconds until green or nil (below 0: since),
@@ -10,11 +10,10 @@
     strip:cheer()            somebody has reached the line     strip:click()     the camera at the line
     strip:next(rival, won)   whom I run against next: on the boards. won = { [rival id] = true }
 
-  What is what in the map (map-edits/019_arrancones) says a CollectionService tag: ArranconesLuz (Lane, Kind), ArranconesChispa,
-  ArranconesPublico, ArranconesPizarra (Que), ArranconesCoche (Id), ArranconesSonido.
+  What is what in the map (map-edits/019_arrancones) says a CollectionService tag: ArranconesLuz (Lane, Kind), ArranconesPizarra (Que),
+  ArranconesCoche (Id), ArranconesSonido.
 ]]
 local CollectionService = game:GetService("CollectionService")
-local ReplicatedStorage = game:GetService("ReplicatedStorage")
 local Workspace = game:GetService("Workspace")
 
 local Shared = script.Parent.Parent
@@ -22,8 +21,9 @@ local Arrancones = require(Shared.Arrancones)
 local Grounds = require(Shared.Carrera.Grounds)
 local Noise = require(Shared.Carrera.Noise)
 local Car = require(script.Parent.Car)
+local Gente = require(Shared.Gente.Gente)
 
-local Strip = setmetatable({ Tags = { publico = "ArranconesPublico" } }, { __index = Grounds })
+local Strip = setmetatable({}, { __index = Grounds })
 Strip.__index = Strip
 
 local clamp, max, min, sin, abs = math.clamp, math.max, math.min, math.sin, math.abs
@@ -31,6 +31,7 @@ local A = Arrancones
 local BOX = { A.AREA[1] - 300, A.AREA[2] + 300, A.AREA[3] - 300, A.AREA[4] + 300 } -- further away nothing of this happens
 local CROWD = { 500, 1050 }          -- along the strip there are people from here to here (x)
 local MIDDLE = (A.ASPHALT[1] + A.ASPHALT[2]) / 2
+local LINE = Vector3.new(A.START - 6, 3, MIDDLE)
 
 local function ease(a, b, rate, dt) return a + (b - a) * (1 - math.exp(-rate * dt)) end
 -- (string.upper leaves the Spanish letters small)
@@ -57,6 +58,7 @@ end
 function Strip.new()
 	local self = Grounds.new()
 	self.lamps, self.red = {}, {}
+	self.mood = { track = { z = MIDDLE, from = A.START - 10, to = A.FINISH + 20 } }
 	return setmetatable(self, Strip)
 end
 
@@ -159,30 +161,22 @@ function Strip.pose(state, left)
 	end
 	return 1
 end
-function Strip:starter(s)
-	local stands = CollectionService:GetTagged("ArranconesChispa")[1]
-	local folder = ReplicatedStorage:FindFirstChild(Car.Folder)
-	if not stands or not folder then return end
-	if not self.poses then
-		self.poses = {}
-		local at = CFrame.lookAlong(Vector3.new(A.FLAG[1], A.FLOOR + 0.06, A.FLAG[2]), Vector3.new(-1, 0, 0))
-		for i = 1, 5 do
-			local m = folder:FindFirstChild("Chispa" .. i)
-			if not m then self.poses = nil return end
-			local c = m:Clone()
-			for _, p in ipairs(c:GetChildren()) do if p:IsA("BasePart") then p.CFrame = at * p.CFrame end end
-			c.Parent = home()
-			self.poses[i] = c
-		end
-		self.posed = nil
+-- what the people hear of it (Shared/Gente does the rest): how exciting it is, where the first one is, what La Chispa shows,
+-- and for El Bujías whether somebody is on the way to the line (0.5) or has just stopped there (1)
+function Strip:people(dt, s, lead, song)
+	local m, g = self.mood, s.gate
+	local comes, stands = false, false
+	if g.s == "libre" or g.s == "espera" then
+		for lane, id in ipairs(g.c) do if id ~= 0 then if s.up[lane] then stands = true else comes = true end end end
 	end
-	local pose = Strip.pose(s.gate.s, s.left or 0)
-	if self.posed == pose and not s.fresh then return end
-	self.posed = pose
-	for i, m in ipairs(self.poses) do
-		for _, p in ipairs(m:GetChildren()) do if p:IsA("BasePart") then p.LocalTransparencyModifier = i == pose and 0 or 1 end end
-	end
-	for _, p in ipairs(stands:GetChildren()) do if p:IsA("BasePart") then p.LocalTransparencyModifier = 1 end end -- (the one of the map)
+	self.stood = stands and not comes and (self.stood or 0) + dt or 0
+	m.call = comes and 0.5 or stands and self.stood < 1.8 and 1 or 0
+	m.heat = self.heat
+	m.lead = lead and Vector3.new(lead, 3.5, MIDDLE) or nil
+	m.focus = (g.s == "espera" or g.s == "listos") and LINE or nil
+	m.pose = Strip.pose(g.s, s.left or 0)
+	m.song = song and 128 / 60 or nil
+	Gente.mood("pista", m)
 end
 
 ---------------------------------------------------------------------
@@ -211,15 +205,15 @@ function Strip:boards()
 	local star = self.star
 	write("retador", "Nombre", Strip.upper(r.name))
 	write("retador", "Piloto", Strip.upper(r.rider))
-	write("retador", "Tiempo", string.format("%.1f s", r.time) .. (self.won[r.id] and " · YA LE GANASTE" or " · $" .. r.prize))
+	write("retador", "Tiempo", self.won[r.id] and "YA LE GANASTE" or "TIRO PAREJO · $" .. r.prize)
 	for i, q in ipairs(A.RIVALS) do
 		local name = q.star and (i == r.n and star.name or "LA ESTRELLA") or q.name
 		local beat = self.won[q.id]
-		write("retadores", "Fila" .. i, string.format("%d · %s · %.1f s%s", i, Strip.upper(name), q.time, beat and " ✓" or ""), beat and DIM or i == r.n and GOLD or WHITE)
+		write("retadores", "Fila" .. i, string.format("%d · %s · %s", i, Strip.upper(name), beat and "✓" or "$" .. q.prize), beat and DIM or i == r.n and GOLD or WHITE)
 	end
 	if star then
 		write("estrella", "Nombre", "⭐ " .. Strip.upper(star.name))
-		write("estrella", "Piloto", string.format("%s · %.1f s", Strip.upper(star.rider), star.time))
+		write("estrella", "Piloto", Strip.upper(star.rider))
 	end
 end
 function Strip:pits(away)
@@ -292,14 +286,15 @@ function Strip:music(dt, eye, now, racing)
 			end
 		end
 	end
+	return song
 end
 
 ---------------------------------------------------------------------
 function Strip:far()
 	if not self.awake then return end
 	self.awake = false
-	for p, where in pairs(self.homes) do if p.Parent then p.CFrame = where end end
-	self.homes, self.places, self.people, self.lamps = {}, {}, {}, {}
+	self.lamps = {}
+	Gente.mood("pista", nil)
 	if self.noise then
 		for _, name in ipairs({ "murmur", "roar" }) do self.noise[name]:set(0) end
 		for i, s in pairs(self.noise.songs) do
@@ -307,8 +302,6 @@ function Strip:far()
 			self.noise.songs[i] = nil
 		end
 	end
-	for _, m in ipairs(self.poses or {}) do m:Destroy() end
-	self.poses = nil
 end
 
 function Strip:update(dt, s)
@@ -324,22 +317,15 @@ function Strip:update(dt, s)
 	s.fresh = fresh
 	if fresh then
 		self.look = 0
-		self:gather(eye)
 		self:boards()
 		self:pits(s.away)
 	end
 	self:tree(s, fresh)
-	self:starter(s)
 
 	-- how excited they are: the smoke of warm tires alone is worth a shout
 	local goal = running and 0.45 or g.s == "listos" and 0.16 or g.s == "espera" and 0.08 or 0
 	goal = max(goal, 0.5 * (s.smoke or 0))
 	self.heat = self.heat > goal and max(goal, self.heat - dt * (self.heat > 0.9 and 0.16 or 0.3)) or ease(self.heat, goal, 3, dt)
-	self.step += dt
-	if self.step > 0.03 then
-		self:crowd(self.step, running and s.lead or nil)
-		self.step = 0
-	end
 
 	-- the sound of the people goes along with whoever listens
 	local v = self:voices()
@@ -354,7 +340,8 @@ function Strip:update(dt, s)
 		self.yellAt = 4 + 6 * math.random()
 		self:yell(running and 0.9 or self.heat > 0.6 and 1 or 0.55, running or self.heat > 0.6)
 	end
-	self:music(dt, eye, s.now, running or g.s == "listos")
+	local song = self:music(dt, eye, s.now, running or g.s == "listos")
+	self:people(dt, s, running and s.lead or nil, song)
 end
 
 return Strip

@@ -2,13 +2,14 @@
   DE CERO A STREAMER - Race: my own horse, from the stall to the line (client; Shared/Carril has the numbers)
 
     local race = Race.new()
-    race:frame(dt, car, input, now, gate, me)     in every frame, for the horse one rides (see Lead)
+    race:frame(dt, car, input, now, gate, me, bottle)     in every frame, for the horse one rides (see Lead)
         car     a Drive: car.chassis.CFrame, car:place(cframe), car.sim.forward
         input   what the fingers want (as in Physics:step); changed while the gate holds the horse
         now     server time (workspace:GetServerTimeNow())
         gate    what the server says: { s = "libre" | "espera" | "listos" | "corre" | "foto", t = server time of the bell,
-                c = { user id or 0 for each stall } }
+                c = { user id or 0 for each stall }, k = { strength (Pace) or 0 for each stall } }
         me      my user id
+        bottle  how fresh it is for the spurs (Vehicle/Nitro)
     race:put(lane)          straight into that stall (Don Nacho, REVANCHA)
     race:out()              back out of the stall
     race:lost()             not on the horse any more
@@ -18,15 +19,20 @@
                             "sale"    led back out of the stall
     race.lane, race.time    my stall; seconds since the doors opened (this phone's own, exact to a fraction of a frame)
     race.far                studs from the start to my horse's nose
-    race.walk, race.holds   for Lead
+    race.walk, race.holds, race.race   for Lead
+    race.react, race.mine   ARRE how long after the bell; the run itself (Carrera/Mine): from there to the line
     race:take()             what happened since the last call: { { "entra", lane }, { "listo", lane, again }, { "abre" }, { "falso" },
-                            { "meta", seconds, speed }, { "fuera", why }, { "sale", lane }, { "suelto" }, { "ocupado" } }
+                            { "arranca", react }, { "arre", how it was (Pace: said), seconds off, good ones in a row },
+                            { "meta", seconds, speed, { on the way, with the spurs: seconds lost } }, { "fuera", why }, { "sale", lane },
+                            { "suelto" }, { "ocupado" } }
 
   Everybody's time is measured on their own phone, from their own doors to their own nose on the line: a slow connection
   changes nothing. The server only checks whether it can be true.
   No Roblox service in here, so the tests can run a race without the game.
 ]]
 local Carril = require(script.Parent.Parent.Carril)
+local Pace = require(script.Parent.Pace)
+local Mine = require(script.Parent.Mine)
 
 local Race = {}
 Race.__index = Race
@@ -68,6 +74,14 @@ function Race:lead(from, to, seconds, mode)
 	self.mode, self.from, self.to, self.total, self.u, self.at = mode, from, to, seconds, 0, from.Position
 end
 
+-- how strong it is: what the server says (all horses of a race have as much), or else what the horse says itself
+function Race.strength(gate, lane, car)
+	local k = gate.k and gate.k[lane]
+	if type(k) == "table" then return k end
+	local m = car.model
+	return Pace.strength(m and m:GetAttributes() or {}, car.spec and { speed = car.spec.maxSpeed })
+end
+
 function Race:put(lane)
 	self.lane, self.mode, self.fresh, self.pressed, self.back, self.asked = lane, "cajon", true, false, 0, 0
 	self.from, self.to, self.sure = nil, stall(lane), false
@@ -100,8 +114,8 @@ local function entering(pos, look, speed)
 	return Carril.laneOf(pos.Z)
 end
 
-function Race:frame(dt, car, input, now, gate, me)
-	self.walk, self.holds = nil, false
+function Race:frame(dt, car, input, now, gate, me, bottle)
+	self.walk, self.holds, self.race = nil, false, nil
 	local cf = car.chassis.CFrame
 	local pos, look = cf.Position, cf.LookVector
 	local speed = car.sim.forward or 0
@@ -178,7 +192,7 @@ function Race:frame(dt, car, input, now, gate, me)
 		end
 		if mine and (gate.s == "listos" or gate.s == "corre") and gate.t and now >= gate.t then
 			-- the doors fly open
-			self.sure, self.mode, self.time, self.last, self.step = false, "corre", 0, nose, 0
+			self.sure, self.mode, self.time, self.last, self.step, self.react, self.mine = false, "corre", 0, nose, 0, nil, nil
 			self.early = pressed and self.pressed and Carril.EARLY or 0
 			self:tell("abre", self.lane)
 			if self.early > 0 then self:tell("falso") end
@@ -200,7 +214,7 @@ function Race:frame(dt, car, input, now, gate, me)
 			local part = self.last > nose and clamp((self.last - Carril.FINISH) / (self.last - nose), 0, 1) or 1
 			local took = self.time - self.step * (1 - part)
 			self.mode, self.stay, self.lane = "frena", 0, nil
-			self:tell("meta", took, abs(speed))
+			self:tell("meta", took, abs(speed), self.mine and { self.mine:lost(took, self.react) } or {})
 		elseif self.time > Carril.LIMIT then
 			self:tell("fuera", "tarde")
 			return self:free()
@@ -216,6 +230,18 @@ function Race:frame(dt, car, input, now, gate, me)
 				self.holds = true
 				still(input)
 				input.trick = true
+				return
+			elseif not self.react and pressed then
+				self.react = self.time - dt -- (`time` is one step further already)
+				self.mine = Mine.new(Pace.HORSES, Race.strength(gate, self.lane, car), Carril.LONG, "ARRE")
+				self:tell("arranca", self.react)
+			end
+			input.trick = false -- (nobody jumps in a race)
+			if self.mine then
+				self.mine:frame(dt, self.far, speed, input, bottle)
+				self.race = self.mine.call
+				local news = self.mine.news
+				if news then self:tell("arre", news[1], news[2], news[3]) end
 			end
 			return
 		end
