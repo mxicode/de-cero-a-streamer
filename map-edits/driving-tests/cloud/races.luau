@@ -1,7 +1,7 @@
 -- The horse races in Roblox's own engine, on the real track, with the real gate, the real horse, the complete client and the
 -- race's own server and client scripts: into the gate, the bell, 200 varas, slowing down, the horse of the house next to one,
 -- Don Nacho, REVANCHA, the walk back. (The server alone, with many riders, runs without the game: ../race_server.luau.)
---   pack.py races.luau [WHAT=ride,times,spurs,nacho,wheels,walls,pose] [KIND=1..5 for times] [AT=stall,0.3,3 for pose]
+--   pack.py races.luau [WHAT=ride,times,spurs,nacho,wheels,walls,pose] [KIND=1..5 for times] [AT=stall,0.3,3 or corral1,corral15 for pose]
 local WHAT = string.split(OPT.WHAT or "ride,nacho,wheels,walls", ",")
 local function on(name) return table.find(WHAT, name) ~= nil end
 local me, MOCK = World.me, World.mock
@@ -308,51 +308,56 @@ if on("pose") then
 	-- where every piece of the two horses is at some moments of a race, to draw it: POSE <name> <json>
 	local Http = game:GetService("HttpService")
 	local moments = string.split(OPT.AT or "stall,2.5,8", ",")
-	local function write(name)
+	local function joints(out, m, kind) -- (nothing steps the joints in here: a piece is where its chain of joints puts it)
+		local at = { [m.Chassis] = m.Chassis.CFrame }
+		local list = {}
+		for _, j in m:GetDescendants() do if (j:IsA("Motor6D") or j:IsA("Weld") or j:IsA("WeldConstraint")) and j.Part0 and j.Part1 then table.insert(list, j) end end
+		for _ = 1, 8 do
+			for _, j in list do
+				if j:IsA("WeldConstraint") then
+					if at[j.Part0] and not at[j.Part1] then at[j.Part1] = at[j.Part0] * j.Part0.CFrame:ToObjectSpace(j.Part1.CFrame) elseif at[j.Part1] and not at[j.Part0] then at[j.Part0] = at[j.Part1] * j.Part1.CFrame:ToObjectSpace(j.Part0.CFrame) end
+				elseif at[j.Part0] and not at[j.Part1] then
+					at[j.Part1] = at[j.Part0] * j.C0 * (j:IsA("Motor6D") and j.Transform or CFrame.identity) * j.C1:Inverse()
+				end
+			end
+		end
+		for p, cf in at do if p.Transparency < 1 then table.insert(out, { kind = kind, name = p.Name, cf = { cf:GetComponents() }, color = p.Color:ToHex(), within = p.Parent.Name }) end end
+	end
+	local function write(name, out)
+		print("POSE " .. name .. " " .. Http:JSONEncode({ camera = { cam.CFrame:GetComponents() }, fov = cam.FieldOfView, parts = out }))
+	end
+	local function everything()
 		local out = {}
-		local function add(m, kind)
-			for _, p in m:GetDescendants() do
-				if p:IsA("BasePart") and p.Transparency < 1 then
-					local cf = p.CFrame
-					if kind == "own" or kind == "rival" then
-						-- (nothing steps the joints in here: a piece is where its chain of joints puts it)
-						cf = nil
-					end
-					table.insert(out, { kind = kind, name = p.Name, path = p:GetFullName(), cf = cf and { cf:GetComponents() }, color = p.Color:ToHex() })
-				end
-			end
-		end
-		local function joints(m, kind)
-			local at = { [m.Chassis] = m.Chassis.CFrame }
-			local list = {}
-			for _, j in m:GetDescendants() do if (j:IsA("Motor6D") or j:IsA("Weld") or j:IsA("WeldConstraint")) and j.Part0 and j.Part1 then table.insert(list, j) end end
-			for _ = 1, 8 do
-				for _, j in list do
-					if j:IsA("WeldConstraint") then
-						if at[j.Part0] and not at[j.Part1] then at[j.Part1] = at[j.Part0] * j.Part0.CFrame:ToObjectSpace(j.Part1.CFrame) elseif at[j.Part1] and not at[j.Part0] then at[j.Part0] = at[j.Part1] * j.Part1.CFrame:ToObjectSpace(j.Part0.CFrame) end
-					elseif at[j.Part0] and not at[j.Part1] then
-						at[j.Part1] = at[j.Part0] * j.C0 * (j:IsA("Motor6D") and j.Transform or CFrame.identity) * j.C1:Inverse()
-					end
-				end
-			end
-			for p, cf in at do if p.Transparency < 1 then table.insert(out, { kind = kind, name = p.Name, cf = { cf:GetComponents() }, color = p.Color:ToHex(), within = p.Parent.Name }) end end
-		end
-		joints(model, "own")
+		joints(out, model, "own")
 		local h = mine.house()
-		if h and h.horse then joints(h.horse.model, "rival") end
+		if h and h.horse then joints(out, h.horse.model, "rival") end
 		for _, m in game:GetService("CollectionService"):GetTagged("CarrilPuerta") do
 			for _, p in m:GetChildren() do if p:IsA("BasePart") then table.insert(out, { kind = "door", name = p.Name, cf = { p.CFrame:GetComponents() }, color = p.Color:ToHex(), lane = m:GetAttribute("Cajon"), side = m:GetAttribute("Lado") }) end end
 		end
-		local c = cam.CFrame
-		print("POSE " .. name .. " " .. Http:JSONEncode({ camera = { c:GetComponents() }, fov = cam.FieldOfView, parts = out }))
+		return out
 	end
-	ride(850, 663)
 	local done = {}
+	-- corral<seconds>: the next rival in the paddock, seen from the fence
+	for _, m in moments do
+		local after = tonumber(string.match(m, "^corral([%d%.]+)$"))
+		if after then
+			if not done.corral then ride(144, 484) done.corral = 0 end
+			while done.corral < after do step(1 / 60) done.corral += 1 / 60 end
+			local walker = mine.grounds.walker
+			if check(walker ~= nil, "nobody walks in the paddock") then
+				local out = {}
+				joints(out, walker.model, "rival")
+				write(m, out)
+			end
+		end
+	end
+	if done.corral then print(bad == 0 and "RESULT: OK" or "RESULT: " .. bad .. " PROBLEMS") return end
+	ride(850, 663)
 	one(3, function(t) return t and (t > 0.25 and 1 or 0) or race.mode == "libre" and race.cool <= 0 and 0.5 or 0, t and t > 0.25 end, function()
 		for _, m in moments do
 			if not done[m] and (m == "stall" and race.mode == "cajon" and mine.gate().s == "listos" or tonumber(m) and race.mode == "corre" and race.time >= tonumber(m)) then
 				done[m] = true
-				write(m)
+				write(m, everything())
 			end
 		end
 	end)
