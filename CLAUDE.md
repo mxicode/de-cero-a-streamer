@@ -93,7 +93,15 @@ Test place for dry runs: `78689508614588` (same universe). Full commands: `map-e
 - What is written for vehicles has to make sense on a horse too: no tires, lamps, engine or exhaust; the chat has its own words for it (`rides` in `StreamHUDv2`; `screen/check.sh chat`). Its own jump pays nothing, only what a ramp or a hill adds.
 - A horse or motorcycle that is called comes out only where there is room, never half inside a hill (`spawnFor` in `vehicleServer`; test `cloud/spawn.luau`).
 - **Map and scripts belong together**: 194 is the map with the horses and the old scripts, 195 lacks the last fix: publish neither. The last version without the horse is 193; going back = 193 with the `src/` of commit `62cfcf0`.
-- Ideas to offer, nothing decided: races on the horse track that already stands in Los Mochis (no bets), its stable, saddles at Botas El Charro, the new model for the 16 simple block horses there.
+- Ideas to offer, nothing decided: the stable as the place where one gets the horse, saddles at Botas El Charro.
+
+## The horse track and its races (edit 018, saved as version 198, not published yet)
+- Eze, 2026-12-31: "Starting from version 196, make the horse track longer so it can host horse races like the arrancones. Use the side land for the longer track. Make it as close to a professional horse track as possible, but with a Mexican, callejera, clandestine mix." What stands where, the rules, the rivals, measured times, checks: `map-edits/018_horse_track/README.md`.
+- **Carril Los Mochis**, south of the drag strip: 200 varas (603 studs), six stalls, from the gate (x 817) west to the line (x 214). One comes in through the gate of the old horse compound at the street (x 190) and under the arch. All measures, rivals and times: `src/shared/Carril.luau`; the map edit, the server (`src/server/Carril`) and the phones (`src/client/Carril`, `src/shared/Carrera/`) read them there. The line of numbers starts with v23.
+- Alone one runs against seven horses of the house, one after the other; several players run against each other. **No bets, no odds, no alcohol.** First win over each rival pays once, more only a little (with the games of the stores at most $600 a day).
+- **The race is decided by what one buys for the horse (= the motorcycle) and by the spurs.** After a change to the motorcycle's speed or nitro run `carril.luau` and `cloud/races.luau WHAT=times`: with nothing bought one has to beat the first three rivals, with everything also the star.
+- **Map and scripts belong together**: 197 is the new map with the old scripts, never publish that one. The last version without the track is 196; going back = 196 with the `src/` of commit `f412c9b`.
+- It is clandestine like the drag strip: hills around it, no sign in the city; the chat tells whoever rides a horse about it. After an edit near it run `cloud/hidden_view.luau` and `cloud/races.luau WHAT=walls`.
 
 ## Open points
 - Limits on some properties in headless execution.

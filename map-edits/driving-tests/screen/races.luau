@@ -93,7 +93,7 @@ function Races.till(s, moment)
 	gas(s)
 	Races.gallop(s, 0.5, 20)
 	if moment == "sale" then return end
-	if moment == "atras" then Races.gallop(s, 1, 24) Races.gallop(s, 1.5, 36) return end -- (three seconds gone, La Chancla is ahead)
+	if moment == "atras" then Races.gallop(s, 1, 14) Races.gallop(s, 1.5, 22) return end -- (three seconds gone, La Chancla is ahead)
 	Races.gallop(s, 7, 46)
 	if moment == "corre" then return end
 	while s.run.mode == "corre" do Races.gallop(s, 0.1, 47) end
