@@ -1,7 +1,7 @@
 -- The horse races in Roblox's own engine, on the real track, with the real gate, the real horse, the complete client and the
--- race's own server and client scripts: into the gate, the bell, 200 varas, slowing down, the horse of the house next to one,
--- Don Nacho, REVANCHA, the walk back. (The server alone, with many riders, runs without the game: ../race_server.luau.)
---   pack.py races.luau [WHAT=ride,times,spurs,nacho,wheels,walls,pose] [KIND=1..5 for times] [AT=stall,0.3,3 or corral1,corral15 for pose]
+-- race's own server and client scripts: into the gate, the bell, 200 varas, the horse of the house next to one, the photo finish from
+-- the sky, Don Nacho, REVANCHA, the walk back. (The server alone, with many riders, runs without the game: ../race_server.luau.)
+--   pack.py races.luau [WHAT=ride,photo,times,spurs,nacho,wheels,walls,pose] [KIND=1..4 for times] [AT=stall,0.3,3,foto or corral1,corral15 for pose; LATE=1.2 = later out of the gate, so the other one is in the picture too]
 local WHAT = string.split(OPT.WHAT or "ride,nacho,wheels,walls", ",")
 local function on(name) return table.find(WHAT, name) ~= nil end
 local me, MOCK = World.me, World.mock
@@ -61,13 +61,15 @@ swap(CLIENT, 'ReplicatedStorage:WaitForChild%("CarrilRemote", 60%)', "MOCK.carri
 swap(CLIENT, 'told:GetAttributeChangedSignal%("Estado"%):Connect%(read%)', "MOCK.readState = read")
 
 World.server()
-if on("times") then World.run("src/place/ServerScriptService/SpeedingVibesGarage.server.luau", game:GetService("ServerScriptService"), {}, "MOCK.garage = { numbers = numbers, vehicles = VEH, items = ITEM }") end
+if on("times") or on("photo") then World.run("src/place/ServerScriptService/SpeedingVibesGarage.server.luau", game:GetService("ServerScriptService"), {}, "MOCK.garage = { numbers = numbers, vehicles = VEH, items = ITEM }") end
 local client = World.client()
 World.run(SERVER, game:GetService("ServerScriptService"), {}, "MOCK.races = { enter = enter, state = function() return race end, data = data }")
-World.run(CLIENT, RS, {}, "MOCK.mine = { race = race, grounds = grounds, screen = screen, house = function() return house end, gate = function() return gate end, black = function() return curtain ~= nil end }")
+World.run(CLIENT, RS, {}, "MOCK.mine = { race = race, grounds = grounds, screen = screen, finish = finish, house = function() return house end, gate = function() return gate end, black = function() return curtain ~= nil end }")
 local Carril = require(RS.Shared.Carril)
 local races, mine = MOCK.races, MOCK.mine
 local race, screen = mine.race, mine.screen
+local stream = World.stream()
+local sky = World.sky(mine.finish, Carril.FINISH, -1)
 
 local spent, worst = 0, 0
 local cam = workspace.CurrentCamera
@@ -113,6 +115,7 @@ end
 -- one race from behind the gate. how(t, race) -> gas, nitro
 local function one(lane, how, each)
 	local r = { held = 0, x = nil, far = 0, side = 0 }
+	sky.start()
 	local opened, before, got = nil, nil, #results
 	local t = 0
 	while t < 75 do
@@ -125,9 +128,10 @@ local function one(lane, how, each)
 		local now = chassis.Position.X - Carril.NOSE
 		if race.mode == "cajon" and was == "cajon" then r.held = math.max(r.held, (chassis.Position - Race_stall(lane)).Magnitude) end
 		if was == "cajon" and race.mode == "corre" then opened = World.clock - 1 / 60 r.speed0 = chassis.AssemblyLinearVelocity.Magnitude end
-		if opened and not r.took and now <= Carril.FINISH then r.took = World.clock - opened - 1 / 60 * (Carril.FINISH - now) / (nose - now) r.fast = chassis.AssemblyLinearVelocity.Magnitude r.side = math.abs(chassis.Position.Z - Carril.LANES[lane]) end
+		if opened and not r.took and now <= Carril.FINISH then r.took = World.clock - opened - 1 / 60 * (Carril.FINISH - now) / (nose - now) r.fast = chassis.AssemblyLinearVelocity.Magnitude r.side = math.abs(chassis.Position.Z - Carril.LANES[lane]) r.best = race.mine and race.mine.best end
+		sky.each()
 		if each then each(t, race) end
-		if r.took and race.mode == "libre" and #results > got and not r.x then r.x = chassis.Position.X end
+		if r.took and race.mode == "libre" and #results > got and not r.x then r.x, r.slow = chassis.Position.X, chassis.AssemblyLinearVelocity.Magnitude end
 		if r.x then break end
 	end
 	r.result = results[got + 1]
@@ -145,8 +149,25 @@ local function hits()
 end
 local function report(name, r)
 	local q = r.result or {}
-	print(string.format("%-26s time %s (really %s) at %s km/h, %s beside its lane, free again at x = %s | %s%s %s | $%s | bumped into %s",
-		name, q.tiempo and f(q.tiempo, 3) or "-", r.took and f(r.took, 3) or "-", r.fast and f(r.fast, 0) or "-", f(r.side), r.x and f(r.x, 0) or "-", q.gano and "won by " or "lost by ", tostring(q.cuerpos), tostring(q.contra), tostring(q.premio), hits()))
+	local y, e = q.yo or {}, q.el or {}
+	print(string.format("%-26s time %s (really %s) at %s km/h, %s beside its lane, free again at x = %s | lost %s at the gate, %s on the way, %s with the spurs; %s: %s %s %s = %s | %s%s | $%s | bumped into %s",
+		name, q.tiempo and f(q.tiempo, 3) or "-", r.took and f(r.took, 3) or "-", r.fast and f(r.fast, 0) or "-", f(r.side), r.x and f(r.x, 0) or "-",
+		f(y.react or 0, 3), f(y.ritmo or 0, 3), f(y.espuelas or 0, 3), tostring(e.nombre), f(e.react or 0, 3), f(e.ritmo or 0, 3), f(e.espuelas or 0, 3), f(e.t or 0, 3),
+		q.gano and "won by " or "lost by ", tostring(q.cuerpos), tostring(q.premio), hits()))
+end
+-- rides into the stall, and then runs like World.racer
+local function racer(o)
+	local play = World.racer(o or {})
+	return function(t)
+		local gas, nitro = play(t)
+		if not t and race.mode == "libre" and race.cool <= 0 then gas = 0.5 end
+		return gas, nitro
+	end
+end
+-- does the time add up?
+local function adds(r)
+	local y = r.result and r.result.yo or {}
+	return near(r.took, (r.best or 0) + (y.react or 0) + (y.ritmo or 9) + (y.espuelas or 9), 0.03)
 end
 
 if on("ride") then
@@ -158,7 +179,7 @@ if on("ride") then
 	-- the camera in the stall, to draw what one sees
 	local said, places, wrong = {}, {}, 0
 	local seen
-	local r = one(3, function(t) return t and (t > 0.25 and 1 or 0) or race.mode == "libre" and race.cool <= 0 and not results[1] and 0.5 or 0, t and t > 0.25 end, function(t)
+	local r = one(3, racer({ react = 0.12, off = 0.03 }), function(t)
 		local text = screen.aviso.Visible and screen.big.Text .. " / " .. screen.small.Text or "-"
 		if said[#said] ~= text then table.insert(said, text) end
 		if race.mode == "cajon" and mine.gate().s == "listos" and not seen then
@@ -187,15 +208,19 @@ if on("ride") then
 			if places[#places] ~= place then table.insert(places, place) end
 		end
 	end)
-	report("no upgrades, spurs held", r)
+	report("ARRE 0.03 s late", r)
 	check(r.result and r.result.tiempo and near(r.result.tiempo, r.took or 0, 0.02), "the time is the real one")
+	check(adds(r), "and adds up: " .. f(r.best or 0, 3) .. " perfect + what was lost")
 	check(wrong == 0 and #places > 0, "the bar says who is ahead: " .. table.concat(places, ", ") .. (wrong > 0 and " (wrong in " .. wrong .. " pictures)" or ""))
 	check(r.held < 0.25, "stands still in the stall (" .. f(r.held, 3) .. ")")
-	check(r.result and r.result.gano and r.result.contra == "La Chancla" and feria == 100 and clips == 1, "beats La Chancla, $100, one clip")
-	check((r.x or 0) > Carril.WEST + 20, "slow again with " .. f((r.x or 0) - Carril.WEST, 0) .. " studs of dirt left")
+	check(r.result and r.result.gano and r.result.el and r.result.el.nombre == "La Chancla" and feria == 100 and clips == 1, "beats La Chancla, $100, one clip")
+	check((r.x or 0) > Carril.WEST + 20 and r.slow < 3, "it stands, with " .. f((r.x or 0) - Carril.WEST, 0) .. " studs of dirt left")
 	for _ = 1, 110 do step(1 / 60) end
-	check(screen.tarjeta.Visible, "the card is up: " .. screen.title.Text .. " | " .. screen.body.times.Text .. " | " .. screen.pay.Text .. " | " .. screen.again.Text .. " | " .. screen.tip.Text)
+	check(screen.tarjeta.Visible, "the card is up: " .. screen.title.Text .. " | " .. screen.pay.Text .. " | " .. screen.again.Text .. " | " .. screen.tip.Text)
 	print("   what stood on the screen: " .. table.concat(said, "  >  "))
+	task.wait(0.1)
+	check(stream.cuts == 1, "the clip was told " .. stream.cuts .. " times to end")
+	print("   the chat was told: " .. table.concat(stream.said, ", "))
 	local h = mine.house()
 	check(h ~= nil and (h.gone or h.x and h.x < Carril.FINISH), "La Chancla trots off at x = " .. tostring(h and h.x and math.floor(h.x)))
 
@@ -210,29 +235,48 @@ if on("ride") then
 	check(not mine.black(), "the curtain is open again")
 	check(not screen.tarjeta.Visible, "the card is gone")
 	local lane = race.lane
-	local r2 = one(lane, function(t) return t and (t > 0.25 and 1 or 0) or 0, false end)
-	report("no upgrades, no spurs", r2)
-	check(r2.result and r2.result.contra == "El Churro", "against El Churro")
+	local r2 = one(lane, World.racer({ react = 0.2, press = false, nitro = false }))
+	report("only holds ARRE, no spurs", r2)
+	check(adds(r2) and r2.result.yo.ritmo > 1.5 and not r2.result.gano, "that loses")
+	check(r2.result and r2.result.el and r2.result.el.nombre == "El Churro", "against El Churro")
 	print(string.format("   the races' own part of a frame: %.2f ms on average, %.1f at worst", spent / World.frames * 1000, worst * 1000))
 end
 
--- how fast one is over the 200 varas with what the garage sells, next to the horses of the house: gas a quarter of a second after
--- the bell, and the spurs never, at once, or later
+local ALL = function() local most = MOCK.garage.items return { Motor = #most.Motor.speed, Turbo = #most.Turbo.accel, Nitro = 2, NitroCasero = 1 } end
+-- the sky view at the end of a race, with the real horses and their riders
+if on("photo") then
+	for i, parts in { {}, ALL() } do
+		print("== the photo finish, " .. (i == 1 and "nothing bought" or "everything bought"))
+		while races.state().s ~= "libre" do step(1 / 30) end
+		ride(850, 663, nil, parts)
+		local r = one(3, racer({ off = tonumber(OPT.OFF) }))
+		report("the photo finish", r)
+		sky.check(check)
+		check((r.x or 0) > Carril.WEST + 20 and r.slow < 3 and r.side < 2, "it stands, with " .. f((r.x or 0) - Carril.WEST, 0) .. " studs of dirt left")
+		step(1 / 60)
+		check((cam.CFrame.Position - chassis.Position).Magnitude < 45 and cam.CFrame.Position.Y < 30, "the camera is behind it again, " .. f((cam.CFrame.Position - chassis.Position).Magnitude, 0) .. " studs away")
+		for _ = 1, 100 do World.pad(0, 0, 1) step(1 / 60) end
+		check(screen.tarjeta.Visible, "and then the card: " .. screen.title.Text .. " | " .. screen.pay.Text .. " | " .. screen.tip.Text)
+	end
+	check(#MOCK.drawing == 1, "nothing of it goes on drawing")
+end
+
+-- how fast one is over the 200 varas with what the garage sells: a perfect ride, and one that only holds ARRE
 if on("times") then
 	print("== times")
-	local most = MOCK.garage.items
-	local KINDS = {
-		{ "nothing bought", {} }, { "spurs 2", { Nitro = 1 } }, { "spurs 3", { Nitro = 2 } }, { "half the garage", { Motor = 1, Turbo = 1, Nitro = 1 } },
-		{ "everything", { Motor = #most.Motor.speed, Turbo = #most.Turbo.accel, Nitro = 2, NitroCasero = 1 } },
-	}
-	local WHEN = { { "no spurs", 99 }, { "at once", 0.25 }, { "after 3 s", 3 }, { "after 6 s", 6 } }
+	local KINDS = { { "nothing bought", {} }, { "motor 1 turbo 1 spurs 2", { Motor = 1, Turbo = 1, Nitro = 1 } }, { "motor 2 turbo 1 spurs 3", { Motor = 2, Turbo = 1, Nitro = 2 } }, { "everything", ALL() } }
 	for i, k in KINDS do
 		if OPT.KIND and tonumber(OPT.KIND) ~= i then continue end
-		for _, w in WHEN do
+		for h, how in { { "", { react = 0.1 } }, { ", only ARRE", { react = 0.1, press = false, nitro = false } } } do
+			while races.state().s ~= "libre" do step(1 / 30) end
 			ride(850, 663, nil, k[2])
-			local r = one(3, function(t) return t and (t > 0.25 and 1 or 0) or race.mode == "libre" and race.cool <= 0 and 0.5 or 0, t and t > w[2] end)
-			report(k[1] .. ", " .. w[1], r)
-			for _ = 1, 60 * 5 do World.pad(0, 0, 0) step(1 / 60) end
+			local r = one(3, racer(how[2]))
+			report(k[1] .. how[1], r)
+			local y = r.result and r.result.yo or {}
+			check(adds(r), string.format("perfect %s, lost %s", f(r.best or 0, 3), f((r.took or 99) - (r.best or 0), 3)))
+			check(h == 2 and (y.ritmo or 0) > 1 or h == 1 and (y.ritmo or 9) + (y.espuelas or 9) < 0.12, h == 2 and "only holding ARRE costs a lot" or "every stride on the beat costs nothing")
+			check((r.x or 0) > Carril.WEST + 20 and r.slow < 3, "it stands, with " .. f((r.x or 0) - Carril.WEST, 0) .. " studs of dirt left")
+			for _ = 1, 30 do World.pad(0, 0, 0) step(1 / 60) end
 		end
 	end
 end
@@ -263,7 +307,7 @@ if on("nacho") then
 	check(race.mode == "cajon", "taken into stall " .. tostring(race.lane) .. " after " .. f(World.clock - at, 1) .. " s")
 	for _ = 1, 90 do World.pad(0, 0, 0) step(1 / 60) end
 	check(not mine.black(), "the curtain opens")
-	local r = one(race.lane or 3, function(t) return t and (t > 0.25 and 1 or 0) or 0, t and t > 0.25 end)
+	local r = one(race.lane or 3, World.racer({}))
 	report("from Don Nacho", r)
 	check(r.result and r.result.tiempo ~= nil, "and runs")
 end
@@ -316,13 +360,19 @@ if on("pose") then
 	-- where every piece of the two horses is at some moments of a race, to draw it: POSE <name> <json>
 	local Http = game:GetService("HttpService")
 	local moments = string.split(OPT.AT or "stall,2.5,8", ",")
-	local function joints(out, m, kind) -- (nothing steps the joints in here: a piece is where its chain of joints puts it)
-		local at = { [m.Chassis] = m.Chassis.CFrame }
+	local function joints(out, m, kind, chassis) -- (nothing steps the joints in here: a piece is where its chain of joints puts it)
+		chassis = chassis or m.Chassis
+		local at = { [chassis] = chassis.CFrame }
 		local list = {}
-		for _, j in m:GetDescendants() do if (j:IsA("Motor6D") or j:IsA("Weld") or j:IsA("WeldConstraint")) and j.Part0 and j.Part1 then table.insert(list, j) end end
-		for _ = 1, 8 do
+		for _, j in m:GetDescendants() do
+			if (j:IsA("Motor6D") or j:IsA("Weld") or j:IsA("WeldConstraint")) and j.Part0 and j.Part1 or j:IsA("AnimationConstraint") and j.Attachment0 and j.Attachment1 then table.insert(list, j) end
+		end
+		for _ = 1, 16 do
 			for _, j in list do
-				if j:IsA("WeldConstraint") then
+				if j:IsA("AnimationConstraint") then -- (an avatar's)
+					local a, b = j.Attachment0, j.Attachment1
+					if at[a.Parent] and not at[b.Parent] then at[b.Parent] = at[a.Parent] * a.CFrame * j.Transform * b.CFrame:Inverse() end
+				elseif j:IsA("WeldConstraint") then
 					if at[j.Part0] and not at[j.Part1] then at[j.Part1] = at[j.Part0] * j.Part0.CFrame:ToObjectSpace(j.Part1.CFrame) elseif at[j.Part1] and not at[j.Part0] then at[j.Part0] = at[j.Part1] * j.Part1.CFrame:ToObjectSpace(j.Part0.CFrame) end
 				elseif at[j.Part0] and not at[j.Part1] then
 					at[j.Part1] = at[j.Part0] * j.C0 * (j:IsA("Motor6D") and j.Transform or CFrame.identity) * j.C1:Inverse()
@@ -379,9 +429,30 @@ if on("pose") then
 		end
 	end
 	if done.corral then print(bad == 0 and "RESULT: OK" or "RESULT: " .. bad .. " PROBLEMS") return end
+	-- foto: the picture from the sky while it stands still, with the copies that are in it
+	local function picture()
+		local out = {}
+		for _, r in mine.finish.plan.order do
+			local list = {}
+			joints(list, r.ghost.model, r.model == model and "own" or "rival", r.ghost.chassis)
+			for _, q in list do
+				if r.model == model and q.within ~= model.Name then -- my avatar
+					local p = r.ghost.model[q.within]:FindFirstChild(q.name, true)
+					q.kind, q.size = "rider", { p.Size.X, p.Size.Y, p.Size.Z }
+				end
+				table.insert(out, q)
+			end
+			print(string.format("   in the picture: %s, lane %d, %s", r.name, r.lane, r.name1.Text .. " " .. r.name2.Text))
+		end
+		return out
+	end
 	ride(850, 663)
-	one(3, function(t) return t and (t > 0.25 and 1 or 0) or race.mode == "libre" and race.cool <= 0 and 0.5 or 0, t and t > 0.25 end, function()
+	one(3, racer({ react = tonumber(OPT.LATE), off = tonumber(OPT.OFF) }), function()
 		for _, m in moments do
+			if m == "foto" and not done.foto and mine.finish.phase == "dicho" then
+				done.foto = true
+				write(m, picture())
+			end
 			if not done[m] and (m == "stall" and race.mode == "cajon" and mine.gate().s == "listos" or tonumber(m) and race.mode == "corre" and race.time >= tonumber(m)) then
 				done[m] = true
 				write(m, everything())

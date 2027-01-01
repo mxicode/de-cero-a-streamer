@@ -88,7 +88,7 @@ function Gui.load()
 		return c
 	end
 	for n in raw do build(n) end
-	for _, n in { "RemoteEvent", "RemoteFunction", "BindableEvent", "BindableFunction", "Part", "Camera", "Model", "Humanoid", "Seat", "Attachment", "Beam", "ProximityPrompt", "IntValue", "Weld", "Animation", "Team" } do
+	for _, n in { "RemoteEvent", "RemoteFunction", "BindableEvent", "BindableFunction", "Part", "Camera", "Model", "Humanoid", "Seat", "Attachment", "Beam", "ProximityPrompt", "IntValue", "Weld", "Animation", "Team", "SpotLight" } do
 		CLASS[n] = { any = true, set = {}, read = {}, events = {}, isa = { [n] = true, Instance = true, BasePart = n == "Part" or n == "Seat" or nil } }
 	end
 end

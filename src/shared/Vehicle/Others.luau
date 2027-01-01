@@ -9,8 +9,8 @@
     others:send(dt, state)                     tells the players nearby what your vehicle is doing (about 10 times a second)
 
   Roblox already sends where each vehicle is. From that, and the small message its driver sends (steering, engine,
-  how much the tires slide), this turns the wheels, moves the suspension, seats the rider of a motorcycle (Rider), and
-  makes the engine and tires sound. Horses run, slide and jump the same way (Horse), and one that waits for its rider
+  how much the tires slide), this turns the wheels, moves the suspension, seats the rider of a motorcycle (Rider) and
+  everybody in a car (Cabin), and makes the engine and tires sound. Horses run, slide and jump the same way (Horse), and one that waits for its rider
   keeps breathing, looks around, swishes its tail and blows now and then.
   Vehicles far away or parked and untouched cost nothing.
 ]]
@@ -22,6 +22,7 @@ local Specs = require(script.Parent.Specs)
 local Ground = require(script.Parent.Ground)
 local Effects = require(script.Parent.Effects)
 local Rider = require(script.Parent.Rider)
+local Cabin = require(script.Parent.Cabin)
 local Horse = require(script.Parent.Horse)
 local Chute = require(script.Parent.Chute)
 
@@ -30,6 +31,7 @@ Others.__index = Others
 
 local FULL, WHEELS_ONLY, HEAR = 130, 360, 190   -- studs: moving arms and rays / just wheels / sound and smoke
 local MOST_SOUNDS = 5
+local SEEN = 220                                -- the people in a car sit as they should this close
 local ALIVE = 90                                -- a horse nobody rides still moves this close; it is heard at two thirds of that
 
 ---------------------------------------------------------------------
@@ -181,6 +183,7 @@ function Others:drop(m)
 	car.changed:Disconnect()
 	if car.fx then car.fx:destroy() end
 	if car.rider then car.rider:free() end
+	if car.cabin then car.cabin:free() end
 	if car.chute then car.chute:destroy() end
 	self.cars[m] = nil
 end
@@ -220,6 +223,16 @@ function Others:car(car, dt)
 	local vel = chassis.AssemblyLinearVelocity
 	local speed = vel.Magnitude
 	local cf = chassis.CFrame * rig.frame
+	-- whoever sits in it, also while it is parked
+	if car.cabin == nil then car.cabin = Cabin.new(car.model, rig) or false end
+	if car.cabin and car.distance < SEEN then
+		local ahead = vel:Dot(cf.LookVector)
+		car.cabin:pose(dt, {
+			steer = car.steer, side = -chassis.AssemblyAngularVelocity:Dot(cf.UpVector) * ahead,
+			push = math.clamp((ahead - (car.ahead or ahead)) / math.max(dt, 0.001), -60, 60),
+		})
+		car.ahead = ahead
+	end
 	-- parked and untouched for a moment: leave it alone
 	if speed > 0.15 or car.driven or not car.rest or (cf.Position - car.rest).Magnitude > 0.01 then
 		car.rest, car.still = cf.Position, 0
