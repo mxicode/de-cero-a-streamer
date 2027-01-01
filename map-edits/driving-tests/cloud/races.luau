@@ -194,7 +194,7 @@ if on("ride") then
 	check(r.result and r.result.gano and r.result.contra == "La Chancla" and feria == 100 and clips == 1, "beats La Chancla, $100, one clip")
 	check((r.x or 0) > Carril.WEST + 20, "slow again with " .. f((r.x or 0) - Carril.WEST, 0) .. " studs of dirt left")
 	for _ = 1, 110 do step(1 / 60) end
-	check(screen.tarjeta.Visible, "the card is up: " .. screen.title.Text .. " | " .. screen.times.Text .. " | " .. screen.pay.Text .. " | " .. screen.again.Text .. " | " .. screen.tip.Text)
+	check(screen.tarjeta.Visible, "the card is up: " .. screen.title.Text .. " | " .. screen.body.times.Text .. " | " .. screen.pay.Text .. " | " .. screen.again.Text .. " | " .. screen.tip.Text)
 	print("   what stood on the screen: " .. table.concat(said, "  >  "))
 	local h = mine.house()
 	check(h ~= nil and (h.gone or h.x and h.x < Carril.FINISH), "La Chancla trots off at x = " .. tostring(h and h.x and math.floor(h.x)))

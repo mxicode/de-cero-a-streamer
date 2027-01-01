@@ -463,8 +463,25 @@ if on("fast") then
 end
 
 if on("pose") then
-	-- where my camera is, to draw what one sees: POSE <name> <camera> <fov> <rival x z look pitch>
+	-- where my camera, my vehicle, its rider, the rival and La Chispa are, to draw what one sees: POSE <moment> <what> ...
 	local kind, lane = OPT.KIND or "Moto", tonumber(OPT.LANE) or 2
+	local function rider(m) -- part by part through the joints that Rider moves
+		local char = me.Character
+		local list, at = {}, { HumanoidRootPart = char.HumanoidRootPart.CFrame }
+		for _, d in char:GetDescendants() do if d:IsA("AnimationConstraint") or d:IsA("Motor6D") then list[d.Name] = d end end
+		local body = { { "Root", "HumanoidRootPart", "LowerTorso" }, { "Waist", "LowerTorso", "UpperTorso" }, { "Neck", "UpperTorso", "Head" } }
+		for _, side in { "Left", "Right" } do
+			for _, j in { { "Shoulder", "UpperTorso", "UpperArm" }, { "Elbow", "UpperArm", "LowerArm" }, { "Wrist", "LowerArm", "Hand" }, { "Hip", "LowerTorso", "UpperLeg" }, { "Knee", "UpperLeg", "LowerLeg" }, { "Ankle", "LowerLeg", "Foot" } } do
+				table.insert(body, { side .. j[1], (string.find(j[2], "Torso") and "" or side) .. j[2], side .. j[3] })
+			end
+		end
+		for _, j in body do
+			local k = list[j[1]]
+			at[j[3]] = at[j[2]] * k.C0 * k.Transform * k.C1:Inverse()
+			local z = char[j[3]].Size
+			print("POSE " .. m .. " rider " .. j[3] .. " " .. table.concat({ at[j[3]]:GetComponents() }, ",") .. " size " .. table.concat({ z.X, z.Y, z.Z }, ","))
+		end
+	end
 	line(kind, lane)
 	local done = {}
 	one(lane, function(t) return roll(t), t and t > 1.6 end, function()
@@ -474,6 +491,7 @@ if on("pose") then
 				local c = house.car
 				print("POSE " .. m .. " camera " .. table.concat({ cam.CFrame:GetComponents() }, ",") .. " fov " .. cam.FieldOfView)
 				print("POSE " .. m .. " me " .. table.concat({ chassis.CFrame:GetComponents() }, ",") .. " half " .. tostring(model:GetAttribute("HalfLength")))
+				rider(m)
 				if c then print("POSE " .. m .. " rival " .. c.rival.car .. " " .. table.concat({ c.chassis.CFrame:GetComponents() }, ",")) end
 				print("POSE " .. m .. " chispa " .. chispa() .. " lights " .. lit(lane) .. " || " .. lit(A.beside(lane)))
 			end
