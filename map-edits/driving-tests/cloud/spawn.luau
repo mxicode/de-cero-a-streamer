@@ -1,6 +1,6 @@
 -- Where does the ride appear when a player calls it? The motorcycle and the horse, called next to hills, rocks, walls and in
 -- the streets, looking four ways. Nothing of it may stand inside a rock, a wall or another thing.
---   pack.py spawn.luau [WHAT=moto,caballo] [SAY=1] [OLD=1]     SAY=1 names every spot with something in it; OLD=1: the way it
+--   pack.py spawn.luau [WHAT=moto,caballo] [SAY=1] [ONLY=Pista] [OLD=1]     SAY=1 names every spot with something in it or where nothing came; OLD=1: the way it
 -- was until version 193, when only walls and things were looked for, not hills (5 to 7 times as many inside the rock)
 local RIDES = { moto = "Moto", caballo = "Caballo" }
 if OPT.OLD == "1" then
@@ -13,7 +13,7 @@ end
 World.server()
 local me = World.me
 local spots = {}
-local function add(where, x, z) table.insert(spots, { where, x, z }) end
+local function add(where, x, z) if not OPT.ONLY or OPT.ONLY == where then table.insert(spots, { where, x, z }) end end
 do -- at the foot of the Cerro and on its slopes, along the sierra, at the dunes, along the rock of the hidden strip
 	local cx, cz = World.at("cerro", 140, 225)
 	for a = 0, 345, 15 do
@@ -22,7 +22,17 @@ do -- at the foot of the Cerro and on its slopes, along the sierra, at the dunes
 	local _, dz = World.at("sierra", 0, 0)
 	for x = -740, -60, 34 do for _, z in { -466, -478, -490 } do add("Sierra", x, z + dz) end end
 	for z = 202, 298, 16 do local x, z2 = World.at("dunes", 490, z) add("Dunas", x, z2) add("Dunas", x + 14, z2) end
-	if World.HIDDEN then for x = 470, 1130, 30 do add("Pista", x, 440) add("Pista", x, 426) end end
+	local crowd = workspace.Map:GetAttribute("ArranconesVivos") -- (edit 019: at z 426 stand pickups now, so beside the return lane)
+	if World.HIDDEN then
+		for x = 470, 1130, 30 do
+			add("Pista", x, 440)
+			if not crowd then add("Pista", x, 426) elseif x >= 560 then add("Pista", x, 408) end
+		end
+	end
+	if crowd then
+		for x = 300, 450, 10 do add("Pits", x, 534) end -- the path one comes in on foot
+		for x = 490, 930, 40 do add("Gradas", x, 527) end -- in front of the stands
+	end
 	-- the streets and the sidewalks in front of the stores
 	for x = -660, -200, 23 do add("McAllen", x, -30) add("McAllen", x, 34) end
 	for x = 260, 700, 23 do add("Mochis", x, -30) add("Mochis", x, 34) end
@@ -50,7 +60,10 @@ for _, what in string.split(OPT.WHAT or "moto,caballo", ",") do
 			MOCK.server.spawnFor(me, what)
 			c.asked += 1
 			local m = MOCK.spawned
-			if not m then continue end
+			if not m then
+				if OPT.SAY == "1" then print(string.format("   %s: nothing came to %.0f, %.1f, %.0f looking %d, on %s", kind, spot[2], ground, spot[3], 90 * turn + 20, hit.Instance:GetFullName())) end
+				continue
+			end
 			c.came += 1
 			local cf, box = m.Chassis.CFrame, m.CuerpoColision
 			local at = cf:ToObjectSpace(box.CFrame).Position
