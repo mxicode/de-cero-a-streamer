@@ -121,12 +121,13 @@ Test place for dry runs: `78689508614588` (same universe). Full commands: `map-e
 - The line of numbers starts with v25.
 - **Map and scripts belong together**: 201 is the new map with the old scripts, never publish that one. The last version without all this is 200; going back = 200 with the `src/` of commit `245718c`.
 
-## Clips: onto the phone, and a big CLIP (scripts only, not uploaded yet, 2027-01-01)
+## Clips: onto the phone, and a big CLIP (scripts only, saved as version 203, not published yet, 2027-01-01)
 - Eze, 2027-01-01: "the clip isn't saving at the end when clicking save / It doesn't download to cellphone / Also when driving it's really hard to hit the small clip button / Is there a way to make a clip button separate where it stands out or maybe a button that comes and goes / Give me your opinion".
 - **Roblox lets no game write into the photos of a phone.** `PromptSaveCapturesToGallery` (all GUARDAR did until 202) only fills Roblox's own gallery in the game's menu. Now `src/shared/Stream/ClipSaver.luau` says what to tap, opens the phone's own share window ("Guardar video") and asks whether the clip is in the photos; if not, it explains the way through Roblox's gallery step by step. It remembers what worked. Which way works can only be seen on Eze's phone: ask.
 - An error while sharing does not mean the clip is gone (until 202 it was thrown away), and a recording Roblox never gives back must not block the next one (`giveUp`).
 - **CLIP while driving on a phone** is big and round, in the column of the gas, always in the same place (`src/shared/Stream/ClipButton.luau`; where: `Clip` in `Ui.plan`). What comes and goes is how loud it is: it beats in gold when something is worth a clip, is see-through while it records, and is away during the photo finish. On foot, on a PC and on a small phone held upright CLIP stays in the EN VIVO panel. No tap cuts a race's clip short.
 - After a change run `screen/check.sh` (`clips`, `places`, `fingers`, `sizes`, `carril`, `arrancones`) and `cloud/screens.luau TOUCH=1`. Recording, sharing and saving for real can only be tried on a phone. The line of numbers starts with v26.
+- The last version without this is 202; going back = 202 with the `src/` of commit `d5a9216`. The map is the same in both.
 - Idea to offer, not decided: the game always keeps the last 30 seconds, so CLIP saves what just happened (costs battery, maybe smoothness).
 
 ## Open points
