@@ -130,13 +130,14 @@ Test place for dry runs: `78689508614588` (same universe). Full commands: `map-e
 - The last version without this is 202; going back = 202 with the `src/` of commit `d5a9216`. The map is the same in both.
 - Idea to offer, not decided: the game always keeps the last 30 seconds, so CLIP saves what just happened (costs battery, maybe smoothness).
 
-## GUARDAR = one tap, and AUTO-GUARDAR (scripts only, version 204, saved and not published yet)
+## GUARDAR = one tap, and AUTO-GUARDAR (scripts only, live since version 204, 2027-01-01)
 - Eze, 2027-01-01, about 203: "The only way I was able to save it was through the share button and once that opens it gives the save option / Otherwise it's only saving to the Roblox gallery / Anyway around just downloading to phone ? Maybe have the player let us save videos to their gallery when starting the game?"
 - **GUARDAR does at the tap exactly what COMPARTIR does** (`ClipSaver:window`, the only place that opens the phone's window). It never turns to Roblox's gallery by itself: until 203 it did when Roblox said "no" within 0.7 seconds, or for the whole visit after one tap on NO, DE OTRA FORMA. Only an error of Roblox or the player's own tap leads there.
 - **The player is asked once, at the first clip** (not when the game starts: there nobody knows yet what a clip is): "¿Guardamos todos tus clips?" After a yes the phone's window opens by itself after every clip, one tap per clip. **Only when it is quiet** (`keep.quiet` in `StreamHUDv2`): never over driving, a finger on a pedal, a race or its photo finish, a mission, a game, a menu or window. Over the result of a race after 2.5 seconds, and that card waits meanwhile (attribute `Guardando`). Switch: AUTO-GUARDAR in 🎬.
 - The server keeps the choice (`Streaming`: `clips`, `fotos`; attributes `StreamClips`, `StreamFotos`). It is the only thing a phone may tell that server.
 - Whether the phone lets its window come up without a tap can only be seen on Eze's phone. If not, GUARDAR still works, one line in the chat says so, and the line of numbers (v27) ends with what Roblox answered: `clip sola no 0.1` = by itself, a no after 0.1 seconds; `toque` = after a tap; `abre` = no answer; `error` = refused.
-- After a change run `screen/check.sh` (`guardar`, `clips`, `places`, `stores`, `carril`, `arrancones`) and `cloud/screens.luau TOUCH=1`.
+- After a change run `screen/check.sh` (`guardar`, `clips`, `places`, `stores`, `carril`, `arrancones`), `cloud/screens.luau TOUCH=1` and `cloud/phone.luau TOUCH=1 CAR=Pony`.
+- The last version without this is 203; going back = 203 with the `src/` of commit `282a696`. The map is the same in both.
 
 ## Open points
 - Limits on some properties in headless execution.
