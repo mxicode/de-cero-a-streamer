@@ -89,6 +89,16 @@ local DRAW = {
 	minus = function(p) p.bar(0.5, 0.5, 0.8, 0.18) end,
 	check = function(p) p.line(0.12, 0.54, 0.38, 0.8, 0.17) p.line(0.38, 0.8, 0.88, 0.22, 0.17) end,
 	stop = function(p) p.bar(0.5, 0.5, 0.74, 0.74, 0, 0.18) end,
+	-- save: an arrow into a tray
+	save = function(p)
+		p.line(0.5, 0.06, 0.5, 0.6, 0.13) p.head(0.5, 0.64, 0.29, 0.13, 90)
+		p.line(0.1, 0.56, 0.1, 0.92, 0.12) p.line(0.1, 0.92, 0.9, 0.92, 0.12) p.line(0.9, 0.56, 0.9, 0.92, 0.12)
+	end,
+	-- share: the arrow leaves it
+	share = function(p)
+		p.line(0.5, 0.1, 0.5, 0.66, 0.13) p.head(0.5, 0.06, 0.29, 0.13, -90)
+		p.line(0.1, 0.56, 0.1, 0.92, 0.12) p.line(0.1, 0.92, 0.9, 0.92, 0.12) p.line(0.9, 0.56, 0.9, 0.92, 0.12)
+	end,
 	record = function(p) p.dot(0.5, 0.5, 0.78) end,
 	down = function(p) p.head(0.5, 0.7, 0.54, 0.19, 90) end,
 	up = function(p) p.head(0.5, 0.3, 0.54, 0.19, -90) end,

@@ -84,6 +84,25 @@ local function places()
 					for _, m in c.mods do ok(m.button.Visible, m.attribute .. " is not showing") things[m.attribute] = rectOf(m.button) end
 					things.Exit, things.Steer = rectOf(c.exitButton), rectOf(c.steerPad)
 				end
+				-- CLIP: big, next to the pedals, and then the panel does not have its own. (A small phone held upright has no room for it.
+				-- On a PC there is no thumb to reach it: it is in the panel)
+				local clip, round = s:clipButton()
+				ok(round == (not d.mouse and (wide or d.H > 700)), "the big CLIP is " .. (round and "there" or "missing"))
+				ok(hud:FindFirstChild("Clip", true).Visible == not round, "CLIP is there twice, or not at all")
+				if round then
+					local reach = rectOf(s.playerGui.StreamHUDClip.ClipGrande)
+					things.Clip = rectOf(clip)
+					ok(things.Clip.w >= 44 and things.Clip.w > 1.15 * things.Camera.w, string.format("CLIP is only %.0f, the camera %.0f", things.Clip.w, things.Camera.w))
+					-- what a thumb can hit is bigger than what one sees, and takes nothing from the others
+					ok(reach.x < things.Clip.x - 3 and reach.x + reach.w >= math.min(Gui.W, things.Clip.x + things.Clip.w + 12) and reach.y + reach.h > things.Clip.y + things.Clip.h + 3, "a thumb next to CLIP does not hit it")
+					for name, r in things do if name ~= "Clip" then local x, y = overlap(reach, r) ok(x <= 0 or y <= 0, string.format("a thumb on %s hits CLIP (%.0f x %.0f)", name, x, y)) end end
+					ok(Gui.buttonAt(s.playerGui, things.Clip.x + things.Clip.w / 2, things.Clip.y + things.Clip.h / 2) == s.playerGui.StreamHUDClip.ClipGrande, "something is in front of CLIP")
+				end
+				for _, n in { "Clip", "Clips", "Auto", "Chat", "Mini" } do -- the buttons of the panel stay in it
+					local b = hud:FindFirstChild(n, true)
+					local q = rectOf(b.Look)
+					if b.Visible then ok(q.w >= 22 and q.x >= things.Live.x and q.x + q.w <= things.Live.x + things.Live.w, n .. " is not in the panel") end
+				end
 				-- the stream panel must be the second object of StreamHUD (after the watermark)
 				ok(near(things.Live.x, 10, 0.1) and things.Live.w > 150, "the EN VIVO panel is not where this test looks")
 				for a, ra in things do
@@ -144,7 +163,7 @@ local function places()
 						local x, y = overlap(q, chat) ok(x <= 0 or y <= 0, string.format("the %s of a mission is on top of the chat (%.0f x %.0f)", name, x, y))
 					end
 					-- a clip that is ready changes nothing around the panel
-					s:tapOn(hud:FindFirstChild("Clip", true)) Gui.run(2, 0.1) s:tapOn(hud:FindFirstChild("Clip", true)) Gui.run(1, 0.1)
+					s:tapClip() Gui.run(2, 0.1) s:tapClip() Gui.run(1, 0.1)
 					local offer = hud:FindFirstChild("ClipListo", true)
 					if ok(offer.Visible, "the clip does not show") then
 						local p, q = rectOf(panel), rectOf(chatOf(hud))
@@ -156,6 +175,22 @@ local function places()
 							ok(b.x >= right and b.x + b.w <= p.x + p.w + 1, n .. " is not in the panel")
 							right = b.x + b.w
 						end
+						-- onto the phone: that window fits, both pages of it, and everything on them
+						s:tapOn(offer:FindFirstChild("Guardar", true)) Gui.run(3, 0.1)
+						local save = s.playerGui.StreamHUDGuardar.GuardarClip
+						local function fits(page)
+							local w = rectOf(save)
+							ok(save.Visible and save[page].Visible, "the window " .. page .. " does not open")
+							ok(w.x >= 0 and w.y >= 0 and w.x + w.w <= Gui.W and w.y + w.h <= Gui.H - (wide and 18 or 0), string.format("the window %s leaves the screen (%.0f %.0f %.0f %.0f)", page, w.x, w.y, w.w, w.h))
+							for _, o in save[page]:GetDescendants() do
+								if o:IsA("TextButton") and o.Visible then
+									local q = rectOf(o)
+									ok(q.w >= 44 and q.h >= 28 and q.x >= w.x and q.x + q.w <= w.x + w.w and q.y + q.h <= w.y + w.h, string.format("%s of the window %s is %.0f x %.0f", o.Name, page, q.w, q.h))
+									ok(Gui.buttonAt(s.playerGui, q.x + q.w / 2, q.y + q.h / 2) == o, "something is in front of " .. o.Name)
+								elseif o:IsA("TextLabel") and o.Text ~= "" then ok(o.TextSize * Gui.rect(o).s >= 8.5, string.format("%s of the window %s has letters of %.1f", o.Name, page, o.TextSize * Gui.rect(o).s)) end
+							end
+						end
+						fits("Telefono") s:tapOn(save.Telefono.No) fits("Roblox") s:tapOn(save.Cerrar) ok(not save.Visible, "the X of the window does not close it")
 					end
 					-- and the windows fit
 					s.options:toggle()
@@ -207,7 +242,11 @@ local function sizes()
 					done += 1
 					local good, r = pcall(Ui.plan, W, H, true, { tamano = tamano, lado = lado }, chat, { nitro = all, mods = all, trick = trick })
 					if not good then note("error: " .. tostring(r), at) continue end
-					local things = { Steer = r.Steer, Gas = r.Gas, Brake = r.Brake, Hand = r.Hand, Camera = r.Camera, Reset = r.Reset, Options = r.Options, Exit = r.Exit, Dash = r.Dash }
+					local things = { Steer = r.Steer, Gas = r.Gas, Brake = r.Brake, Hand = r.Hand, Camera = r.Camera, Reset = r.Reset, Options = r.Options, Exit = r.Exit, Dash = r.Dash, Clip = r.Clip, Menu = { x = W - 136, y = 8, w = 124, h = 42 } }
+					-- CLIP stands out (bigger than the small buttons), and with the pedals on the right it is one push of the thumb up from the gas
+					if not r.Clip then if W > H or h > 700 then note("CLIP is missing", at) end
+					elseif r.Clip.w < 44 or r.Clip.w < 1.15 * r.Camera.w then note("CLIP is tiny", at .. string.format(": %d, a small button %d", r.Clip.w, r.Camera.w)) end
+					if W > H and lado == "izquierda" and r.Gas.y - r.Clip.y - r.Clip.h > 1.1 * r.unit then note("CLIP is far from the gas", at) end
 					if all then things.Nitro, things.Mod1, things.Mod2, things.Mod3 = r.Nitro, r.Mod1, r.Mod2, r.Mod3 end
 					if trick then
 						things.Trick = r.Trick
@@ -216,6 +255,7 @@ local function sizes()
 					end
 					things.Chat = { x = 10, y = under, w = chat - 10, h = r.left - 5 - under }
 					things.Messages = { x = r.talk.X - r.talk.Y / 2, y = r.talk.Z - 40, w = r.talk.Y, h = 40 }
+					if w > h then things.Sky = { x = sky.x - sky.w / 2, y = sky.y + 2, w = sky.w, h = 44 } end
 					hands[kind .. lado] = hands[kind .. lado] or r.Thumb.w
 					if r.Thumb.w < hands[kind .. lado] or r.Steer.h < 24 then note("the steering shrinks", at) end
 					if r.Gas.w < (tamano == "chico" and 44 or 48) then note("the pedals are tiny", at) end
@@ -395,6 +435,24 @@ local function fingers()
 		ok(s.look.yaw < -0.2, "dragging does not look around") ok(i.steer == 0 and i.gas == 0, "looking around drives the car") s:lift(t)
 		a, b = s:finger(fx - 20, fy), s:finger(fx + 20, fy) Gui.run(0.05) s:move(b, fx + 70, fy) i = input() ok(s.look.zoom < -0.3, "two fingers do not zoom: " .. s.look.zoom) s:lift(a) s:lift(b)
 
+		-- CLIP while one drives: a thumb on it records and drives nothing, and the other thumbs keep steering and holding the gas
+		local clip, round = s:clipButton()
+		if ok(round, "CLIP is not next to the gas") then
+			local q = rectOf(clip)
+			local yaw = s.look.yaw
+			t = s:finger(q.x + q.w / 2, q.y + q.h / 2) i = input()
+			s:move(t, q.x + q.w / 2 - 40, q.y + 30) Gui.run(0.1) s:move(t, q.x + q.w / 2, q.y + q.h / 2) i = input()
+			ok(i.gas == 0 and i.steer == 0 and i.hand == 0 and i.brake == 0 and not i.nitro and s.look.yaw == yaw, "a finger on CLIP drives the car or looks around") s:lift(t) Gui.run(0.1)
+			ok(s.capture ~= nil, "CLIP does not record")
+			a, b = s:finger(at(0.9), cy), s:finger(mid("Gas")) i = input()
+			t = s:finger(q.x + q.w / 2, q.y + q.h / 2) i = input() ok(i.gas == 1 and i.steer == 1, "a tap on CLIP lets go of the gas or the steering")
+			s:lift(t) i = input() ok(i.gas == 1 and i.steer == 1 and s.capture == nil, "the second tap does not end the clip, or the car stops") s:lift(a) s:lift(b) Gui.run(1)
+			-- from the gas up to it and back: it records nothing by accident, and the power stays on
+			local n = #s.prompts
+			t = s:finger(mid("Gas")) i = input() s:move(t, q.x + q.w / 2, q.y + q.h / 2) i = input() s:move(t, mid("Gas")) i = input() ok(i.gas == 1 and s.capture == nil and #s.prompts == n, "a thumb that slides over CLIP presses it") s:lift(t) i = input()
+			if s.playerGui.StreamHUD:FindFirstChild("ClipListo", true).Visible then s:tapOn(s.playerGui.StreamHUD:FindFirstChild("ClipListo", true):FindFirstChild("Cerrar", true)) end
+		end
+
 		-- small buttons
 		s.did = {}
 		s:tapOn(c.small.Camera.button) ok(s.did[1] == "camera", "the camera button")
@@ -405,6 +463,12 @@ local function fingers()
 
 		-- a menu on top of the pedals keeps its own fingers
 		s:tapOn(s.playerGui.HudMenu.MenuTienda)
+		if round then -- (the list of the menu is in front of CLIP)
+			local q = rectOf(clip)
+			for _, o in s.playerGui.HudMenu.Menu:GetChildren() do
+				if o:IsA("GuiButton") then local r = rectOf(o) local x, y = overlap(q, r) if x > 8 and y > 8 then ok(Gui.buttonAt(s.playerGui, math.max(q.x, r.x) + x / 2, math.max(q.y, r.y) + y / 2) == o, "CLIP is in front of " .. o.Name .. " of the menu") end end
+			end
+		end
 		local troca
 		for _, o in s.playerGui.HudMenu.Menu:GetChildren() do if o.Name == "TrocaButton" then troca = o end end
 		if ok(troca ~= nil, "TROCA is not in the menu") then
@@ -677,50 +741,114 @@ end
 -- clips
 ---------------------------------------------------------------------
 local function clips()
-	for _, name in { "iphone16pro", "iphone16pro-portrait" } do
+	-- what the window that saves says: a phone in English calls things differently, and a computer has no photos
+	for _, q in PART == "1" and { { "iphone16pro", "en-us" }, { "pc", "es-mx" } } or {} do
+		where = "saving on " .. q[1] .. " in " .. q[2]
+		local s = Stage.new(ROOT, Stage.device(q[1]), { language = q[2] })
+		s:hud("StreamHUDv2") s:drive() Gui.run(1)
+		local hud, win = s.playerGui.StreamHUD, s.playerGui.StreamHUDGuardar.GuardarClip
+		if q[1] == "pc" then -- (key C)
+			for _ = 1, 2 do s.UIS.InputBegan:Fire({ KeyCode = Enum.KeyCode.C, UserInputType = Enum.UserInputType.Keyboard }, false) Gui.run(2) end
+		else s:tapClip() Gui.run(2) s:tapClip() Gui.run(1) end
+		s:tapOn(hud:FindFirstChild("Guardar", true)) Gui.run(2.4)
+		ok(win.Visible and #s.prompts == 1 and s.prompts[1].kind == "share", "GUARDAR does not open the window")
+		local words = {}
+		for _, o in win:GetDescendants() do if (o:IsA("TextLabel") or o:IsA("TextButton")) and o.Text ~= "" and Gui.shown(o) then table.insert(words, o.Text) end end
+		s:tapOn(win.Telefono.No)
+		for _, o in win:GetDescendants() do if (o:IsA("TextLabel") or o:IsA("TextButton")) and o.Text ~= "" and Gui.shown(o) then table.insert(words, o.Text) end end
+		local all = table.concat(words, " | ")
+		if q[1] == "pc" then ok(string.find(all, "tel[eé]fono") == nil and string.find(all, "TELÉFONO") == nil and string.find(all, "fotos?") ~= nil and not win.Telefono.Renglon.Visible and string.find(all, "GUARDAR EN TU COMPU", 1, true) ~= nil, "on a computer it says: " .. all)
+		else ok(string.find(all, "Save Video", 1, true) ~= nil and string.find(all, "«Captures»", 1, true) ~= nil and string.find(all, "Guardar video", 1, true) == nil, "in English it says: " .. all) end
+		scriptErrors()
+	end
+	-- driving with the big CLIP next to the gas (the phone held sideways, and upright), and with the one in the panel: a small phone
+	-- held upright, and on foot
+	for _, name in { "iphone16pro", "iphone16pro-portrait", "iphone-se-portrait", "iphone16pro on foot" } do
+		if not mine() then continue end
 		where = "clips " .. name
+		local foot = string.find(name, " on foot") ~= nil
+		name = string.gsub(name, " on foot", "")
 		local s = Stage.new(ROOT, Stage.device(name))
 		s:hud("StreamHUDv2")
-		s:drive()
+		s:drive({ ride = not foot and "Raptor" })
 		Gui.run(1)
 		local hud = s.playerGui.StreamHUD
 		local function get(n) return hud:FindFirstChild(n, true) end
 		local card, list, panel = get("ClipListo"), s.playerGui.StreamHUDClips.MisClips, hud:GetChildren()[2]
-		local function record(seconds) s:tapOn(get("Clip")) Gui.run(seconds) s:tapOn(get("Clip")) Gui.run(0.8) end
+		local function record(seconds) s:tapClip() Gui.run(seconds) s:tapClip() Gui.run(0.8) end
+		local function said(text) for _, l in chatOf(hud):GetChildren() do if l:IsA("TextLabel") and string.find(l.Text, text, 1, true) then return true end end return false end
+		-- what CLIP looks like: "listo", "caliente" (now!), "graba", "carrera", "hecho", and the seconds on it
+		local _, big = s:clipButton()
+		ok(big == (not foot and name ~= "iphone-se-portrait"), "the big CLIP is " .. (big and "there" or "missing"))
+		local function state()
+			local b, round = s:clipButton()
+			if not round then return b.Look.Icon.Visible and "graba" or "listo" end
+			local shown = {}
+			for what, o in { listo = b.Listo, graba = b.Graba, carrera = b.Carrera, hecho = b.Hecho } do if o.Visible then table.insert(shown, what) end end
+			ok(#shown == 1 and b.Texto.Visible == b.Listo.Visible, "CLIP shows " .. #shown .. " things at once")
+			return shown[1] == "listo" and b.Texto.Text == "¡CLIP!" and "caliente" or shown[1]
+		end
+		local function seconds()
+			local b, round = s:clipButton()
+			if not round then return tonumber(string.match(b.Look.Text, "0:(%d+)")) end
+			for _, l in b.Graba:GetChildren() do if l:IsA("TextLabel") and string.find(l.Name, "^Segundos") and l.TextTransparency < 0.9 then return tonumber(l.Text) end end
+			return nil
+		end
 		local chat = rectOf(chatOf(hud))
 		local function same() local q = rectOf(chatOf(hud)) return near(q.y, chat.y, 0.1) and near(q.h, chat.h, 0.1) and near(q.w, chat.w, 0.1) end
 		ok(not card.Visible and not get("Clips").Visible, "the box or the list shows before any clip")
-		ok(string.find(list.Parent.Name, "^StreamHUD") ~= nil, "the soccer game would hide the list (see hideOthers in futbol controls)")
-		local wide = rectOf(get("Clip")).w
+		for _, n in { "StreamHUDClips", "StreamHUDClip", "StreamHUDGuardar" } do ok(s.playerGui:FindFirstChild(n) ~= nil and string.find(n, "^StreamHUD") ~= nil, "the soccer game would hide " .. n .. " (see hideOthers in futbol controls)") end
+		local wide = rectOf(get("Clip").Visible and get("Clip") or get("Auto")).w
 
-		s:tapOn(get("Clip")) Gui.run(5)
-		ok(s.capture ~= nil, "CLIP does not record")
-		ok(string.find(get("Clip").Look.Text, "0:2[45]") ~= nil and get("Clip").Look.Icon.Visible, "no countdown: " .. get("Clip").Look.Text)
-		s:tapOn(get("Clip")) Gui.run(0.32)
-		ok(card.Visible and panel.Visible and not get("Usual").Visible, "the clip does not show in the panel") ok(get("Clip").Look.Text == "📹 CLIP" and not get("Clip").Look.Icon.Visible, "the button does not go back")
+		ok(state() == "listo", "at the start CLIP says " .. state())
+		s:tapClip() Gui.run(5)
+		ok(s.capture ~= nil and state() == "graba", "CLIP does not record")
+		ok(seconds() ~= nil and seconds() >= 24 and seconds() <= 26, "no countdown: " .. tostring(seconds()))
+		if big then -- the ring of dots runs out with the seconds
+			local function dots() local n = 0 for _, o in s:clipButton().Graba:GetChildren() do if string.find(o.Name, "^Punto") and o.BackgroundTransparency < 0.5 then n += 1 end end return n end
+			local before = dots() Gui.run(10) ok(before >= 12 and before <= 13 and dots() >= 7 and dots() <= 8, "the ring of dots: " .. before .. ", ten seconds later " .. dots())
+		else Gui.run(10) end
+		s:tapClip() Gui.run(0.32)
+		ok(card.Visible and panel.Visible and not get("Usual").Visible, "the clip does not show in the panel") ok(state() == (big and "hecho" or "listo"), "after the clip CLIP says " .. state())
 		ok(same(), "the clip takes room from the chat")
-		ok(string.find(get("Title").Text, "0:05") ~= nil, "the length: " .. get("Title").Text)
+		ok(string.find(get("Title").Text, "0:15") ~= nil, "the length: " .. get("Title").Text)
 		-- a second tap meant for CLIP does nothing
-		s:tapOn(get("Compartir")) ok(#s.prompts == 0 and card.Visible, "a double tap on CLIP shares it") Gui.run(0.5)
+		s:tapOn(get("Compartir")) ok(#s.prompts == 0 and card.Visible, "a double tap on CLIP shares it") Gui.run(2.2) ok(state() == "listo", "two seconds after a clip CLIP says " .. state())
 
 		-- the X brings the usual buttons back, the clip stays
 		s:tapOn(get("Cerrar")) ok(not card.Visible and get("Usual").Visible, "the X does not close it") ok(get("Clips").Visible and get("Clips").Look.Text == "🎬 1", "closing loses the clip: " .. get("Clips").Look.Text)
-		ok(rectOf(get("Clip")).w < wide, "CLIP does not make room") ok(same(), "the chat changed")
+		ok(rectOf(get("Clip").Visible and get("Clip") or get("Auto")).w < wide, "the panel's buttons do not make room for the list") ok(same(), "the chat changed")
 		ok(#s.prompts == 0, "closing asks something")
 		s:tapOn(get("Clips")) ok(list.Visible, "🎬 does not open the list")
 		s:tapOn(list.List.Clip1.Compartir)
 		local p = s.prompts[1]
 		ok(p and p.kind == "share" and string.find(p.launch, "777") ~= nil and p.content.object ~= nil, "sharing from the list")
-		p.yes() Gui.run(0.1)
+		Gui.run(1.5) p.yes() Gui.run(0.1)
 		local note = false
 		for _, o in list.List.Clip1:GetChildren() do if o:IsA("TextLabel") and string.find(o.Text, "compartido") then note = true end end
 		ok(note, "a shared clip does not say so")
+
+		-- GUARDAR, the first time: what to tap there, time to read it, the phone's own window, and the question whether it got there
+		local win = s.playerGui.StreamHUDGuardar.GuardarClip
+		local n = #s.prompts
 		s:tapOn(list.List.Clip1.Guardar)
-		p = s.prompts[2]
-		ok(p and p.kind == "save" and #p.list == 1, "saving from the list")
-		p.done({ [p.list[1]] = true }) Gui.run(0.1)
-		ok(list.List.Clip1.Guardar.Text == "✓ GUARDADO", "a saved clip does not say so")
-		s:tapOn(list.List.Clip1.Guardar) ok(#s.prompts == 2, "it can be saved twice")
+		ok(win.Visible and win.Telefono.Visible and not win.Roblox.Visible and win.Telefono.Renglon.Texto.Text == "Guardar video", "GUARDAR does not say what to tap on the phone")
+		ok(#s.prompts == n and not win.Telefono.Si.Visible and not win.Telefono.No.Visible, "the phone's window covers that before anybody read it, or it asks too early")
+		Gui.run(2.4) p = s.prompts[#s.prompts]
+		ok(#s.prompts == n + 1 and p.kind == "share" and p.content.object ~= nil and string.find(p.launch, "777") ~= nil, "the phone's window does not open")
+		ok(win.Telefono.Si.Visible and win.Telefono.No.Visible and win.Telefono.Pregunta.Text == "¿Ya está en tus fotos?", "it does not ask whether the video got there")
+		p.yes() Gui.run(1) ok(win.Visible and list.List.Clip1.Guardar.Text == "GUARDAR", "it believes Roblox and does not wait for the player")
+		-- closed by mistake: the line opens it once more
+		s:tapOn(win.Telefono.Renglon) ok(#s.prompts == n + 2 and s.prompts[#s.prompts].kind == "share", "the phone's window does not open once more")
+		s:tapOn(win.Telefono.Si) Gui.run(0.1)
+		ok(not win.Visible and list.List.Clip1.Guardar.Text == "✓ GUARDADO", "a saved clip does not say so")
+		-- once more: it did not get there after all. The question comes back, and with it the other way
+		s:tapOn(list.List.Clip1.Guardar) ok(win.Visible and win.Telefono.Visible, "saving it once more") Gui.run(2.4) ok(#s.prompts == n + 3, "once more without the phone's window")
+		s:tapOn(win.Telefono.No) p = s.prompts[#s.prompts]
+		ok(win.Roblox.Visible and not win.Telefono.Visible and #s.prompts == n + 4 and p.kind == "save" and #p.list == 1 and p.list[1] ~= nil, "the other way does not open Roblox's gallery")
+		ok(string.find(win.Roblox.Paso3.Text, "«Capturas»", 1, true) ~= nil and win.Roblox.Numero1.Texto.Text == "1", "the steps of the other way")
+		p.done({ [p.list[1]] = true }) Gui.run(0.1) ok(win.Visible and win.Roblox.Numero1.Texto.Text == "✓", "the first step is not ticked off")
+		s:tapOn(win.Roblox.Listo) ok(not win.Visible and list.List.Clip1.Guardar.Text == "✓ GUARDADO", "LISTO does not close it")
 		s:tapOn(list.Cerrar) ok(not list.Visible, "the X of the list")
 
 		-- it closes by itself, not while Roblox's own window is open
@@ -728,25 +856,62 @@ local function clips()
 		ok(get("Clips").Look.Text == "🎬 2", "the clip is lost when the box closes by itself")
 		record(3) s:tapOn(get("Compartir")) Gui.run(25) ok(card.Visible, "it closes while sharing")
 		s.prompts[#s.prompts].no() Gui.run(6) ok(card.Visible, "it closes too early after not sharing") Gui.run(7) ok(not card.Visible, "it stays open after not sharing")
-		-- share and save the same clip
-		record(3) local n = #s.prompts
-		s:tapOn(get("Guardar")) p = s.prompts[#s.prompts] ok(#s.prompts == n + 1 and p.kind == "save", "GUARDAR") p.done({ [p.list[1]] = true }) Gui.run(0.1)
-		ok(card.Visible and get("Guardar").Look.Text == "✓ GUARDADO", "after saving")
-		s:tapOn(get("Compartir")) ok(s.prompts[#s.prompts].kind == "share", "sharing after saving") s.prompts[#s.prompts].yes() Gui.run(5) ok(not card.Visible, "it stays after sharing")
-		-- not saved: nothing changes. No answer at all: the buttons still work
-		record(3) s:tapOn(get("Guardar")) p = s.prompts[#s.prompts] p.done({ [p.list[1]] = false }) Gui.run(0.1) ok(get("Guardar").Look.Text == "💾 GUARDAR", "it says saved when it is not")
-		s:tapOn(get("Guardar")) n = #s.prompts Gui.run(3) s:tapOn(get("Compartir")) ok(#s.prompts == n + 1, "without an answer from Roblox the buttons are dead")
+		-- from then on GUARDAR goes the way that worked, right away: here the one through Roblox's gallery
+		record(3) n = #s.prompts
+		s:tapOn(get("Guardar")) p = s.prompts[#s.prompts] ok(win.Roblox.Visible and #s.prompts == n + 1 and p.kind == "save", "GUARDAR does not remember the way")
+		p.done({ [p.list[1]] = false }) Gui.run(20) ok(win.Visible and card.Visible and win.Roblox.Numero1.Texto.Text == "1", "it says saved when it is not, or the clip goes away while one reads") -- (Roblox was told no)
+		-- or back to the phone's window, and that one works
+		s:tapOn(win.Roblox.Volver) ok(win.Telefono.Visible and not win.Roblox.Visible, "LA OTRA FORMA") Gui.run(2.4) ok(#s.prompts == n + 2 and s.prompts[#s.prompts].kind == "share", "and then the phone's window")
+		s:tapOn(win.Telefono.Si) ok(not win.Visible and card.Visible and get("Guardar").Look.Text == "✓ GUARDADO", "after saving")
+		s:tapOn(get("Compartir")) ok(s.prompts[#s.prompts].kind == "share" and not win.Visible, "sharing after saving") Gui.run(1) s.prompts[#s.prompts].yes() Gui.run(5) ok(not card.Visible, "it stays after sharing")
+		-- now it knows that the phone's window works: nothing of ours in front of it, and no question
+		record(3) n = #s.prompts
+		s:tapOn(get("Guardar")) ok(#s.prompts == n + 1 and s.prompts[#s.prompts].kind == "share" and not win.Visible, "it asks again although it works")
+		Gui.run(2) s.prompts[#s.prompts].no() Gui.run(0.1) ok(get("Guardar").Look.Text == "GUARDAR" and card.Visible, "it says saved when the phone's window was closed")
+		s:tapOn(get("Guardar")) ok(win.Visible and win.Telefono.Visible and #s.prompts == n + 1, "the same clip once more: no question, no other way") Gui.run(2.4) s:tapOn(win.Telefono.Si) ok(get("Guardar").Look.Text == "✓ GUARDADO", "the second try is not saved") Gui.run(8) ok(not card.Visible, "the box stays after saving")
+		record(3) s:tapOn(get("Guardar")) s:tapOn(get("Cerrar")) Gui.run(3) s.prompts[#s.prompts].yes() Gui.run(0.1) s:tapOn(get("Clips")) ok(list.List.Clip1.Guardar.Text == "✓ GUARDADO", "it does not say saved") s:tapOn(list.Cerrar)
+		-- no answer at all: the buttons still work, and the X
+		record(3) s:tapOn(get("Guardar")) n = #s.prompts Gui.run(3) s:tapOn(get("Compartir")) ok(#s.prompts == n + 1, "without an answer from Roblox the buttons are dead")
 		s:tapOn(get("Cerrar")) ok(not card.Visible, "the X while Roblox does not answer")
 		-- only the last ones are kept
 		record(2) Gui.run(14) record(2) Gui.run(14) ok(get("Clips").Look.Text == "🎬 5", "how many are kept: " .. get("Clips").Look.Text)
 		s:tapOn(get("Clips")) ok(#list.List:GetChildren() == 5, "the list has " .. #list.List:GetChildren()) s:tapOn(list.Cerrar)
-		-- a clip that is gone
-		s.capture = nil
+
+		-- Roblox does not let this player share (it says so with an error, or with a no faster than any finger): the clip stays, and
+		-- GUARDAR goes the other way by itself
+		local Capture = s.services.CaptureService
+		local realShare, realSave, realStop = Capture.PromptShareCapture, Capture.PromptSaveCapturesToGallery, Capture.StopVideoCapture
+		for _, how in { "error", "no" } do
+			Gui.run(30)
+			Capture.PromptShareCapture = how == "error" and function() error("sharing is not allowed") end or function(_, _, _, _, no) Gui.task.delay(0.1, no) end
+			record(2) s:tapOn(get("Compartir")) Gui.run(0.3)
+			ok(card.Visible and get("Clips").Look.Text == "🎬 5", "a clip that may not be shared (" .. how .. ") is thrown away") ok(said("Aquí Roblox no deja compartir"), "nobody says that sharing is not allowed")
+			n = #s.prompts
+			s:tapOn(get("Guardar")) Gui.run(0.3) ok(#s.prompts == n + 1 and s.prompts[#s.prompts].kind == "save" and win.Roblox.Visible, "GUARDAR does not find the other way by itself (" .. how .. ")")
+			s:tapOn(win.Roblox.Listo) s:tapOn(get("Cerrar"))
+			-- the other way first, as if nothing was known
+			Gui.run(1) record(2) s:tapOn(get("Guardar")) s:tapOn(win.Roblox.Volver) Gui.run(2.8) ok(win.Roblox.Visible and s.prompts[#s.prompts].kind == "save", "from the phone's window that does not open to the steps (" .. how .. ")")
+			s:tapOn(win.Cerrar) s:tapOn(get("Cerrar"))
+		end
+		-- a clip that Roblox has thrown away: neither way knows it
 		record(2)
-		local real = s.services.CaptureService.PromptShareCapture
-		s.services.CaptureService.PromptShareCapture = function() error("capture not found") end
-		s:tapOn(get("Compartir")) ok(not card.Visible and get("Clips").Look.Text == "🎬 4", "a clip that is gone stays in the list: " .. get("Clips").Look.Text)
-		s.services.CaptureService.PromptShareCapture = real
+		Capture.PromptShareCapture, Capture.PromptSaveCapturesToGallery = function() error("capture not found") end, function() error("capture not found") end
+		s:tapOn(get("Guardar")) Gui.run(2.6) ok(not win.Visible and not card.Visible and get("Clips").Look.Text == "🎬 4" and said("Ese clip ya no está disponible"), "a clip that is gone stays in the list: " .. get("Clips").Look.Text)
+		Capture.PromptShareCapture, Capture.PromptSaveCapturesToGallery = realShare, realSave
+		-- the X of the window before the phone's opened: nothing opens afterwards
+		record(2) s:tapOn(get("Guardar")) s:tapOn(win.Roblox.Volver) n = #s.prompts Gui.run(1) s:tapOn(win.Cerrar) ok(not win.Visible, "the X of the window") Gui.run(3) ok(#s.prompts == n and not win.Visible, "the phone's window opens after the X")
+		Gui.run(13) ok(not card.Visible, "the box stays after the X of the window")
+
+		-- Roblox never says that the recording is over (this happens): CLIP is not stuck. What comes late is kept, and stops nothing
+		Capture.StopVideoCapture = function() end
+		s:tapClip() Gui.run(3) local old = s.capture s.capture = nil
+		s:tapClip() Gui.run(1) ok(state() == "graba", "it gives up at once") Gui.run(8) ok(state() == "listo" and said("Roblox no entregó ese clip"), "CLIP stays stuck: " .. state())
+		Capture.StopVideoCapture = realStop
+		s:tapClip() Gui.run(2) ok(s.capture ~= nil and state() == "graba", "after that it does not record any more")
+		old.ready(Enum.VideoCaptureResult.Success, { TimeLength = 3 }) Gui.run(0.1) ok(state() == "graba" and s.capture ~= nil, "the late one stops the one that is running") ok(get("Clips").Look.Text == "🎬 5", "the late one is lost: " .. get("Clips").Look.Text)
+		Gui.run(0.5) s:tapOn(get("Cerrar")) s:tapClip() Gui.run(0.8) ok(card.Visible and string.find(get("Title").Text, "0:0[234]") ~= nil, "the running one ends: " .. get("Title").Text) s:tapOn(get("Cerrar"))
+		-- and with the time limit it never says so either
+		s:tapClip() Gui.run(1) s.capture = nil Gui.run(39) ok(state() == "graba", "it gives up before Roblox is late") Gui.run(4) ok(state() == "listo", "CLIP stays stuck after the 30 seconds: " .. state())
 
 		-- by itself at the hype spots
 		s.capture = nil
@@ -758,14 +923,27 @@ local function clips()
 		ok(named, "the name of an automatic clip") s:tapOn(list.Cerrar)
 		s.streamRemote.OnClientEvent:Fire({ tipo = "grabar", motivo = "rampa" }) Gui.run(1) ok(s.capture == nil, "AUTO records again too soon")
 		Gui.run(90) s:tapOn(get("Auto")) s.streamRemote.OnClientEvent:Fire({ tipo = "grabar", motivo = "rampa" }) Gui.run(1) ok(s.capture == nil, "AUTO off still records")
+		ok(state() == (big and "caliente" or "listo"), "AUTO is off and something happens: CLIP says " .. state())
 		s:tapOn(get("Auto")) s.streamRemote.OnClientEvent:Fire({ tipo = "grabar", motivo = "rampa" }) Gui.run(1) ok(s.capture ~= nil, "AUTO back on")
 		-- the phone turned while recording: no clip
 		s.capture.ready(Enum.VideoCaptureResult.ScreenSizeChanged, nil) s.capture = nil Gui.run(0.3)
-		ok(not card.Visible and get("Clip").Look.Text == "📹 CLIP", "after a recording that failed")
+		ok(not card.Visible and state() == "listo", "after a recording that failed")
 		-- a device that cannot
 		s.noCapture = Enum.VideoCaptureStartedResult.NoDeviceSupport
-		s:tapOn(get("Clip")) Gui.run(0.5) ok(get("Clip").Look.Text == "📹 CLIP" and not card.Visible, "on a device that cannot record")
+		s:tapClip() Gui.run(0.5) ok(state() == "listo" and not card.Visible, "on a device that cannot record")
 		s.noCapture = nil
+
+		-- something is worth a clip: the big button beats for a few seconds, and then it leaves one alone for a while
+		if big then
+			local function spark(what) s.streamRemote.OnClientEvent:Fire(what) Gui.run(0.3) end
+			Gui.run(60) ok(state() == "listo", "CLIP beats without a reason")
+			for _, what in { { tipo = "nitro", seguidores = 2, nivel = 1 }, { tipo = "salto", seguidores = 5, aire = 1.4 }, { tipo = "mortal", seguidores = 9, vueltas = 1 } } do
+				spark(what) ok(state() == "caliente", what.tipo .. " does not make CLIP beat: " .. state())
+				Gui.run(5.2) ok(state() == "listo", "it does not stop beating")
+				spark(what) ok(state() == "listo", "it beats all the time") Gui.run(20)
+			end
+			spark({ tipo = "nitro", seguidores = 2, nivel = 1 }) ok(state() == "caliente", "it beats only once") s:tapClip() Gui.run(0.5) ok(s.capture ~= nil and state() == "graba", "a tap while it beats does not record") s:tapClip() Gui.run(0.8) s:tapOn(get("Cerrar"))
+		end
 
 		-- every race gets its clip, however soon after the last one. It ends when the race says so (Corta), with the picture from the sky
 		if card.Visible then s:tapOn(get("Cerrar")) end
@@ -777,9 +955,11 @@ local function clips()
 			s:tapOn(list.Cerrar)
 			return text
 		end
+		local racing = big and "carrera" or "graba"
 		for i, race in { { "arrancon", "ARRANCONES" }, { "carrera", "CARRERA" }, { "arrancon", "ARRANCONES" } } do
-			ask(race[1]) ok(s.capture ~= nil and get("Clip").Look.Icon.Visible, "race " .. i .. " is not recorded")
-			Gui.run(10 + i) ok(s.capture ~= nil, "the clip of race " .. i .. " ends too early")
+			ask(race[1]) ok(s.capture ~= nil and state() == racing, "race " .. i .. " is not recorded")
+			-- (a thumb that misses the NITRO must not cost the photo finish)
+			Gui.run(4) s:tapClip() Gui.run(0.5) s:tapClip() Gui.run(5.3 + i) ok(s.capture ~= nil and state() == racing, "a tap on CLIP ends the clip of race " .. i) ok(i > 1 or said("La carrera se graba sola"), "nobody says why")
 			hud.Corta:Fire() Gui.run(0.9)
 			ok(s.capture == nil and card.Visible and string.find(get("Title").Text, "0:1" .. i, 1, true) ~= nil, "the clip of race " .. i .. " does not end with it: " .. get("Title").Text)
 			s:tapOn(get("Cerrar")) ok(first() == race[2] .. " · 0:1" .. i, "race " .. i .. " is called " .. first())
@@ -787,19 +967,25 @@ local function clips()
 		ask("arrancones") ok(s.capture == nil, "driving onto the strip is no race: it records again too soon")
 		hud.Corta:Fire() Gui.run(0.9) ok(not card.Visible, "the end of a race that was not recorded makes a clip")
 		-- what is being recorded gives way to a race. Mine is kept, one that had begun by itself is not
-		s:tapOn(get("Clip")) Gui.run(4) ask("carrera") Gui.run(1)
+		s:tapClip() Gui.run(4) ask("carrera") Gui.run(1)
 		ok(s.capture ~= nil and Gui.clock - s.capture.from < 0.8 and first() == "CLIP · 0:04", "my own clip and then a race: " .. first())
 		Gui.run(2) hud.Corta:Fire() Gui.run(0.9) ok(first() == "CARRERA · 0:02", "then the race's clip: " .. first()) if card.Visible then s:tapOn(get("Cerrar")) end
 		Gui.run(90) ask("arrancones") ok(s.capture ~= nil, "driving onto the strip does not record any more") Gui.run(5) ask("arrancon") Gui.run(1)
 		ok(s.capture ~= nil and Gui.clock - s.capture.from < 0.8 and first() == "CARRERA · 0:02" and not card.Visible, "what had begun by itself on the way to the race is kept: " .. first())
 		-- getting out at the start: what was still waiting to be recorded is not needed any more; my own clip goes on without the race
 		hud.Corta:Fire() Gui.run(0.9) if card.Visible then s:tapOn(get("Cerrar")) end
-		s:tapOn(get("Clip")) Gui.run(2) hud.Corta:Fire() Gui.run(0.9) ok(s.capture ~= nil, "the end of a race stops my own clip") s:tapOn(get("Clip")) Gui.run(0.9) s:tapOn(get("Cerrar"))
+		s:tapClip() Gui.run(2) hud.Corta:Fire() Gui.run(0.9) ok(s.capture ~= nil, "the end of a race stops my own clip") s:tapClip() Gui.run(0.9) s:tapOn(get("Cerrar"))
 		-- AUTO off: no clip of a race either
 		s:tapOn(get("Auto")) ask("arrancon") ok(s.capture == nil, "AUTO off still records a race") s:tapOn(get("Auto"))
+		-- getting on and off while it records: it goes on, and the button that is there shows it
+		if big then
+			s:tapClip() Gui.run(2) s:getOff() Gui.run(0.5) ok(select(2, s:clipButton()) == false and get("Clip").Visible and state() == "graba" and s.capture ~= nil, "on foot the recording goes on, and the panel has its CLIP: " .. state())
+			s:tapClip() Gui.run(0.9) ok(card.Visible, "the clip ends on foot") s:tapOn(get("Cerrar")) s:getOn("Raptor") Gui.run(2) ok(select(2, s:clipButton()) == true and not get("Clip").Visible and state() == "listo", "driving again the big CLIP is missing")
+		end
 
 		-- the small panel: the chat grows. A clip opens the panel, and then it is small again
 		s:tapOn(get("Mini")) Gui.run(0.1) ok(not panel.Visible and rectOf(chatOf(hud)).h > chat.h + 30, "— does not shrink the panel")
+		if big then local b = s:clipButton() ok(Gui.shown(b), "— takes the big CLIP away") end
 		s.streamRemote.OnClientEvent:Fire({ tipo = "grabar", motivo = "rampa" }) Gui.run(1)
 		s.streamRemote.OnClientEvent:Fire({ tipo = "grabar", motivo = "rampa" })
 		if not s.capture then Gui.run(90) s.streamRemote.OnClientEvent:Fire({ tipo = "grabar", motivo = "rampa" }) Gui.run(1) end
@@ -807,6 +993,7 @@ local function clips()
 		ok(panel.Visible and card.Visible, "a clip does not show with the small panel") s:tapOn(get("Cerrar")) Gui.run(0.1) ok(not panel.Visible, "the panel stays big after the clip")
 		s:tapOn(get("Pill")) Gui.run(0.1) ok(panel.Visible and same(), "the panel does not come back")
 		record = nil
+		if foot or name == "iphone-se-portrait" then scriptErrors() continue end
 
 		-- the chat fills its place, newest on top, and no message is cut in half; also after it grew and got small again
 		Gui.run(90)

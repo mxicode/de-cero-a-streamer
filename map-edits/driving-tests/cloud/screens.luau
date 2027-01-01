@@ -54,9 +54,9 @@ local good = run("StreamHUDv2.client.luau", {
 	['ReplicatedStorage:WaitForChild("StreamRemote")'] = "MOCK.streamRemote",
 	['ReplicatedStorage:WaitForChild("FutbolRemote", 40)'] = "nil",
 	['pcall(function() CaptureService = game:GetService("CaptureService") end)'] = "CaptureService = MOCK.capture",
-	[LOOP] = "MOCK.hud = { clip = toggleClip, close = closeCard, card = offer, clips = clips, share = shareClip, save = saveClip, tick = clipTimer, list = clipsPanel, panel = panel, draw = drawClips, donation = showDonation }\ndo return true end\n" .. LOOP,
+	[LOOP] = "MOCK.hud = { clip = toggleClip, close = closeCard, card = offer, clips = clips, share = shareClip, save = saveClip, tick = clipTimer, list = clipsPanel, panel = panel, draw = drawClips, donation = showDonation, saver = saver, big = bigClip, say = addChat }\ndo return true end\n" .. LOOP,
 })
-for _, name in { "HudMenu", "CarPicker", "MissionHUD", "MissionWindows", "MissionMessages", "StreamHUD", "StreamHUDClips", "DriveControls", "ControlesOpciones", "VehicleHUD" } do
+for _, name in { "HudMenu", "CarPicker", "MissionHUD", "MissionWindows", "MissionMessages", "StreamHUD", "StreamHUDClips", "StreamHUDClip", "StreamHUDGuardar", "DriveControls", "ControlesOpciones", "VehicleHUD" } do
 	local g = gui:FindFirstChild(name)
 	check(g ~= nil and g:IsA("ScreenGui"), name .. ": " .. (g and #g:GetDescendants() .. " objects, order " .. g.DisplayOrder or "missing"))
 end
@@ -70,8 +70,46 @@ if good then
 	h.draw() check(h.list.List:FindFirstChild("Clip1") ~= nil, "it waits in the list")
 	h.share(h.clips[1]) check(asked[1] and asked[1].kind == "share" and string.find(asked[1].launch, "777") ~= nil, "share: Roblox's window gets the clip and " .. tostring(asked[1] and asked[1].launch))
 	asked[1].yes() check(h.clips[1].shared == true, "shared")
-	h.save(h.clips[1]) check(asked[2] and asked[2].kind == "save", "save: Roblox's window gets the clip")
-	asked[2].done({ [film] = true }) check(h.clips[1].saved == true, "saved")
+	-- onto the phone: what to tap there, then the phone's own window, then the question; and the other way, through Roblox's gallery
+	local win = h.saver.frame
+	h.save(h.clips[1]) check(win.Visible and win.Telefono.Visible and #asked == 1, "save: first it says what to tap on the phone (" .. win.Telefono.Renglon.Texto.Text .. ")")
+	task.wait(2.5) check(asked[2] and asked[2].kind == "share" and win.Telefono.Si.Visible, "then the phone's window gets the clip, and it asks: " .. win.Telefono.Pregunta.Text)
+	h.saver:gallery() check(asked[3] and asked[3].kind == "save" and win.Roblox.Visible and not win.Telefono.Visible, "the other way: Roblox's gallery gets it")
+	asked[3].done({ [film] = true }) check(win.Roblox.Numero1.Texto.Text == "✓" and not h.clips[1].saved, "the first step is ticked off")
+	h.saver:yes() check(h.clips[1].saved == true and not win.Visible, "saved")
+	h.save(h.clips[1]) check(asked[4] and asked[4].kind == "save" and win.Roblox.Visible, "the next time it goes that way right away") h.saver:close()
+	-- the big CLIP next to the gas, with everything it can look like
+	local b = h.big
+	b:place(Vector3.new(640, 62, 68), false)
+	local look = b.look
+	check(gui.StreamHUDClip.Enabled and look.AbsoluteSize == Vector2.new(68, 68) and look.AbsolutePosition.X == 640 and b.button.AbsoluteSize.X >= 90, "the big CLIP: " .. tostring(look.AbsoluteSize) .. ", a thumb has " .. tostring(b.button.AbsoluteSize))
+	World.clock += 20 -- (after a clip it rests for a while)
+	b:hot() check(b.word.Text == "¡CLIP!" and b.beating, "it beats") task.wait(0.25) check(b.scale.Scale > 1 and b.wave.AbsoluteSize.X > 70, string.format("bigger: %.2f, the wave %.0f", b.scale.Scale, b.wave.AbsoluteSize.X))
+	b:show("graba", 21) check(b.rec.Visible and not b.ready.Visible and not b.beating and b.scale.Scale == 1, "it records")
+	b:show("carrera", 9) check(b.race.Visible and not b.rec.Visible, "a race") b:show("hecho") check(b.done.Visible and not b.race.Visible, "done")
+	b:place(Vector3.new(640, 62, 68), true) check(not gui.StreamHUDClip.Enabled and b.there, "the photo finish takes it away") b:place(nil) check(not b.there, "not driving")
+	-- the letters as Roblox measures them: nothing has to shrink much to fit
+	local text, small = game:GetService("TextService"), {}
+	local n = 0
+	for _, root in { win, gui.StreamHUDClip, h.card } do
+		for _, l in root:GetDescendants() do
+			if l:IsA("TextLabel") and l.Text ~= "" and not l:IsDescendantOf(b.rec) then
+				local most = l:FindFirstChildOfClass("UITextSizeConstraint")
+				local size, room = most and most.MaxTextSize or l.TextSize, l.AbsoluteSize / (root == win and h.saver.scale.Scale or root == h.card and h.panel:FindFirstChildOfClass("UIScale").Scale or 1)
+				local pad = l:FindFirstChildOfClass("UIPadding")
+				if pad then room -= Vector2.new(pad.PaddingLeft.Offset + pad.PaddingRight.Offset, 0) end
+				n += 1
+				while size > 5 do
+					local got = text:GetTextSize(l.Text, size, l.Font, Vector2.new(l.TextWrapped and room.X + 0.5 or 10000, 10000))
+					if got.X <= room.X + 1 and got.Y <= room.Y + 2 then break end
+					size -= 0.5
+				end
+				local wanted = most and most.MaxTextSize or l.TextSize
+				if size < wanted * 0.85 then table.insert(small, string.format("%s %.1f of %d in %.0f x %.0f", l.Text, size, wanted, room.X, room.Y)) end
+			end
+		end
+	end
+	check(#small == 0, n .. " texts of the clips fit" .. (#small > 0 and ", not: " .. table.concat(small, " | ") or ""))
 	-- by itself at a hype spot, stopped by the time limit, and it goes away on its own
 	wait(100) MOCK.streamRemote.OnClientEvent:Fire({ tipo = "grabar", motivo = "arrancones" }) task.wait(0.05)
 	MOCK.ready(Enum.VideoCaptureResult.TimeLimitReached, film)

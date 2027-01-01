@@ -159,6 +159,8 @@ function Strips.check(t)
 		if not d.mouse then
 			for name, b in c.buttons do if b.button.Visible then things[name] = rect(b.button) end end
 			for name, b in c.small do things[name] = rect(b.button) end
+			local clip, round = s:clipButton()
+			if round then things.CLIP = rect(clip) end
 			things.BAJAR, things.steering = rect(c.exitButton), rect(c.steerPad)
 		end
 		things["the name of the game"] = rect(hud:GetChildren()[1])
