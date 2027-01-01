@@ -34,7 +34,7 @@ return function(K, roblox, B)
 	local walk = K.model(B.place, "Comida")
 	local W = 0.4
 	B.thing(walk, "Dogos", B.at(572.5, 531.6, 0, W), nil, { 5.6, 4, 3.8 }) B.thing(walk, "Raspados", B.at(648.0, 531.6, 0, W), nil, { 5.2, 4, 4 })
-	B.thing(walk, "Asador", B.at(497.4, 532.4, 180, W), nil, { 5.2, 3.5, 2 })
+	B.thing(walk, "Asador", B.at(497.4, 532.4, 180, W))
 	B.person(walk, "Mecanica", B.at(497.4, 535.2, 0, W), C.red) B.person(walk, "Graba", B.at(501.2, 528.6, 160, W)) B.person(walk, "Cruzado", B.at(494.0, 528.4, 196, W))
 	B.person(walk, "Ella2", B.at(569.6, 526.6, 168, W)) B.person(walk, "Parado2", B.at(573.4, 526.0, 184, W)) B.person(walk, "Morro", B.at(576.2, 527.4, 210, W), nil, 0.5)
 	B.person(walk, "L_Morro", B.at(645.0, 526.8, 190, W), nil, 0.6) B.person(walk, "Ella1", B.at(648.6, 526.0, 176, W)) B.person(walk, "Botanas", B.at(532.0, 524.4, 20, W), C.yellow) B.person(walk, "Botanas", B.at(700.0, 525.0, -30, W), C.white)

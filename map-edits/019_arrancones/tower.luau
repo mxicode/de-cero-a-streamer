@@ -111,7 +111,7 @@ return function(K, roblox, B)
 	local boss = B.person(d, "Bujias", B.at(M.BUJIAS[1], M.BUJIAS[2], 72, 0), rgb(52, 62, 84))
 	K.tag(boss:FindFirstChild("Camisa"), "ArranconesBujias", {})
 	B.sits(d, "Laptop", 430.6, 506.6, 150, rgb(40, 40, 46), C.red)
-	B.thing(d, "Extintor", B.at(427.2, 511.2, 0)) B.thing(d, "Generador", B.at(421, 520.4, 20), nil, { 3.6, 2.6, 2 })
+	B.thing(d, "Extintor", B.at(427.2, 511.2, 0)) B.thing(d, "Generador", B.at(421, 520.4, 20))
 	K.box(d, "Alfombra", 424.4, 433.6, -0.1, 0.12, 511.4, 518.6, C.mat, Fabric, NOCOL)
 
 	-------------------------------------------------------------- the photo of the winner: a checkered floor, a wall, a podium, two photographers

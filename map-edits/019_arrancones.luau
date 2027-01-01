@@ -56,8 +56,14 @@ for _, dir in { "map-edits/018_horse_track/build/", "map-edits/019_arrancones/bu
 	end
 end
 function B.made(what) return assert(made[what], "build.sh did not make " .. what) end
+-- what one can't walk through, wherever it stands
+local BODY = {
+	Herramienta = { 3.5, 4.9, 1.9 }, Motor = { 2.6, 4, 2.6 }, GruaMotor = { 2.4, 6.9, 6, 0, 3.45, -1 }, Plataforma = { 9.9, 2.7, 25.4, 0, 1.35, -0.2 }, Asador = { 5.2, 3.5, 2, 0.6, 1.75, 0 },
+	Generador = { 3.5, 2.7, 1.9 }, Tambo = { 2.1, 3.5, 2.1 }, Llantas = { 2.7, 3.4, 2.7 }, Hielera = { 2.3, 1.5, 1.4 }, Bocina = { 2.6, 4.4, 2.3 },
+}
 -- puts one down: at = CFrame; colors = { name of the solid = Color3 }; solid = { width, height, length, middle x, y, z } what one bumps into
 function B.thing(parent, what, at, colors, solid)
+	solid = solid or BODY[what]
 	local pieces = B.made(what):GetChildren()
 	local m = (#pieces > 1 or solid) and K.model(parent, what) or parent
 	local first
