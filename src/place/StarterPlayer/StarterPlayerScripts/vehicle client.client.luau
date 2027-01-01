@@ -82,6 +82,7 @@ local Ui = require(Vehicle:WaitForChild("Ui"))
 local Effects = require(Vehicle:WaitForChild("Effects"))
 local Engines = require(Vehicle:WaitForChild("Engines"))
 local Rider = require(Vehicle:WaitForChild("Rider"))
+local Cabin = require(Vehicle:WaitForChild("Cabin"))
 local Horse = require(Vehicle:WaitForChild("Horse"))
 local Nitro = require(Vehicle:WaitForChild("Nitro"))
 local Chute = require(Vehicle:WaitForChild("Chute"))
@@ -242,6 +243,7 @@ local cam = Camera.new()
 local car, fx, driving -- car = the vehicle this device is moving; driving = its model while you are at the wheel
 local box -- the gears you hear and see on a motorcycle (Engines.box); nil on everything else
 local rider -- how you sit on the motorcycle or the horse; nil on everything else
+local crew -- how you and your passengers sit in a car; nil on everything else
 local horse -- the horse you are on; nil on everything else
 local chute -- the parachute of the car you are moving
 local others = Others.new(nil)
@@ -508,7 +510,8 @@ local function park()
 	fx:destroy()
 	chute:destroy()
 	if rider then rider:free() end
-	car, fx, rider, chute, horse = nil, nil, nil, nil, nil
+	if crew then crew:free() end
+	car, fx, rider, crew, chute, horse = nil, nil, nil, nil, nil, nil
 end
 
 local lastSeat
@@ -524,6 +527,7 @@ local function getOn(seat)
 		chute = Chute.new(model, car.chassis)
 		box = Engines.box(car.spec.engine.sound, car.spec)
 		rider = Rider.new(model, car.rig)
+		crew = Cabin.new(model, car.rig)
 		horse = car.spec.animal and (others:horseOf(model) or Horse.new(model, car.rig)) or nil
 	end
 	driving, lastSeat = model, seat
@@ -762,6 +766,7 @@ RunService.PreSimulation:Connect(function(dt)
 				end
 			end
 			input.chute = pull
+			if crew then crew:pose(dt, { steer = car.sim.wheels[1].angle, side = car.sim.latAcc, push = car.sim.longAcc }) end
 			if car:frame(dt, input) then
 				local k = math.min(1, dt * 3)
 				check.step += (dt - check.step) * k
