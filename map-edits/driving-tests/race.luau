@@ -1,5 +1,6 @@
 -- A horse race without the game: the gate takes the horse, the bell rings, it runs 200 varas and slows down behind the line
--- (src/shared/Carrera/Race.luau with the numbers of src/shared/Carril.luau). The horse here is a dot with a speed.
+-- (src/shared/Carrera/Race.luau with the numbers of src/shared/Carril.luau and the rules of src/shared/Carrera/Pace.luau). The horse
+-- here is a dot with a speed.
 --   lune run race.luau                    -> what happened and "RESULT: OK"
 local fs, luau = require("@lune/fs"), require("@lune/luau")
 local roblox = require("@lune/roblox")
@@ -8,10 +9,13 @@ local V3, CF = roblox.Vector3, roblox.CFrame
 local Carril = luau.load(fs.readFile(root .. "src/shared/Carril.luau"), { debugName = "Carril" })()
 -- (Lune's CFrame has no lookAlong)
 local CFrameX = setmetatable({ lookAlong = function(p, d) return CF.lookAt(p, p + d) end }, { __index = CF })
-local spot = { Parent = { Parent = { Carril = "Carril" } } }
+local Pace, Mine = require("../../src/shared/Carrera/Pace"), require("./racing").Mine
+local spot = { Parent = { Pace = Pace, Mine = Mine, Parent = { Carril = Carril } } }
 local Race = luau.load(fs.readFile(root .. "src/shared/Carrera/Race.luau"), {
-	debugName = "Race", environment = { Vector3 = V3, CFrame = CFrameX, script = spot, require = function(what) return what == "Carril" and Carril or error("no " .. tostring(what)) end },
+	debugName = "Race", environment = { Vector3 = V3, CFrame = CFrameX, script = spot, require = function(what) return what end },
 })()
+local STRENGTH = { 48, 26, 1.32, 3, 0 }                          -- a horse with nothing bought for it
+local BEST = Pace.best(Pace.HORSES, STRENGTH, Carril.LONG)
 
 local bad = 0
 local function check(ok, what)
@@ -23,41 +27,55 @@ local function near(a, b, by) return math.abs(a - b) <= by end
 -- a dot that goes where its rider wants
 local function horse(x, z, look)
 	local h = { v = 0, placed = 0, sim = { forward = 0 } }
-	h.chassis = { CFrame = CFrameX.lookAlong(V3.new(x, 1.65, z), look or V3.new(-1, 0, 0)) }
-	function h:place(cf) self.chassis.CFrame, self.v, self.sim.forward = cf, 0, 0 self.placed += 1 end
+	h.chassis = { CFrame = CFrameX.lookAlong(V3.new(x, 1.65, z), look or V3.new(-1, 0, 0)), AssemblyLinearVelocity = V3.zero }
+	function h:go(v) self.v, self.sim.forward, self.chassis.AssemblyLinearVelocity = v, v, self.chassis.CFrame.LookVector * v end
+	function h:place(cf) self.chassis.CFrame = cf self:go(0) self.placed += 1 end
 	function h:step(dt, input, top, accel)
+		self.sim.forward = self.v -- (as in the game: what it was before this step)
 		if input.brake > 0.1 then self.v = math.max(0, self.v - 60 * input.brake * dt)
+		elseif input.goal then self.v += math.clamp(input.goal - self.v, -130 * dt, 130 * dt) -- (a race: as Physics does it)
 		elseif input.gas > 0.1 then self.v = math.min(top, self.v + accel * dt)
 		else self.v = math.max(0, self.v - 6 * dt) end
 		if input.hand > 0.5 then self.v = math.max(0, self.v - 80 * dt) end
-		self.sim.forward = self.v
 		local cf = self.chassis.CFrame
-		self.chassis.CFrame = cf + cf.LookVector * self.v * dt
+		self.chassis.CFrame, self.chassis.AssemblyLinearVelocity = cf + cf.LookVector * self.v * dt, cf.LookVector * self.v
 	end
 	return h
 end
 local function input(gas, brake, nitro) return { gas = gas or 0, brake = brake or 0, hand = 0, steer = 0, nitro = nitro or false, trick = false } end
 
--- one race. o = { lane, fps, bell = seconds after it stands, rider = function(t since the bell) -> gas, brake, nitro; from = { x, z } }
+-- one race. o = { lane, fps, bell = seconds after it stands, rider = function(t since the bell) -> gas, brake, nitro; from = { x, z },
+-- beat = how its ARREs are: function(number) -> seconds too late for this one (or nil: none), strength = of the horse }. It uses the spurs when the pedal says so
 local function run(o)
 	local race, fps = Race.new(), o.fps or 60
 	local dt, clock = 1 / fps, 100
-	local lane = o.lane or 3
+	local lane, strength = o.lane or 3, o.strength or STRENGTH
 	local h = horse(o.from and o.from[1] or 838, o.from and o.from[2] or Carril.LANES[lane] + 1.2)
-	h.v, h.sim.forward = o.speed or 12, o.speed or 12
-	local gate = { s = "libre", t = 0, c = { 0, 0, 0, 0, 0, 0 } }
+	h:go(o.speed or 12)
+	local gate = { s = "libre", t = 0, c = { 0, 0, 0, 0, 0, 0 }, k = { 0, 0, 0, 0, 0, 0 } }
 	local log, bell, held = {}, nil, nil
+	local bottle, left, gasWas, pressed = { on = false, charge = 1 }, strength[4], 0, -1
 	local crossed, last, opened
 	for _ = 1, 60 * fps do
 		clock += dt
 		local t = bell and clock - bell or -1
 		local gas, brake, nitro = o.rider(t, race, h)
 		local i = input(gas, brake, nitro)
-		race:frame(dt, h, i, clock, gate, 7)
+		i.press = gas > 0.3 and gasWas <= 0.3
+		gasWas = gas
+		local call = race.race
+		if call then
+			local n = race.mine.pace.count
+			local off = o.beat and o.beat(n)
+			if off and pressed ~= n and call.due + off <= dt / 2 then i.press, pressed = true, n end
+			if call.nitro and left > 0 and not o.dry then bottle.on = true end
+			if bottle.on then left -= dt bottle.charge, bottle.on = math.max(0, left / strength[4]), left > 0 end
+		end
+		race:frame(dt, h, i, clock, gate, 7, bottle)
 		for _, e in race:take() do
-			table.insert(log, { e[1], e[2], e[3], at = clock })
+			table.insert(log, { e[1], e[2], e[3], e[4], at = clock })
 			if e[1] == "listo" and not bell then
-				gate.c[e[2]] = 7
+				gate.c[e[2]], gate.k[e[2]] = 7, strength
 				gate.s = "espera"
 				bell = clock + (o.bell or 1.5)
 				gate.t = bell
@@ -78,28 +96,84 @@ local function run(o)
 end
 local function first(r, what) for _, e in r.log do if e[1] == what then return e end end return nil end
 local function wait(t) return t >= 0.25 and 1 or 0, 0 end -- a good start: a quarter of a second after the bell
+local function exact() return 0 end
 
 print("into the gate, bell, line, slowing down")
 for _, fps in { 30, 60, 120 } do
-	local r = run({ fps = fps, rider = function(t, race, h) return race.mode == "corre" and wait(t) or race.mode == "libre" and not race.list[1] and t < 0 and 0.4 or 0, 0 end, stop = function(race, _, log) return #log > 0 and log[#log][1] == "suelto" end })
+	Mine.Lag = 0
+	local r = run({ fps = fps, beat = exact, rider = function(t, race, h) return race.mode == "corre" and wait(t) or race.mode == "libre" and not race.list[1] and t < 0 and 0.4 or 0, 0 end, stop = function(race, _, log) return #log > 0 and log[#log][1] == "suelto" end })
 	local meta = first(r, "meta")
 	check(first(r, "entra") and first(r, "listo") and first(r, "abre") and meta ~= nil, fps .. " fps: entra, listo, abre, meta")
 	check(r.held < 0.21, string.format("%d fps: it stands still in the stall (%.3f studs)", fps, r.held))
 	check(meta and r.crossed and near(meta[2], r.crossed, 0.5 / fps + 0.004), string.format("%d fps: time %.4f, really crossed after %.4f", fps, meta and meta[2] or 0, r.crossed or 0))
 	check(not first(r, "falso"), fps .. " fps: no false start")
+	check(meta and near(r.race.react, 0.25, 1.1 / fps) and near(meta[2], r.race.react + BEST, 0.03), string.format("%d fps: every ARRE on the beat: %.3f = reaction (%.3f) + perfect ride (%.3f)", fps, meta and meta[2] or 0, r.race.react or -1, BEST))
+	local n, all = 0, true
+	for _, e in r.log do if e[1] == "arre" then n += 1 all = all and e[2] == "perfecto" end end
+	check(n >= 17 and all, fps .. " fps: " .. n .. " times ARRE, all perfect")
 	local x = r.horse.chassis.CFrame.X
 	check(x > Carril.WEST + 8, string.format("%d fps: slow again at x = %.0f (the dirt ends at %d)", fps, x, Carril.WEST))
+end
+
+print("the photo finish from the sky: it stops and stands, and waits for the end of the picture")
+do
+	Mine.Lag = 0
+	local began, freed
+	local r = run({ beat = exact, rider = function(t, race) return race.mode == "corre" and wait(race.time) or began and 1 or race.mode == "libre" and 0.3 or 0, 0 end, stop = function(race, clock, log)
+		if race.mode == "frena" and not began then began, race.sky = clock, true end
+		if began and clock - began >= 4.5 then race.sky = false end
+		if began and race.mode == "libre" then freed = freed or clock - began end
+		return #log > 0 and log[#log][1] == "suelto"
+	end })
+	check(freed and freed > 4.49 and freed < 4.6, string.format("the gas stays down all the time: mine again after %.2f s", freed or -1))
+	check(r.horse.v < 0.01 and r.horse.chassis.CFrame.X > Carril.WEST + 40, string.format("it stands at x = %.0f", r.horse.chassis.CFrame.X))
 end
 
 print("the time does not depend on how fast the phone is")
 do
 	local times = {}
 	for _, fps in { 24, 30, 45, 60, 90, 120, 240 } do
-		local r = run({ fps = fps, rider = function(t, race) return race.mode == "corre" and wait(race.time) or 0.3, 0 end, stop = function(race, _, log) return first({ log = log }, "meta") ~= nil end })
+		Mine.Lag = 0
+		local r = run({ fps = fps, beat = exact, rider = function(t, race) return race.mode == "corre" and wait(race.time) or 0.3, 0 end, stop = function(race, _, log) return first({ log = log }, "meta") ~= nil end })
 		table.insert(times, first(r, "meta")[2])
 	end
 	table.sort(times)
 	check(times[#times] - times[1] < 0.06, string.format("%.3f to %.3f s", times[1], times[#times]))
+end
+
+print("a horse really gets as far as its ride says")
+do
+	for name, k in { ["with nothing"] = STRENGTH, ["with everything"] = { 63.84, 40.3, 1.62, 5, 1 } } do
+		local best = Pace.best(Pace.HORSES, k, Carril.LONG)
+		for _, fps in { 30, 60, 120 } do
+			Mine.Lag = 0
+			local r = run({ fps = fps, strength = k, beat = exact, rider = function(_, race) return race.mode == "corre" and wait(race.time) or race.mode == "libre" and 0.3 or 0, 0 end, stop = function(_, _, log) return first({ log = log }, "meta") ~= nil end })
+			local meta = first(r, "meta")
+			check(near(meta[2], r.race.react + best, 0.035), string.format("%s, %d fps: %.3f s on the way, perfect is %.3f", name, fps, meta[2] - r.race.react, best))
+		end
+	end
+end
+
+print("trying and not trying")
+do
+	local function go(o)
+		Mine.Lag = 0
+		o.rider, o.stop = function(_, race) return race.mode == "corre" and wait(race.time) or race.mode == "libre" and 0.3 or 0, 0 end, function(_, _, log) return first({ log = log }, "meta") ~= nil end
+		local r = run(o)
+		local meta, count = first(r, "meta"), {}
+		for _, e in r.log do if e[1] == "arre" then count[e[2]] = (count[e[2]] or 0) + 1 end end
+		return meta[2] - r.race.react, meta[4], count, r
+	end
+	local perfect = go({ beat = exact })
+	local lazy, lost, count = go({ dry = true })
+	check(lazy > perfect + 2.5 and lost[1] > 1.2 and (count.nada or 0) > 15, string.format("only holding ARRE: %.2f s instead of %.2f (%.2f out of step, %.2f with the spurs)", lazy, perfect, lost[1], lost[2]))
+	local off, _, count2 = go({ beat = function(n) return n % 2 == 0 and 0.24 or -0.24 end })
+	check(off > perfect + 0.7 and off < lazy and not count2.perfecto, string.format("out of step: %.2f s", off))
+	local near1, _, count3 = go({ beat = function(n) return n % 2 == 0 and 0.12 or -0.12 end })
+	check(near1 > perfect + 0.1 and near1 < off and (count3.bien or 0) > 12, string.format("nearly: %.2f s", near1))
+	local forgets = go({ beat = function(n) return n % 4 ~= 3 and 0 or nil end })
+	check(forgets > perfect + 0.2 and forgets < lazy, string.format("one in four forgotten: %.2f s", forgets))
+	check(first(select(4, go({ beat = exact })), "falso") == nil, "ARRE in a race never makes it stand up")
 end
 
 print("gas before the bell")
@@ -148,7 +222,7 @@ print("who gets in, who does not")
 do
 	local function try(x, z, look, gate, speed)
 		local race, h = Race.new(), horse(x, z, look)
-		h.sim.forward = speed or 10
+		h:go(speed or 10)
 		race:frame(1 / 60, h, input(1), 50, gate or { s = "libre", t = 0, c = { 0, 0, 0, 0, 0, 0 } }, 7)
 		return race.mode, race.lane, race:take()
 	end

@@ -614,6 +614,10 @@ local function chat()
 		end
 		ok(#LINES[kind] > 1, "no lines of " .. kind)
 	end
+	-- (what is said at both race tracks says nothing about where one is)
+	local both = {}
+	for _, line in LINES.carril do if table.find(LINES.arrancones, line) then table.insert(both, line) end end
+	for _, line in both do for _, kind in { "carril", "arrancones" } do table.remove(LINES[kind], table.find(LINES[kind], line)) end end
 	local WANT = { -- what the chat has to talk about and what never
 		{ "Caballo", { VehicleKey = "Caballo" }, 44, { "caballo", "galope", "rumor" }, { "moto", "troca", "tutroca", "rapido", "rumorpista" } },
 		{ "Caballo que ya corrió", { VehicleKey = "Caballo" }, 44, { "caballo", "galope" }, { "moto", "troca", "tutroca", "rapido", "rumor" }, nil, 14.2 },
@@ -649,21 +653,21 @@ local function chat()
 			seat.Position, seat.AssemblyLinearVelocity, seat.Parent = Vector3.zero, Vector3.new(0, 0, -w[3]), model
 			s.humanoid.SeatPart = seat
 		end
-		local seen, count, n = {}, {}, 0
+		local seen, count, said, n = {}, {}, {}, 0
 		for _ = 1, 600 do
 			Gui.run(1)
 			for _, o in chatOf(s.playerGui.StreamHUD):GetDescendants() do
 				if o:IsA("TextLabel") and not seen[o] and o.Text ~= "" then
 					seen[o] = true n += 1
 					local text = plain(o.Text)
-					for kind, list in LINES do for _, line in list do if string.find(text, line, 1, true) then count[kind] = (count[kind] or 0) + 1 break end end end
+					for kind, list in LINES do for _, line in list do if string.find(text, line, 1, true) then count[kind] = (count[kind] or 0) + 1 said[kind] = text break end end end
 				end
 			end
 		end
 		if process.env.SAY then print(where, n, count) end
 		ok(n > 150, "the chat is quiet: " .. n .. " messages")
 		for _, kind in w[4] do ok((count[kind] or 0) > 0, "nobody says anything of " .. kind) end
-		for _, kind in w[5] do ok(count[kind] == nil, "somebody talks of " .. kind) end
+		for _, kind in w[5] do ok(count[kind] == nil, "somebody talks of " .. kind .. ": " .. (said[kind] or "")) end
 	end
 	scriptErrors()
 end
@@ -761,6 +765,37 @@ local function clips()
 		s.noCapture = Enum.VideoCaptureStartedResult.NoDeviceSupport
 		s:tapOn(get("Clip")) Gui.run(0.5) ok(get("Clip").Look.Text == "📹 CLIP" and not card.Visible, "on a device that cannot record")
 		s.noCapture = nil
+
+		-- every race gets its clip, however soon after the last one. It ends when the race says so (Corta), with the picture from the sky
+		if card.Visible then s:tapOn(get("Cerrar")) end
+		local function ask(why) s.streamRemote.OnClientEvent:Fire({ tipo = "grabar", motivo = why }) Gui.run(0.1) end
+		local function first() -- what the newest clip in the list is called
+			s:tapOn(get("Clips"))
+			local text = list.List.Clip1:GetChildren()[2].Text
+			for _, o in list.List.Clip1:GetChildren() do if o:IsA("TextLabel") and string.find(o.Text, " · 0:") then text = o.Text end end
+			s:tapOn(list.Cerrar)
+			return text
+		end
+		for i, race in { { "arrancon", "ARRANCONES" }, { "carrera", "CARRERA" }, { "arrancon", "ARRANCONES" } } do
+			ask(race[1]) ok(s.capture ~= nil and get("Clip").Look.Icon.Visible, "race " .. i .. " is not recorded")
+			Gui.run(10 + i) ok(s.capture ~= nil, "the clip of race " .. i .. " ends too early")
+			hud.Corta:Fire() Gui.run(0.9)
+			ok(s.capture == nil and card.Visible and string.find(get("Title").Text, "0:1" .. i, 1, true) ~= nil, "the clip of race " .. i .. " does not end with it: " .. get("Title").Text)
+			s:tapOn(get("Cerrar")) ok(first() == race[2] .. " · 0:1" .. i, "race " .. i .. " is called " .. first())
+		end
+		ask("arrancones") ok(s.capture == nil, "driving onto the strip is no race: it records again too soon")
+		hud.Corta:Fire() Gui.run(0.9) ok(not card.Visible, "the end of a race that was not recorded makes a clip")
+		-- what is being recorded gives way to a race. Mine is kept, one that had begun by itself is not
+		s:tapOn(get("Clip")) Gui.run(4) ask("carrera") Gui.run(1)
+		ok(s.capture ~= nil and Gui.clock - s.capture.from < 0.8 and first() == "CLIP · 0:04", "my own clip and then a race: " .. first())
+		Gui.run(2) hud.Corta:Fire() Gui.run(0.9) ok(first() == "CARRERA · 0:02", "then the race's clip: " .. first()) if card.Visible then s:tapOn(get("Cerrar")) end
+		Gui.run(90) ask("arrancones") ok(s.capture ~= nil, "driving onto the strip does not record any more") Gui.run(5) ask("arrancon") Gui.run(1)
+		ok(s.capture ~= nil and Gui.clock - s.capture.from < 0.8 and first() == "CARRERA · 0:02" and not card.Visible, "what had begun by itself on the way to the race is kept: " .. first())
+		-- getting out at the start: what was still waiting to be recorded is not needed any more; my own clip goes on without the race
+		hud.Corta:Fire() Gui.run(0.9) if card.Visible then s:tapOn(get("Cerrar")) end
+		s:tapOn(get("Clip")) Gui.run(2) hud.Corta:Fire() Gui.run(0.9) ok(s.capture ~= nil, "the end of a race stops my own clip") s:tapOn(get("Clip")) Gui.run(0.9) s:tapOn(get("Cerrar"))
+		-- AUTO off: no clip of a race either
+		s:tapOn(get("Auto")) ask("arrancon") ok(s.capture == nil, "AUTO off still records a race") s:tapOn(get("Auto"))
 
 		-- the small panel: the chat grows. A clip opens the panel, and then it is small again
 		s:tapOn(get("Mini")) Gui.run(0.1) ok(not panel.Visible and rectOf(chatOf(hud)).h > chat.h + 30, "— does not shrink the panel")

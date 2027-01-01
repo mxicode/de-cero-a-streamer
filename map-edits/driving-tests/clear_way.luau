@@ -9,7 +9,7 @@ local V3, CF = roblox.Vector3, roblox.CFrame
 local function load(path, env) return luau.load(fs.readFile(root .. path), { debugName = path, environment = env })() end
 local A = load("src/shared/Arrancones.luau", nil)
 local nothing = setmetatable({}, { __index = function() return function() end end })
-local spot = { Parent = { Parent = { Arrancones = "A" }, Car = "Car" } }
+local spot = { Parent = { Parent = { Arrancones = "A", Carrera = { Pace = "Pace" } }, Car = "Car" } }
 local House = load("src/shared/Arranque/House.luau", { game = { GetService = function() return nothing end }, script = spot, Vector3 = V3, CFrame = CF,
 	require = function(what) return what == "A" and A or { Folder = "ArranconesCarrera" } end })
 

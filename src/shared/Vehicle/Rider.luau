@@ -104,6 +104,8 @@ local function arm(out, side, body, shoulder, grip, pole)
 	out[side .. "Hand"] = hand.Rotation + ((lower * w.c0).Position - hand:VectorToWorldSpace(palm))
 end
 
+Rider.frame, Rider.leg, Rider.arm = frame, leg, arm -- (Cabin sits people in cars with them)
+
 ---------------------------------------------------------------------
 -- The whole pose. body = { [joint] = { c0, c1 }, sole = { Left =, Right = } }, root = where the avatar's root part is,
 -- points = { hip, hand, grip, foot }, steered = moves a point of the fork the way the handlebar is turned.
@@ -201,7 +203,7 @@ end
 function Rider:bind()
 	local seat = self.seat
 	if not (seat and seat.Parent) then
-		seat = self.model:FindFirstChild("Seat")
+		seat = self.model:FindFirstChild(self.name or "Seat")
 		self.seat = seat
 	end
 	local humanoid = seat and seat.Occupant
