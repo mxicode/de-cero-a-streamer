@@ -7,6 +7,7 @@ export LUNE=${LUNE:-lune} OUT=$(mktemp -d); trap 'rm -rf "$OUT"' EXIT
 for what in ${*:-letters clips sizes flames numbers shops stores billar carril arrancones chat fingers places}; do
   case $what in
     places) for i in 1 2 3 4 5 6 7 8 9 10 11 12; do echo "$what $i/12"; done;;
+    clips) for i in 1 2 3 4; do echo "$what $i/4"; done;;
     fingers|flames|carril|arrancones) for i in 1 2 3 4 5; do echo "$what $i/5"; done;;
     *) echo "$what 1/1";;
   esac

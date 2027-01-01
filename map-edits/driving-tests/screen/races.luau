@@ -204,6 +204,8 @@ function Races.fromSky(t, s, hud, clean)
 	-- the pedals make room for the picture; the steering never does
 	local function drawn(b) for _, o in b:GetChildren() do if o:IsA("GuiObject") and o.Visible then return true end end return false end
 	local c = s.controls
+	local round = not s.device.mouse and s.screen:GetAttribute("Clip") ~= nil -- (the big CLIP next to the gas goes as well)
+	ok(not round or not s.playerGui.StreamHUDClip.Enabled and not s.playerGui.StreamHUD:FindFirstChild("Clip", true).Visible, "from the sky: CLIP is in the picture")
 	if not s.device.mouse then ok(not drawn(c.buttons.Gas.button) and not drawn(c.buttons.Nitro.button) and not drawn(c.small.Camera.button) and c.steerPad.Visible and drawn(c.steerPad) and drawn(c.exitButton), "from the sky: the pedals are in the picture, or the steering is gone") end
 	local box = s.show:free()
 	-- (on the smallest phone with a mission's lines on top of it all it is a little less)
@@ -217,6 +219,7 @@ function Races.fromSky(t, s, hud, clean)
 	Gui.run(0.1)
 	ok(s.dash.frame.Visible and s.camera.FieldOfView == fov and #s.workspace.FotoFinish:GetChildren() == 0, "after the picture: " .. #s.workspace.FotoFinish:GetChildren() .. " things are left, the view is " .. s.camera.FieldOfView)
 	if not s.device.mouse then ok(drawn(c.buttons.Gas.button) and drawn(c.buttons.Nitro.button) and drawn(c.small.Camera.button) and drawn(c.steerPad), "after the picture: the pedals do not come back") end
+	ok(not round or Gui.shown(s.playerGui.StreamHUDClip.ClipGrande), "after the picture: CLIP does not come back")
 	clean(s, "waiting for the others", "Aviso+Barra?") -- (the others still run: their bar may show)
 	ok(string.find(s.show.big.Text, "¡META!", 1, true) == 1, "after the picture: " .. s.show.big.Text)
 end
@@ -244,6 +247,8 @@ function Races.check(t)
 		if not d.mouse then
 			for name, b in c.buttons do if b.button.Visible then things[name] = rect(b.button) end end
 			for name, b in c.small do things[name] = rect(b.button) end
+			local clip, round = s:clipButton()
+			if round then things.CLIP = rect(clip) end
 			things.BAJAR, things.steering = rect(c.exitButton), rect(c.steerPad)
 		end
 		things["the name of the game"] = rect(hud:GetChildren()[1])

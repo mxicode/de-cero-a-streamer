@@ -27,6 +27,7 @@ for name in ("world.luau", sys.argv[1]):
     path = name if os.path.isabs(name) or os.path.exists(name) else os.path.join(HERE, name)
     tests.append(open(path, encoding="utf-8").read())
 files = [f for f in files if "/src/shared/" in f or any(os.path.basename(f).split(".")[0] in t for t in tests)]
+if any(f.endswith("StreamHUDv2.client.luau") for f in files): files += sorted(glob.glob(os.path.join(ROOT, "src/shared/Stream/*.luau"))) # (only it needs them)
 out = ["--!optimize 1", "local SRC = {"]
 for f in files:
     text = open(f, encoding="utf-8").read()

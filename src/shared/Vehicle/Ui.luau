@@ -169,13 +169,15 @@ function Ui.between(W, left, right)
 end
 -- the free sky between that panel and the buttons BAJAR and MENÚ: { x = its middle, w = width, y = where it starts, k = how
 -- tall texts can be there (1 = as designed; less where the gauges are close) }.
--- On a small screen it is lower: next to the round buttons, or in portrait next to the chat. W = width of the ScreenGui
+-- On a small screen it is lower: next to the round buttons (CLIP, camera, reset: see Ui.plan), or in portrait next to the chat.
+-- W = width of the ScreenGui
 function Ui.sky(W, viewport)
 	local _, big = Ui.stream(viewport)
 	local landscape = viewport.X > viewport.Y
 	local left, right, y = 20 + Ui.STREAM_W * big, W - (landscape and 268 or 146), 0
 	if right - left < 190 then
-		if landscape and W - 168 - left >= 150 then right, y = W - 168, 48
+		local row = math.max(168, math.ceil(viewport.Y * 0.47) + 2) -- how much of the right side those buttons take
+		if landscape and W - row - left >= 130 then right, y = W - row, 48
 		else
 			right, y = W - 12, 98
 			if 8 + Ui.STREAM_H * big < y then left = 8 + Ui.chat(viewport) end
@@ -207,12 +209,14 @@ function Ui.plan(W, H, touch, choice, chat, has)
 		local dw = math.floor(dh * 3.26)
 		return { unit = math.floor(u), gap = math.floor(u * 0.16), left = H, talk = Vector3.new(W / 2, 420, H - m - dh - 8), Dash = { x = math.floor((W - dw) / 2), y = H - m - dh, w = dw, h = dh } }
 	end
-	-- side by side: steering, brake, gas; in landscape also the gauges and the extras. One above the other: gas, nitro, small
-	-- buttons, MENÚ; in portrait also the extras, two messages and what a mission says (see Ui.sky)
+	-- side by side: steering, brake, gas; in landscape also the gauges and the extras. One above the other: gas, nitro, CLIP,
+	-- MENÚ; in portrait also the small buttons, the extras, two messages and what a mission says (see Ui.sky)
+	local function round(v) return math.clamp(math.floor(v * 0.78), 46, 84) end -- CLIP
+	local own = landscape or H >= 640 -- (a small phone held upright has no room for it: there it stays in the EN VIVO panel)
 	local function wide(v) return 2 * m + v * (2.35 + 1.02 + 0.86 + 0.16 * 2) + (landscape and v * (0.72 + 1.9 + 0.16 * 2) or 0) + 10 end
 	local function tall(v)
 		local s = math.max(36, v * 0.5)
-		return m + v * (1.5 + 0.62 + 0.16 * 3) + s + (landscape and 54 or v * 0.16 + s + math.min(300, H / 2))
+		return m + v * (1.5 + 0.62 + 0.16 * 3) + (landscape and 46 + 56 or s + (own and 10 + round(v) or 0) + v * 0.16 + s + math.min(250, H / 2))
 	end
 	local function fit(v)
 		while (wide(v) > W or tall(v) > H) and v > 40 do v -= 1 end
@@ -237,9 +241,9 @@ function Ui.plan(W, H, touch, choice, chat, has)
 	r.Brake = { x = r.Gas.x - g - bw, y = bottom - bh, w = bw, h = bh }
 	r.Hand = { x = r.Brake.x, y = r.Brake.y - g - top, w = bw, h = top }
 	r.Nitro = { x = r.Gas.x, y = r.Gas.y - g - top, w = gw, h = top }
-	-- garage extras: a column next to the brake, or a row on top of the small buttons when the screen is narrow
+	-- garage extras: a column next to the brake, or a row above everything else when the screen is narrow
 	local s = math.max(36, math.floor(u * 0.5))
-	local smallY = r.Nitro.y - g - s
+	local over = r.Nitro.y - g -- where what is above the pedals ends (or above the steering, when that is on the right)
 	local e = s + 2
 	-- tricks: right above the gas, one push of the thumb away from it. The nitro then lies above the drift
 	r.Trick = { x = r.Nitro.x, y = r.Nitro.y, w = gw, h = top }
@@ -247,24 +251,47 @@ function Ui.plan(W, H, touch, choice, chat, has)
 		r.Nitro = { x = r.Hand.x, y = r.Trick.y, w = bw, h = r.Hand.y - math.max(5, math.floor(g / 2)) - r.Trick.y }
 	end
 	if landscape then
-		for i = 1, 3 do r["Mod" .. i] = { x = r.Brake.x - g - e, y = bottom - e - (i - 1) * (e + 13) - 8, w = e, h = e } end
+		-- (a little closer together where the small buttons are right above them)
+		local each = math.clamp(math.floor((bottom - 8 - e - over + math.floor((round(u) - s) / 2) - 3) / 2), e + 9, e + 13)
+		for i = 1, 3 do r["Mod" .. i] = { x = r.Brake.x - g - e, y = bottom - e - (i - 1) * each - 8, w = e, h = e } end
 	end
 	-- left-handed: steering on the right, pedals on the left
 	if choice.lado == "derecha" then
 		for _, q in pairs(r) do if type(q) == "table" then q.x = W - q.x - q.w end end
-		smallY = r.Thumb.y - g - s
+		over = r.Thumb.y - g
 	end
-	-- small round ones: camera, "back on the road" and options, always on the right
-	for i, name in ipairs({ "Camera", "Reset", "Options" }) do
-		r[name] = { x = W - m - s - (i - 1) * (s + 8), y = smallY, w = s, h = s }
-		if not landscape then r["Mod" .. i] = { x = r[name].x - 1, y = smallY - g - 8 - e, w = e, h = e } end
-	end
+	-- CLIP, always on the right: big and round, in the column of the gas, one push of the thumb up from it (see Stream/ClipButton)
+	local d = round(u)
+	if landscape then d = math.clamp(over - 56, 40, d) end -- (MENÚ ends at 50)
+	local x = math.floor(math.min(W - m, (choice.lado == "derecha" and W or r.Gas.x + (gw + d) / 2)) - d)
+	r.Clip = { x = x, y = over - d, w = d, h = d }
 	-- get off: next to the MENÚ button (top right corner); under it when the screen is narrow, because the EN VIVO panel is
 	-- on the other side
 	if landscape then r.Exit = { x = W - 146 - 112, y = 8, w = 112, h = 42 } else r.Exit = { x = W - 12 - 124, y = 56, w = 124, h = 42 } end
+	-- small round ones: camera, "back on the road" and options, next to it. Where the chat has that room, under it
+	local edge, smallY = x - 10, over - math.floor((d + s) / 2)
+	if edge - 3 * s - 16 < chat + 8 then
+		edge, smallY = W - m, over - s
+		r.Clip.y = smallY - 10 - d
+	end
+	if not own then r.Clip = nil end
+	local highest = math.min(smallY, r.Clip and r.Clip.y or smallY)
+	for i, name in ipairs({ "Camera", "Reset", "Options" }) do
+		r[name] = { x = edge - s - (i - 1) * (s + 8), y = smallY, w = s, h = s }
+		if not landscape then r["Mod" .. i] = { x = W - m - s - (i - 1) * (s + 8) - 1, y = highest - g - 8 - e, w = e, h = e } end
+	end
+	-- a small phone held sideways: the free sky is next to these buttons (Ui.sky), so the options make room for it and go up,
+	-- next to the button BAJAR
+	local row = r.Options -- the last one of the row
+	if landscape and W - 268 - chat - 10 < 190 and r.Exit.x - 8 - s >= chat + 8 then
+		row = r.Reset
+		local q = math.min(s, 42)
+		r.Options = { x = r.Exit.x - 8 - q, y = 8 + math.floor((42 - q) / 2), w = q, h = q }
+	end
 
 	-- what stands on the left (and how high) and on the right
 	local shown = { "Gas", "Brake", "Hand", "Camera", "Reset", "Options" }
+	if r.Clip then table.insert(shown, "Clip") end
 	if has.nitro then table.insert(shown, "Nitro") end
 	if has.trick then table.insert(shown, "Trick") end
 	if has.mods then for i = 1, 3 do table.insert(shown, "Mod" .. i) end end
@@ -298,16 +325,16 @@ function Ui.plan(W, H, touch, choice, chat, has)
 	table.insert(shown, "Steer") table.insert(shown, "Dash")
 	r.left = H
 	for _, name in ipairs(shown) do if r[name].x < chat + 4 then r.left = math.min(r.left, r[name].y) end end
-	-- messages: above the gauges, between the chat and the pedals. Without room there, next to the chat, above the small
-	-- buttons (and in portrait the extras)
-	local from, till, over = math.max(left, chat + 8), choice.lado == "derecha" and r.Options.x - 8 or right, r.Dash.y - 8
-	if not landscape or (till - from < 150 and smallY - 94 > 98) then
-		from, till, over = math.max(chat + 8, same and 0 or r.Hand.x + r.Hand.w + 8), W - 12, smallY - 8
-		if has.mods then over = math.min(over, r.Mod3.y - 8) end
-		if r.Dash.x + r.Dash.w > from and r.Dash.y < over then over = r.Dash.y - 8 end
+	-- messages: above the gauges, between the chat and the pedals. Without room there, next to the chat, above CLIP and the
+	-- small buttons (and in portrait the extras)
+	local from, till, under = math.max(left, chat + 8), choice.lado == "derecha" and row.x - 8 or right, r.Dash.y - 8
+	if not landscape or (till - from < 150 and highest - 94 > 98) then
+		from, till, under = math.max(chat + 8, same and 0 or r.Hand.x + r.Hand.w + 8), W - 12, highest - 8
+		if has.mods then under = math.min(under, r.Mod3.y - 8) end
+		if r.Dash.x + r.Dash.w > from and r.Dash.y < under then under = r.Dash.y - 8 end
 	end
-	local x, w = Ui.between(W, from, till)
-	r.talk = Vector3.new(x, w, over)
+	local middle, w = Ui.between(W, from, till)
+	r.talk = Vector3.new(middle, w, under)
 	return r
 end
 
