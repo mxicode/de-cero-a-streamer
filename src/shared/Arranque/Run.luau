@@ -3,28 +3,34 @@
   numbers, src/client/Arrancones uses it)
 
     local run = Run.new()
-    run:frame(dt, car, input, now, gate, me)      in every frame, for the vehicle one drives (see Lead)
+    run:frame(dt, car, input, now, gate, me, bottle)      in every frame, for the vehicle one drives (see Lead)
         car     a Drive: car.chassis.CFrame, car:place(cframe), car.sim (forward, shell, groundY, wheels), car.spec.animal
         input   what the fingers want (as in Physics:step); changed while the vehicle is held
         now     server time (workspace:GetServerTimeNow())
         gate    what the server says: { s = "libre" | "espera" | "listos" | "corre" | "foto", t = server time of the green light,
-                c = { user id or 0 for each lane } }
+                c = { user id or 0 for each lane }, k = { strength (Pace) or 0 for each lane },
+                h = { seconds later than t its light turns green, for each lane } }: who drives something faster lets the others go first
         me      my user id
+        bottle  its nitro (Vehicle/Nitro)
     run:put(lane)           straight onto that line (El Bujías, REVANCHA)
     run:out()               back from the line
     run:lost()              not in the vehicle any more
     run.mode                "libre"   the vehicle is mine
                             "guia"    rolls up to the line by itself      "linea"   stands there and waits for the green light
                             "corre"   the run                             "frena"   behind the line: brakes by itself
+    run.sky                 set from outside: one sees the line from the sky right now (Carrera/Finish). Until that is over it goes on
+                            braking until it stands, and goes straight on by itself when nobody steers
                             "sale"    rolls back from the line
     run.lane, run.time      my lane; seconds since the green light (this phone's own, exact to a fraction of a frame)
     run.far                 studs from the line to my front bumper
     run.react, run.splits   gas how long after green; seconds since green at the marks of Arrancones.SPLITS (nil = not yet)
     run.red                 the red light: gas before green
-    run.walk, run.holds, run.burn     for Lead
+    run.walk, run.holds, run.burn, run.race     for Lead
+    run.mine                the run itself (Carrera/Mine): from the gas to the line
     run:take()              what happened since the last call: { { "entra", lane }, { "listo", lane, again }, { "rojo" }, { "verde" },
-                            { "arranca", react }, { "meta", seconds, speed }, { "fuera", why }, { "sale", lane }, { "suelto" },
-                            { "ocupado", what }, { "quema" } }
+                            { "arranca", react }, { "cambio", how it was (Pace: said), seconds off, good ones in a row },
+                            { "meta", seconds, speed, { on the way, with the nitro: seconds lost } }, { "fuera", why }, { "sale", lane },
+                            { "suelto" }, { "ocupado", what }, { "quema" } }
 
   Everybody's time is measured on their own phone, from their own green light to their own bumper on the line: a slow connection
   changes nothing. The server only checks whether it can be true.
@@ -33,6 +39,8 @@
   No Roblox service in here, so the tests can run a race without the game.
 ]]
 local Arrancones = require(script.Parent.Parent.Arrancones)
+local Pace = require(script.Parent.Parent.Carrera.Pace)
+local Mine = require(script.Parent.Parent.Carrera.Mine)
 
 local Run = {}
 Run.__index = Run
@@ -102,6 +110,14 @@ local function curve(c, u)
 		(c[2] - c[1]) * (v * v) + (c[3] - c[2]) * (2 * v * u) + (c[4] - c[3]) * (u * u)
 end
 
+-- how strong it is: what the server says, so that the rival has just as much; or else what the vehicle says itself
+function Run.strength(gate, lane, car)
+	local k = gate.k and gate.k[lane]
+	if type(k) == "table" then return k end
+	local m = car.model
+	return Pace.strength(m and m:GetAttributes() or {}, car.spec and { speed = car.spec.maxSpeed })
+end
+
 function Run:put(lane)
 	self.lane, self.mode, self.fresh, self.pressed, self.back, self.asked = lane, "linea", true, false, 0, 0
 	self.from, self.to, self.sure, self.red, self.burn, self.hot = nil, nil, false, false, 0, 0
@@ -134,8 +150,8 @@ function Run:entering(pos, look, speed, nose)
 	return A.laneOf(pos.Z)
 end
 
-function Run:frame(dt, car, input, now, gate, me)
-	self.walk, self.holds = nil, false
+function Run:frame(dt, car, input, now, gate, me, bottle)
+	self.walk, self.holds, self.race = nil, false, nil
 	local cf = car.chassis.CFrame
 	local pos, look = cf.Position, cf.LookVector
 	local speed = car.sim.forward or 0
@@ -222,9 +238,10 @@ function Run:frame(dt, car, input, now, gate, me)
 				self:tell("listo", self.lane, true)
 			end
 		end
-		local left = mine and (gate.s == "listos" or gate.s == "corre") and gate.t and gate.t - now or math.huge
+		local later = gate.h and gate.h[self.lane] or 0
+		local left = mine and (gate.s == "listos" or gate.s == "corre") and gate.t and gate.t + later - now or math.huge
 		if left <= 0 then
-			self.sure, self.mode, self.time, self.last, self.step, self.react, self.splits = false, "corre", 0, nose, 0, nil, {}
+			self.sure, self.mode, self.time, self.last, self.step, self.react, self.splits, self.mine = false, "corre", 0, nose, 0, nil, {}, nil
 			self.early, self.burn = self.red and A.EARLY or 0, 0
 			self:tell("verde", self.lane)
 		else
@@ -265,8 +282,8 @@ function Run:frame(dt, car, input, now, gate, me)
 		end
 		if nose >= A.FINISH then
 			local took = at(A.FINISH)
-			self.mode, self.stay, self.lane = "frena", 0, nil
-			self:tell("meta", took, abs(speed))
+			self.mode, self.stay, self.side, self.lane = "frena", 0, pos.Z, nil
+			self:tell("meta", took, abs(speed), self.mine and { self.mine:lost(took, self.react) } or {})
 		elseif self.time > A.LIMIT then
 			self:tell("fuera", "tarde")
 			return self:free()
@@ -281,7 +298,14 @@ function Run:frame(dt, car, input, now, gate, me)
 				still(input)
 			elseif not self.react and pressed then
 				self.react = self.time
+				self.mine = Mine.new(Pace.CARS, Run.strength(gate, self.lane, car), A.LONG, "CAMBIO")
 				self:tell("arranca", self.react)
+			end
+			if self.mine then
+				self.mine:frame(dt, self.far, speed, input, bottle)
+				self.race = self.mine.call
+				local news = self.mine.news
+				if news then self:tell("cambio", news[1], news[2], news[3]) end
 			end
 			self.last, self.step = nose, dt
 			self.time += dt
@@ -292,7 +316,8 @@ function Run:frame(dt, car, input, now, gate, me)
 	if self.mode == "frena" then
 		self.stay += dt
 		input.gas, input.nitro, input.trick = 0, false, false
-		if abs(speed) > Run.Slow and self.stay < Run.Stay then input.brake = max(input.brake or 0, Run.Brake)
+		if self.sky then Mine.halt(input, speed, Run.Brake, look.Z, pos.Z - self.side)
+		elseif (abs(speed) > Run.Slow or self.stay < 0.1) and self.stay < Run.Stay then input.brake = max(input.brake or 0, Run.Brake)
 		else
 			self.mode, self.cool = "libre", 1
 			self:tell("suelto")

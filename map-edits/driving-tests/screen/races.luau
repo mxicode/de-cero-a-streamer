@@ -4,6 +4,7 @@
 local roblox = require("@lune/roblox")
 local serde = require("@lune/serde")
 local Stage = require("./stage")
+local Upper = require("../../../src/shared/Upper")
 local Gui = Stage.Gui
 local Vector3 = roblox.Vector3
 local Races = {}
@@ -13,7 +14,12 @@ Stage.standIn.Grounds = function(self)
 	self.grounds = {}
 	return { new = function() return setmetatable({}, { __index = function(_, k) return function(_, ...) table.insert(self.grounds, k) end end }) end }
 end
-Stage.standIn.Rival = function() return { new = function() return { move = nothing, destroy = nothing } end } end -- (no body, but the bar has to count it)
+Stage.standIn.Rival = function(self) -- (no body, but the bar has to count it)
+	return { new = function()
+		local model, go = Stage.body(self)
+		return { model = model, move = function(_, _, x, z, look) go(x, z, look) end, destroy = nothing }
+	end }
+end
 
 -- s = a Stage with the stream panel; the horse stands behind the gate
 function Races.start(s, opt)
@@ -28,17 +34,26 @@ function Races.start(s, opt)
 	s.workspace.GetServerTimeNow = function() return Gui.clock end
 	s.services.Players.GetPlayerByUserId = function(_, id) return id == s.player.UserId and s.player or nil end
 	s.camera.CFrame, s.camera.FieldOfView, s.camera.CameraType = Gui.CFrame.new(880, 12, 663), 70, roblox.Enum.CameraType.Custom
-	s:drive({ ride = opt.ride or "Caballo", mods = opt.mods or { NitroPower = 1.32, NitroTime = 3, NitroNivel = 1 }, state = { speed = 0, forward = 0 } })
+	s:drive({ ride = opt.ride or "Caballo", mods = opt.mods or { MaxSpeed = 48, Accel = 26, NitroPower = 1.32, NitroTime = 3, NitroNivel = 1 }, state = { speed = 0, forward = 0 } })
 	s.car.place = function(c, cf) c.chassis.CFrame = cf end
 	s.car.chassis.CFrame = Gui.CFrame.lookAlong(Vector3.new(opt.x or 860, 1.65, 663), Vector3.new(-1, 0, 0))
-	s.run, s.show = s.script("src/client/Carril.client.luau", "\nreturn race, screen")
+	s.run, s.show, s.finish = s.script("src/client/Carril.client.luau", "\nreturn race, screen, finish")
 	s.Carril = s.require(s.shared.Carril)
 	Gui.run(0.3)
 	return s
 end
--- what the server says: c = who stands where
-function Races.say(s, state, t, rival, c)
-	s.said = { s = state, t = t, n = 1, c = c or { 0, 0, state ~= "libre" and 777 or 0, 0, 0, 0 }, r = rival and { id = rival, lado = "McAllen", t = s.Carril.RIVALS[rival].time, c = 4 } or nil }
+-- the horse or the car of the house, as the server sends it: as strong as mine, always with the same luck
+function Races.rival(s, track, id, lane)
+	local Pace = s.require(s.shared.Carrera.Pace)
+	local k = Pace.strength(s.model:GetAttributes())
+	local time = Pace.rival(track, track.rival(id, "McAllen"), k, 4711).time
+	return { id = id, lado = "McAllen", t = math.floor(time * 1000 + 0.5) / 1000, c = lane, k = k, q = 4711 }, k
+end
+-- what the server says: c = who stands where, m = everybody's time at the line
+function Races.say(s, state, t, rival, c, m)
+	local r, k
+	if rival then r, k = Races.rival(s, s.Carril, rival, 4) end
+	s.said = { s = state, t = t, n = s.number or 1, c = c or { 0, 0, state ~= "libre" and 777 or 0, 0, 0, 0 }, k = { 0, 0, k or 0, 0, 0, 0 }, r = r, m = m }
 	s.estado:SetAttribute("Estado", serde.encode("json", s.said))
 	Gui.run(0.05)
 end
@@ -58,14 +73,41 @@ function Races.gallop(s, seconds, speed)
 		Gui.run(1 / 60, 1 / 60)
 	end
 end
+-- somebody's numbers: the perfect ride and what was lost on top of it
+local function slip(name, best, react, missed, spurs) return { nombre = name, react = react, ritmo = missed, espuelas = spurs, t = best + react + missed + spurs } end
 Races.RESULTS = {
-	gana = { n = 1, lugar = 1, de = 2, tiempo = 14.18, gano = true, filas = { { "Tester77", 14.18, 3 }, { "La Chancla", 15.33, 4 } }, contra = "La Chancla", cuerpos = "7 cuerpos", largo = 7.31, foto = false, mejor = 14.18, premio = 100, primera = true, sigue = 2 },
-	pierde = { n = 1, lugar = 2, de = 2, tiempo = 14.61, gano = false, filas = { { "El Churro", 14.35, 4 }, { "Tester77", 14.61, 3 } }, contra = "El Churro", cuerpos = "un cuerpo y medio", largo = -1.62, foto = false, mejor = 14.18, sigue = 2 },
-	nariz = { n = 1, lugar = 1, de = 2, tiempo = 12.94, gano = true, filas = { { "Tester77", 12.94, 3 }, { "El Tamarindo", 12.95, 4 } }, contra = "El Tamarindo", cuerpos = "una nariz", largo = 0.04, foto = true, mejor = 12.94, record = true, premio = 300, primera = true, sigue = 5 },
-	estrella = { n = 1, lugar = 1, de = 2, tiempo = 8.47, gano = true, filas = { { "Tester77", 8.47, 3 }, { "El Consentido", 10.02, 4 } }, contra = "El Consentido", cuerpos = "un titipuchal de cuerpos", largo = 9.9, mejor = 8.47, record = true, semana = true, premio = 1200, primera = true, sigue = 7, todos = true },
-	varios = { n = 1, lugar = 5, de = 6, tiempo = 14.61, gano = false, filas = {}, contra = "Alejandro_el_mas_rapido", cuerpos = "9 cuerpos", largo = -8.62, mejor = 14.18, sigue = 2 },
-	nada = { n = 1, gano = false, de = 2, filas = { { "La Chancla", 15.3, 4 } } },
+	gana = { n = 1, lugar = 1, de = 2, gano = true, yo = slip("Tester77", 12.412, 0.214, 0.38, 0.06), el = slip("La Chancla", 12.412, 0.62, 1.31, 0.44), cuerpos = "9 cuerpos", mejor = 13.066, premio = 100, primera = true, sigue = 2 },
+	pierde = { n = 1, lugar = 2, de = 2, gano = false, yo = slip("Tester77", 12.412, 0.214, 1.42, 0.3), el = slip("El Churro", 12.412, 0.41, 0.8, 0.31), cuerpos = "3 cuerpos", mejor = 13.066, sigue = 2 },
+	falso = { n = 1, lugar = 2, de = 2, gano = false, falso = true, yo = slip("Tester77", 12.412, 1.31, 0.42, 0.1), el = slip("El Churro", 12.412, 0.41, 0.8, 0.31), cuerpos = "2 cuerpos", mejor = 13.066, sigue = 2 },
+	nariz = { n = 1, lugar = 1, de = 2, gano = true, yo = slip("Tester77", 12.412, 0.11, 0.18, 0.02), el = slip("El Tamarindo", 12.412, 0.13, 0.17, 0.03), cuerpos = "una nariz", foto = true, mejor = 12.722, record = true, premio = 300, primera = true, sigue = 5 },
+	estrella = { n = 1, lugar = 1, de = 2, gano = true, yo = slip("Tester77", 7.826, 0.06, 0.05, 0), el = slip("El Consentido", 7.826, 0.13, 0.11, 0.02), cuerpos = "un cuerpo", mejor = 7.936, record = true, semana = true, premio = 1200, primera = true, sigue = 7, todos = true },
+	varios = { n = 1, lugar = 5, de = 6, gano = false, yo = slip("Tester77", 12.412, 0.214, 1.42, 0.3), el = slip("Alejandro_el_mas_rapido", 12.412, 0.09, 0.12, 0), cuerpos = "un titipuchal de cuerpos", mejor = 13.066, sigue = 2 },
+	nada = { n = 1, gano = false, de = 2, el = slip("La Chancla", 12.412, 0.62, 1.31, 0.44) },
 }
+for _, r in Races.RESULTS do r.tiempo = r.yo and r.yo.t end
+-- until the picture from the sky is over (or `state`: "lenta", "quieta", "dicho")
+function Races.sky(s, state)
+	for _ = 1, 60 * 8 do
+		if state and s.finish.phase == state or not state and not s.finish.busy then return true end
+		Gui.run(1 / 60, 1 / 60)
+	end
+	return false
+end
+-- the slip on the card: five lines, two columns, nothing sticks out of the paper, the numbers are wide enough to be read, and they
+-- are the right ones. me, other = { name, react, missed, nitro, time } as they have to stand there
+function Races.slip(t, card, name, me, other, won)
+	local ok, paper, box = t.ok, t.rect(card.Boleto), t.rect(card)
+	ok(paper.x >= box.x and paper.y + paper.h <= box.y + box.h, name .. ": the slip is not on the card")
+	for line = 1, 5 do
+		for k, one in { me, other or {} } do
+			local o = card.Boleto["Dato" .. line .. "_" .. k]
+			local c = t.rect(o)
+			ok(o.Visible and c.x >= paper.x and c.x + c.w <= paper.x + paper.w + 0.5 and c.y >= paper.y and c.y + c.h <= paper.y + paper.h + 0.5 and c.w >= 44 and c.h >= 12, string.format("%s: number %d of line %d: %.0f x %.0f", name, k, line, c.w, c.h))
+			ok(string.find(o.Text, one[line] or (line == 1 and "" or "—"), 1, true) == 1, string.format("%s: line %d says %s, it has to be %s", name, line, o.Text, tostring(one[line])))
+		end
+	end
+	if me[5] and other then ok(card.Boleto.Marca5_1.Visible == won and card.Boleto.Marca5_2.Visible == not won, name .. ": the marker is not at the winner's time") end
+end
 -- the thumb on ARRE (a computer has keys)
 local function gas(s)
 	local r = s.controls.rects.Gas
@@ -93,7 +135,7 @@ function Races.till(s, moment)
 	gas(s)
 	Races.gallop(s, 0.5, 20)
 	if moment == "sale" then return end
-	if moment == "atras" then Races.gallop(s, 1, 14) Races.gallop(s, 1.5, 22) return end -- (three seconds gone, La Chancla is ahead)
+	if moment == "atras" then Races.gallop(s, 1, 10) Races.gallop(s, 2.5, 14) return end -- (four seconds gone, La Chancla is ahead)
 	Races.gallop(s, 7, 46)
 	if moment == "corre" then return end
 	while s.run.mode == "corre" do Races.gallop(s, 0.1, 47) end
@@ -101,11 +143,14 @@ function Races.till(s, moment)
 	Gui.run(0.3)
 	if moment == "meta" then return end
 	Races.say(s, "foto", Gui.clock + 4, 1)
-	local r = Races.RESULTS[moment]
+	if moment == "cielo" then Races.sky(s, "lenta") Gui.run(0.8) return end
+	local r = Races.RESULTS[moment == "dicho" and "gana" or moment]
 	s.race.OnClientEvent:Fire("resultado", r)
 	if r.tiempo then s.streamRemote.OnClientEvent:Fire({ tipo = "juego", juego = "carrera", gano = r.gano, record = r.record, seguidores = r.gano and 4 or 2 }) end
 	s.car.sim.forward, s.car.sim.speed = 0, 0
-	Gui.run(moment == "nariz" and 2.9 or 1.3)
+	if moment == "dicho" then Races.sky(s, "dicho") Gui.run(0.5) return end
+	Races.sky(s)
+	Gui.run(1.3)
 end
 -- pictures: carril = racing, carrilcajon, carrillisto, carrilsale, carrilfalso, carrilmeta, carrilgana, carrilpierde, ...
 function Races.look(s, state)
@@ -115,12 +160,64 @@ function Races.look(s, state)
 	if state == "carriltelon" then s.race.OnClientEvent:Fire("telon", true) Gui.run(0.4) end
 end
 
+-- the two marks run to the middle and meet there when it is time to press; the blue part of the way is inside the bar
+function Races.beat(t, s, moment)
+	local ok, rect, show = t.ok, t.rect, s.show
+	local box, meets, seen, wrong = rect(show.pulso), 99, 0, 0
+	for _ = 1, 90 do
+		Gui.run(1 / 60, 1 / 60)
+		local call = s.run.race
+		if not call then continue end
+		if call.due and math.abs(call.due) < 0.9 then
+			local a, b = rect(show.hands[1]), rect(show.hands[2])
+			seen += 1
+			if not (show.hands[1].Visible and a.x >= box.x - 0.5 and b.x + b.w <= box.x + box.w + 0.5 and math.abs((a.x + b.x + b.w) / 2 - box.x - box.w / 2) < 1.5) then wrong += 1 end
+			if math.abs(call.due) < 0.012 then meets = math.min(meets, b.x - a.x) end
+		end
+	end
+	ok(seen > 20 and wrong == 0, string.format("%s: the marks of the beat are wrong in %d of %d pictures", moment, wrong, seen))
+	ok(meets < 6 or meets == 99, string.format("%s: when it is time to press they are %.0f apart", moment, meets))
+	local good, perfect = rect(show.good), rect(show.perfect)
+	ok(good.w > perfect.w + 6 and perfect.w >= 10 and good.x >= box.x and good.x + good.w <= box.x + box.w, string.format("%s: the marks for good and perfect: %.0f and %.0f wide", moment, good.w, perfect.w))
+	local way, zone = rect(show.way), rect(show.zona)
+	ok(show.zona.Visible and zone.x >= way.x and zone.x + zone.w <= way.x + way.w + 0.5 and zone.w > 8, string.format("%s: no blue part for the nitro (%.0f wide)", moment, zone.w))
+	-- what the last press was worth stands right under it and above the big letters
+	show:verdict("¡PERFECTO! ×12") Gui.run(0.05)
+	local w = rect(show.word2)
+	ok(show.word2.Visible and w.y >= box.y + box.h - 0.5 and w.y + w.h <= rect(show.aviso).y + 2 and Gui.fits(show.word2), string.format("%s: the verdict does not fit (%.0f to %.0f, the letters begin at %.0f)", moment, w.y, w.y + w.h, rect(show.aviso).y))
+	Gui.run(0.6)
+	ok(not show.word2.Visible or show.word2.Text ~= "¡PERFECTO! ×12", moment .. ": the verdict stays")
+end
+-- the photo finish from the sky, from the line to the card: what shows, what does not, and who keeps quiet about it
+function Races.fromSky(t, s, hud, clean)
+	local ok, fov = t.ok, 70
+	ok(s.finish.busy and s.playerGui[hud]:GetAttribute("Foto") == true, "over the line: no photo finish")
+	if not s.finish.busy then return end
+	ok(Races.sky(s, "lenta"), "one never sees it from the sky")
+	Gui.run(0.1)
+	local mine = clean(s, "from the sky", "Aviso")
+	ok(s.show.big.Text == "FOTO FINISH" and not s.dash.frame.Visible and s.camera.CFrame.LookVector.Y < -0.8 and s.camera.FieldOfView == 50, "from the sky: " .. s.show.big.Text .. (s.dash.frame.Visible and ", the gauges are in the way" or ""))
+	local box = s.show:free()
+	-- (on the smallest phone with a mission's lines on top of it all it is a little less)
+	local least = Gui.H < 330 and s.playerGui.MissionHUD.Timer.Visible and 100 or 120
+	ok(box.top >= mine.Aviso.y + mine.Aviso.h + Gui.TOP and box.bottom - box.top > least, string.format("the free part for the picture: %.0f to %.0f, the letters end at %.0f", box.top, box.bottom, mine.Aviso.y + mine.Aviso.h + Gui.TOP))
+	ok(#s.finish.plan.order >= 1 and s.finish.plan.mine.me and s.playerGui[hud]:GetAttribute("Foto") == true, "nobody in the picture")
+	Races.sky(s, "dicho") Gui.run(0.1)
+	clean(s, "the photo", "Aviso")
+	ok(s.playerGui[hud]:GetAttribute("Foto") == nil and string.find(s.show.big.Text, "LLEGASTE") ~= nil or string.find(s.show.big.Text, "PRIMERO") ~= nil, "the photo says " .. s.show.big.Text)
+	ok(Races.sky(s), "the picture never ends")
+	Gui.run(0.1)
+	ok(s.dash.frame.Visible and s.camera.FieldOfView == fov and #s.workspace.FotoFinish:GetChildren() == 0, "after the picture: " .. #s.workspace.FotoFinish:GetChildren() .. " things are left, the view is " .. s.camera.FieldOfView)
+	clean(s, "waiting for the others", "Aviso+Barra?") -- (the others still run: their bar may show)
+	ok(string.find(s.show.big.Text, "¡META!", 1, true) == 1, "after the picture: " .. s.show.big.Text)
+end
+
 ---------------------------------------------------------------------
 -- The checks: t = { root, ok, where, errors, mine, chat = the chat of the stream panel, rect, overlap }
 ---------------------------------------------------------------------
 function Races.check(t)
 	local ok, rect, overlap = t.ok, t.rect, t.overlap
-	local NAMES = { "Barra", "Aviso", "Tarjeta" }
+	local NAMES = { "Barra", "Pulso", "Aviso", "Tarjeta" }
 	local function toastOf(s)
 		for _, root in { s.playerGui.VehicleHUD, s.playerGui.MissionMessages } do
 			for _, o in root:GetDescendants() do if o.Name == "Toast" and o:IsA("TextLabel") then return o end end
@@ -132,7 +229,7 @@ function Races.check(t)
 		local d, hud, c = s.device, s.playerGui.StreamHUD, s.controls
 		local mine = {}
 		for _, n in NAMES do local o = s.playerGui.CarrilHUD[n] if o.Visible then mine[n] = rect(o) end end
-		for _, n in string.split(want, "+") do if n ~= "" then ok(mine[n] ~= nil, moment .. ": " .. n .. " does not show") end end
+		for _, n in string.split(want, "+") do if n ~= "" and not string.find(n, "?", 1, true) then ok(mine[n] ~= nil, moment .. ": " .. n .. " does not show") end end
 		for n in mine do ok(string.find(want, n, 1, true) ~= nil, moment .. ": " .. n .. " shows too") end
 		local things = { ["the chat"] = rect(t.chat(hud)), ["the panel"] = rect(hud:GetChildren()[2]), ["MENÚ"] = rect(s.playerGui.HudMenu.MenuTienda) }
 		if not d.mouse then
@@ -156,7 +253,7 @@ function Races.check(t)
 			end
 			-- the gauges: only the card on the smallest phones may reach them
 			local x, y = overlap(r, rect(s.dash.frame))
-			ok(x <= 0 or y <= (n == "Tarjeta" and Gui.H < 330 and 50 or 0), string.format("%s: %s is on top of the gauges (%.0f)", moment, n, y))
+			ok(x <= 0 or y <= (n == "Tarjeta" and (Gui.H < 330 and 50 or Gui.W < 380 and 24) or 0), string.format("%s: %s is on top of the gauges (%.0f)", moment, n, y))
 		end
 		return mine
 	end
@@ -185,9 +282,10 @@ function Races.check(t)
 			Races.say(s, "corre", s.said.t, 1)
 			Races.gas(s)
 			Races.gallop(s, 0.5, 20)
-			clean(s, "off", "Barra+Aviso")
+			clean(s, "off", "Barra+Pulso+Aviso")
 			Races.gallop(s, 1, 40)
-			mine = clean(s, "racing", "Barra")
+			mine = clean(s, "racing", "Barra+Pulso")
+			Races.beat(t, s, "racing")
 			local was = mine.Barra and mine.Barra.y
 			-- it counts everybody, with a circle for each that stays inside the bar
 			local function bar(n, moment)
@@ -215,8 +313,9 @@ function Races.check(t)
 			-- a mission says something at the same time: the race goes underneath
 			s.missionEvent.OnClientEvent:Fire("status", "Lleva la mercancía al Auto Center del Valle (2/3)") s.missionEvent.OnClientEvent:Fire("timer", 95)
 			Gui.run(0.1)
-			mine = clean(s, "racing in a mission", "Barra")
+			mine = clean(s, "racing in a mission", "Barra+Pulso")
 			ok(mine.Barra and mine.Barra.y > was, "the clock of the race did not make room for the mission")
+			s.playerGui.MissionHUD.Status.Visible, s.playerGui.MissionHUD.Timer.Visible = false, false
 			-- (the rest of the way in one jump)
 			s.car.chassis.CFrame += Vector3.new(-(s.run.far < 500 and 540 - s.run.far or 0), 0, 0)
 			for _ = 1, 40 do if s.run.mode == "corre" then Races.gallop(s, 0.1, 47) end end
@@ -224,13 +323,21 @@ function Races.check(t)
 			Gui.run(0.3)
 			clean(s, "over the line", "Aviso")
 			ok(Races.count(s, "meta") == 1, "the server heard of the line " .. Races.count(s, "meta") .. " times")
-			s.playerGui.MissionHUD.Status.Visible, s.playerGui.MissionHUD.Timer.Visible = false, false
+			local sent = Races.last(s, "meta") or {}
+			ok(type(sent[5]) == "table" and sent[5][1] >= 0 and sent[5][2] >= 0 and sent[5][3] >= 0 and sent[5][1] + sent[5][2] + sent[5][3] < sent[2], "the numbers of the slip can't be true")
 			s.car.sim.forward, s.car.sim.speed = 0, 0
-			for _, name in { "gana", "pierde", "nariz", "estrella", "varios", "nada" } do
+			Races.fromSky(t, s, "CarrilHUD", clean)
+			for _, name in { "gana", "pierde", "falso", "nariz", "estrella", "varios", "nada" } do
 				Races.say(s, "foto", Gui.clock + 4, 1)
-				s.race.OnClientEvent:Fire("resultado", Races.RESULTS[name])
-				Gui.run(name == "nariz" and 2.7 or 1.2)
+				local r = Races.RESULTS[name]
+				s.race.OnClientEvent:Fire("resultado", r)
+				Gui.run(1.2)
 				mine = clean(s, name, "Tarjeta")
+				local function column(q, who, early)
+					if not (q and q.t) then return { who } end
+					return { who, early and "EN FALSO" or s.Carril.clock(q.react), string.format("+%.2f", q.ritmo), string.format("+%.2f", q.espuelas), s.Carril.clock(q.t) }
+				end
+				Races.slip(t, s.show.tarjeta, name, column(r.yo, "TÚ", r.falso), column(r.el, Upper(r.el.nombre)), r.gano)
 				if name == "gana" then
 					s.missionEvent.OnClientEvent:Fire("status", "Lleva la mercancía al Auto Center del Valle (2/3)") s.missionEvent.OnClientEvent:Fire("timer", 95)
 					Gui.run(0.1)
@@ -276,18 +383,37 @@ function Races.check(t)
 	end
 	Gui.run(4.2)
 	ok(not hint.Visible, "the message does not go away")
+	local function gift()
+		s.streamRemote.OnClientEvent:Fire({ tipo = "donacion", monto = 25 })
+		Gui.run(0.4)
+		for _, o in s.playerGui.StreamHUD:GetChildren() do if o:IsA("TextLabel") and string.find(o.Text, "donó") then return o end end
+		return nil
+	end
+	Races.say(s, "espera", Gui.clock + 5, 1)
+	local don = gift()
+	if ok(don ~= nil and don.Visible, "a donation does not show in the gate") then
+		local x, y = overlap(rect(s.playerGui.CarrilHUD.Aviso), rect(don)) ok(x <= 0 or y <= 0, "the donation is on top of the letters")
+	end
+	Gui.run(3.6)
 	Races.say(s, "listos", Gui.clock + 1, 1) Gui.run(1.05) Races.say(s, "corre", s.said.t, 1) Races.gas(s)
 	Races.gallop(s, 1, 20)
-	s.streamRemote.OnClientEvent:Fire({ tipo = "donacion", monto = 25 })
-	Gui.run(0.4)
-	local don
-	for _, o in s.playerGui.StreamHUD:GetChildren() do if o:IsA("TextLabel") and string.find(o.Text, "donó") then don = o end end
-	if ok(don ~= nil and don.Visible, "a donation does not show during a race") then
-		for _, n in { "Barra", "Aviso" } do local x, y = overlap(rect(s.playerGui.CarrilHUD[n]), rect(don)) ok(x <= 0 or y <= 0, "the donation is on top of " .. n) end
-	end
+	don = gift()
+	ok(don and not don.Visible, "a donation covers the track during the race")
+	Gui.run(3.6)
 	while s.run.mode == "corre" do Races.gallop(s, 0.1, 47) end
 	Races.off(s)
 	ok(not toastOf(s).Visible, "a hint during the race")
+	-- who won is a secret until one sees it
+	local function gossip()
+		for _, o in t.chat(s.playerGui.StreamHUD):GetDescendants() do if o:IsA("TextLabel") and string.find(o.Text, "en las carreras", 1, true) then return true end end
+		return false
+	end
+	s.streamRemote.OnClientEvent:Fire({ tipo = "juego", juego = "carrera", gano = true, seguidores = 4 })
+	Races.sky(s, "lenta") Gui.run(0.6)
+	ok(s.finish.busy and not gossip(), "the chat knows who won before the picture shows it")
+	Races.sky(s, "dicho") Gui.run(0.6)
+	ok(gossip(), "the chat never says how it went")
+	Races.sky(s)
 	Races.say(s, "foto", Gui.clock + 4, 1)
 	s.race.OnClientEvent:Fire("resultado", Races.RESULTS.gana)
 	s.car.sim.forward, s.car.sim.speed = 0, 0

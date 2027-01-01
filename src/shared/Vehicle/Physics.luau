@@ -108,6 +108,7 @@ function Physics.new(spec, wheels, shell)
 	self.reverseHold, self.stopping = 0, false
 	self.nitro, self.drift, self.airTime, self.fresh = 0, 0, 0, true
 	self.nitroPower, self.nitroAccel, self.nitroPush, self.sag = 1, 1, 0, 0
+	self.spare = 0
 	self.range, self.pull = 1, 1                      -- climbing: how much shorter the gears are (low range), how much of its pull the engine gives
 	self.reach, self.extra, self.long = 0, 1, 1       -- nitro: how open the speed limit is (0..1), how much higher that makes it, how much longer the gears are
 	-- the driver in a slide (only vehicles with a `slide` part in their sheet)
@@ -522,7 +523,9 @@ local function planNitro(self, dt, input, gas, forward)
 		reach -= dt * (reach > need + 0.2 and 5 or 1 / GLIDE)
 	end
 	self.reach = max(reach, self.nitro)
-	self.extra = 1 + self.reach * (power - 1)
+	-- (a race may take it over its own top speed, see `goal`: the gears have to reach there too, and a while longer)
+	self.spare = max(self.spare - dt / GLIDE, input.goal and input.goal * 1.06 / self.limitSpeed - 1 or 0, 0)
+	self.extra = max(1 + self.reach * (power - 1), 1 + self.spare)
 	local top = self.spec.gearbox == "CVT" and self.cvtHigh or self.gearRatio[#self.gearRatio]
 	local v = max(forward, self.pilot.mix > 0.3 and self.driven[1].omega * self.driven[1].radius or 0)
 	self.long = clamp(v / self.driveRadius * top / (self.redline * 0.98), 1, self.extra)
@@ -1210,11 +1213,13 @@ end
 -- The air presses harder the faster it goes, up to this speed. More would squash the car onto the hard stops of its springs,
 -- where every little edge of the road throws it up: from here on the wing lies flat, as on real cars this fast
 local FLAT = 195
+local GOAL_MOST = 130 -- studs/s2: a race never pushes or holds harder than that (a wall is still a wall)
 
 ---------------------------------------------------------------------
 -- Each frame, part 2: run the simulation for dt seconds.
 -- input = { steer -1..1, gas 0..1, brake 0..1, hand 0..1, nitro = bool, nitroPower, nitroAccel, nitroPush, limp = bool,
---           manual, shiftUp, shiftDown, assist = 0..1, chute = how hard a parachute pulls, studs/s2 (Chute) }
+--           manual, shiftUp, shiftDown, assist = 0..1, chute = how hard a parachute pulls, studs/s2 (Chute),
+--           goal = how fast it is at the end of this frame, studs/s: a race says so (Carrera/Pace), nil = nobody does }
 -- returns the velocity at the chassis center and the angular velocity after dt seconds
 ---------------------------------------------------------------------
 function Physics:step(dt, input)
@@ -1460,6 +1465,10 @@ function Physics:step(dt, input)
 	local handCut = 1
 	-- the push of the nitro: fades out at the speed the nitro can reach; turning over in the air it would push anywhere
 	local jet = flip and 0 or self.nitro * self.nitroPush * clamp((limit - forward) / (0.08 * limit), 0, 1)
+	-- a race: everything else stays as it is (tires, springs, steering), and what is missing to that speed is pushed along the road
+	local goal = self.airTime < 0.15 and input.goal or nil
+	local ahead = goal and normalize(vec(-back.x, 0, -back.z)) or nil
+	local began = goal and dot(vel, ahead) or 0
 
 	for step = 1, n do
 		local f = (step - 0.5) / n
@@ -1907,6 +1916,11 @@ function Physics:step(dt, input)
 		-- 5. move the body
 		lastForce = force
 		vel += force * h
+		if goal then
+			local missing = clamp(began + (goal - began) * step / n - dot(vel, ahead), -GOAL_MOST * h, GOAL_MOST * h)
+			vel += ahead * missing
+			longAcc += missing / h / n
+		end
 		local alpha = right * (dot(torque, right) * ix) + up * (dot(torque, up) * iy) + back * (dot(torque, back) * iz)
 		ang += alpha * h
 		local turn = ang * h
