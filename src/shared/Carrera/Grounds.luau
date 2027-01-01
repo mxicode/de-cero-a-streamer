@@ -25,6 +25,7 @@ local Noise = require(script.Parent.Noise)
 
 local Grounds = {}
 Grounds.__index = Grounds
+Grounds.Tags = { publico = "CarrilPublico", banda = "CarrilBanda" } -- who jumps (the drag strip has its own: Shared/Arranque/Strip)
 
 local clamp, max, min, sin, abs, rad, pi = math.clamp, math.max, math.min, math.sin, math.abs, math.rad, math.pi
 local PEOPLE, MOST = 170, 42         -- studs, how many at the most: who jumps
@@ -177,7 +178,7 @@ end
 -- who is near enough to be seen jumping, twice a second
 function Grounds:gather(eye)
 	local list = {}
-	for kind, tag in pairs({ publico = "CarrilPublico", banda = "CarrilBanda" }) do
+	for kind, tag in pairs(self.Tags) do
 		for _, m in ipairs(CollectionService:GetTagged(tag)) do
 			local q = self.places[m]
 			if not q then

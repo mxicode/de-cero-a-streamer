@@ -1,13 +1,33 @@
 --[[
-  DE CERO A STREAMER - ArranconesCarrera (server) - made by DeCeroAStreamer_ArranconesPro
-  Runs the drag races on the Arrancones Los Mochis strip: staging, start lights, false starts,
-  timing at META, results on the boards and on screen, server record.
-  It also takes the sand off the strip when the server starts (see below).
+  DE CERO A STREAMER - ArranconesCarrera (server): the races on the drag strip "Arrancones Los Mochis"
+  524 studs straight on, 1 to 4 vehicles of any kind. One drives up to the line, or talks to El Bujías next to it and is put on it
+  (on foot one gets the own vehicle that stands nearby, or else the motorcycle). Whoever is alone runs against a car of the house,
+  the next one on the list (Shared/Arrancones: RIVALS). Free, and nobody bets anything: the first time one beats a rival pays its
+  prize, after that a little, with the games of the arcade (the same limit per day).
+
+  Once everybody stands on the line the lights come, nobody knows when: three ambers, then green, on every phone at the same moment
+  (server time). Every phone measures its own driver from its own green to its own bumper on the line; here is checked whether that
+  can be true, who won by how much, what it pays, and what the boards say. Gas before green = red light: half a second lost.
+
+  ReplicatedStorage.ArranconesEstado, attribute Estado (JSON), is what every phone goes by:
+      s = "libre" | "espera" (somebody stands on the line) | "listos" (green at t) | "corre" (since t) | "foto" (results)
+      t = server time, n = number of the race, c = { user id or 0 per lane }, r = { id, lado, t, c }: the rival of the house, its side
+      of the border, its time today, its lane, e = { lanes with a red light }
+  ReplicatedStorage.ArranconesRemote, from a phone: "listo" lane, "sale", "rojo", "meta" seconds speed { reaction, 60 feet, half },
+                                      "fuera", "otra"
+                                      to a phone:   "alCarril" lane, "telon" on, "no" text, "aviso" text, "resultado" {...}, "foto" user id
+  The best times of the week and what everybody has beaten are kept in the DataStore DeCeroAStreamer_Arrancones_v1.
+  Everything one sees and hears there (lights, people, the rival's car) belongs to the phones: src/client/Arrancones.
+
+  It also takes the sand off the strip when the server starts, and puts a wall behind the net (see below).
 ]]
 local Players = game:GetService("Players")
 local RunService = game:GetService("RunService")
 local CollectionService = game:GetService("CollectionService")
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
+local ServerStorage = game:GetService("ServerStorage")
+local DataStoreService = game:GetService("DataStoreService")
+local HttpService = game:GetService("HttpService")
 
 ---------------------------------------------------------------------
 -- The dunes were 1.5 to 2 studs above the asphalt over the second half of the strip (x 792-1164), its return lane and
@@ -58,277 +78,659 @@ do
 	else warn("[Arrancones] no encuentro la red del final") end
 end
 
-local START_X, FINISH_X = 456, 980
-local LANES = { 451, 465, 479, 493 }
-local HALF = 7
-local STAGE_WAIT = 3     -- seconds the others get to line up
-local AMBER_STEP = 0.5   -- seconds between ambers
-local RACE_LIMIT = 35    -- seconds before a racer counts as not finished
-
-local event = ReplicatedStorage:FindFirstChild("VehicleEvent")
-if not event then
-	event = Instance.new("RemoteEvent")
+-- (somebody has to make it, whoever comes first)
+if not ReplicatedStorage:FindFirstChild("VehicleEvent") then
+	local event = Instance.new("RemoteEvent")
 	event.Name = "VehicleEvent"
 	event.Parent = ReplicatedStorage
 end
-local function toast(pl, text)
-	if pl and pl.Parent then event:FireClient(pl, "toast", text) end
-end
 
--- start lights (parts tagged ArranconesLuz with Lane + Kind)
-local OFF = Color3.fromRGB(38, 38, 42)
-local ON = {
-	PreStage = Color3.fromRGB(255, 244, 214), Stage = Color3.fromRGB(255, 244, 214),
-	Amber1 = Color3.fromRGB(255, 170, 0), Amber2 = Color3.fromRGB(255, 170, 0), Amber3 = Color3.fromRGB(255, 170, 0),
-	Green = Color3.fromRGB(40, 255, 90), Red = Color3.fromRGB(255, 30, 30),
-}
-local lights = {}
-local function addLight(p)
-	local lane, kind = p:GetAttribute("Lane"), p:GetAttribute("Kind")
-	if not (lane and kind) then return end
-	lights[lane] = lights[lane] or {}
-	lights[lane][kind] = lights[lane][kind] or {}
-	table.insert(lights[lane][kind], p)
-end
-for _, p in ipairs(CollectionService:GetTagged("ArranconesLuz")) do addLight(p) end
-local function setLight(lane, kind, on)
-	local l = lights[lane]
-	for _, p in ipairs((l and l[kind]) or {}) do
-		p.Color = on and ON[kind] or OFF
-		p.Material = on and Enum.Material.Neon or Enum.Material.SmoothPlastic
-	end
-end
-local function allOff()
-	for lane = 1, #LANES do
-		for kind in pairs(ON) do setLight(lane, kind, false) end
-	end
-end
+---------------------------------------------------------------------
+-- The races
+---------------------------------------------------------------------
+local map = workspace:FindFirstChild("Map")
+if not (map and map:GetAttribute("ArranconesVivos")) then return end -- a map from before the new strip (map edit 019): no races
+local Arrancones = require(ReplicatedStorage:WaitForChild("Shared"):WaitForChild("Arrancones"))
+local A = Arrancones
 
--- boards (parts tagged ArranconesTablero, Lane 1-4 = lane timer at META, 0 = results board)
-local boards = {}
-for _, p in ipairs(CollectionService:GetTagged("ArranconesTablero")) do
-	local lane = p:GetAttribute("Lane") or 0
-	for _, d in ipairs(p:GetDescendants()) do
-		if d:IsA("TextLabel") and d.Name == "Texto" then
-			boards[lane] = boards[lane] or {}
-			table.insert(boards[lane], d)
-		end
-	end
-end
-local function board(lane, text)
-	for _, l in ipairs(boards[lane] or {}) do l.Text = text end
-end
+local STORE = "DeCeroAStreamer_Arrancones_v1"
+local RESULTS = 4        -- seconds the result stands before the next ones can come in
+local LATE = 9           -- seconds the others get once the first one is there
+local RESERVED = 9       -- seconds somebody who was sent to the line has to get there
+local TOP = 5            -- names on the board
+local PHOTO = 90         -- seconds the winner has to come back for the photo
+local NEAR = 260         -- studs: one's own vehicle counts as "here" up to this far from El Bujías
 
-local function fmt(t) return string.format("%.2f s", t) end
-local function kmh(v) return tostring(math.floor(v + 0.5)) .. " km/h" end
+local remote = Instance.new("RemoteEvent")
+remote.Name = "ArranconesRemote"
+remote.Parent = ReplicatedStorage
+local told = Instance.new("Configuration")
+told.Name = "ArranconesEstado"
+told.Parent = ReplicatedStorage
 
--- where is this player's vehicle?
-local sizeCache = setmetatable({}, { __mode = "k" })
-local function racerInfo(pl)
-	local ch = pl.Character
-	local hum = ch and ch:FindFirstChildOfClass("Humanoid")
-	local seat = hum and hum.SeatPart
-	if not (seat and seat:GetAttribute("IsMoped")) then return nil end
-	local m = seat.Parent
-	local chassis = m and (m:FindFirstChild("Chassis") or (m:IsA("Model") and m.PrimaryPart))
-	if not chassis then return nil end
-	local look = chassis.CFrame.LookVector
-	local reach = sizeCache[m]
-	if not reach then
-		local cf, size = m:GetBoundingBox()
-		reach = (cf.Position - chassis.Position):Dot(look) + size.Z / 2
-		sizeCache[m] = reach
-	end
-	local v = chassis.AssemblyLinearVelocity
-	return {
-		model = m,
-		front = chassis.Position.X + look.X * reach,
-		z = chassis.Position.Z,
-		lookX = look.X,
-		speed = Vector3.new(v.X, 0, v.Z).Magnitude,
-	}
-end
-local function laneOf(z)
-	for i, lz in ipairs(LANES) do
-		if math.abs(z - lz) <= HALF then return i end
-	end
+local function now() return workspace:GetServerTimeNow() end
+local function call(name, ...)
+	local f = ServerStorage:FindFirstChild(name)
+	if not f then return nil end
+	local args = table.pack(...)
+	local ok, r = pcall(function() return f:Invoke(table.unpack(args, 1, args.n)) end)
+	if ok then return r end
+	warn("[Arrancones] " .. name .. ": " .. tostring(r))
 	return nil
 end
-local function stagedNow()
-	local res = {}
-	for _, pl in ipairs(Players:GetPlayers()) do
-		local info = racerInfo(pl)
-		if info and info.lookX > 0.8 and info.front >= START_X - 14 and info.front <= START_X + 1.5 and info.speed < 5 then
-			local lane = laneOf(info.z)
-			if lane and not res[lane] then res[lane] = { player = pl, model = info.model } end
-		end
+local function sideOf(player) return player:GetAttribute("Origin") == "McAllen" and "McAllen" or "Mochis" end
+local function nameOf(player) return player.DisplayName ~= "" and player.DisplayName or player.Name end
+-- (string.upper leaves the Spanish letters small)
+local BIG = { ["á"] = "Á", ["é"] = "É", ["í"] = "Í", ["ó"] = "Ó", ["ú"] = "Ú", ["ü"] = "Ü", ["ñ"] = "Ñ" }
+local function upper(text)
+	text = string.upper(text)
+	for a, b in pairs(BIG) do text = string.gsub(text, a, b) end
+	return text
+end
+local function kmh(v) return math.floor(v + 0.5) .. " km/h" end
+
+---------------------------------------------------------------------
+-- What everybody has done here, for good
+---------------------------------------------------------------------
+local store
+pcall(function() store = DataStoreService:GetDataStore(STORE) end)
+local data = {} -- [player] = { won = { [rival id] = true }, best = seconds or nil, races, wins }
+local lately = {} -- [player] = { [kind of vehicle] = seconds }: today, in this server
+
+local function show(player)
+	local d = data[player]
+	if not d then return end
+	local won = {}
+	for _, r in ipairs(A.RIVALS) do if d.won[r.id] then table.insert(won, r.id) end end
+	player:SetAttribute("ArranconesVencidos", table.concat(won, ","))
+	player:SetAttribute("ArranconesMejor", d.best)
+end
+local function key(player) return "u_" .. player.UserId end
+-- two records become one: nobody ever loses a rival they have beaten, or a better time
+local function merge(a, b)
+	a, b = type(a) == "table" and a or {}, type(b) == "table" and b or {}
+	local won = {}
+	for _, x in ipairs({ a.won, b.won }) do if type(x) == "table" then for id, yes in pairs(x) do if yes then won[id] = true end end end end
+	local best = math.min(tonumber(a.best) or math.huge, tonumber(b.best) or math.huge)
+	return {
+		won = won, best = best < math.huge and best or nil,
+		races = math.max(tonumber(a.races) or 0, tonumber(b.races) or 0), wins = math.max(tonumber(a.wins) or 0, tonumber(b.wins) or 0),
+	}
+end
+local function load(player)
+	if data[player] then return end
+	data[player] = merge(nil, nil)
+	show(player)
+	local ok, saved = pcall(function() return store and store:GetAsync(key(player)) end)
+	if ok and data[player] then
+		data[player] = merge(data[player], saved)
+		show(player)
 	end
-	return res
+end
+local function save(player)
+	local d = data[player]
+	if not (d and store) then return end
+	local mine = { won = table.clone(d.won), best = d.best, races = d.races, wins = d.wins }
+	local ok, err = pcall(function() store:UpdateAsync(key(player), function(old) return merge(old, mine) end) end)
+	if not ok then warn("[Arrancones] save: " .. tostring(err)) end
 end
 
-local best = nil -- { name, et, spd }
+---------------------------------------------------------------------
+-- The best of the week, and what the boards say
+---------------------------------------------------------------------
+local function week() return math.floor((os.time() + 3 * 86400) / (7 * 86400)) end -- (a new one starts on Monday)
+local lists, names, known = {}, {}, {}
+local function listOf()
+	local k = "s" .. week()
+	if lists[k] == nil then
+		local ok, s = pcall(function() return DataStoreService:GetOrderedDataStore(STORE, k) end)
+		lists[k] = ok and s or false
+	end
+	known[k] = known[k] or {} -- [user id] = milliseconds: what this server knows
+	return lists[k] or nil, known[k]
+end
+local function whoIs(userId)
+	if names[userId] == nil then
+		local ok, n = pcall(function() return Players:GetNameFromUserIdAsync(userId) end)
+		names[userId] = ok and n or "???"
+	end
+	return names[userId]
+end
+local best = {} -- { { user, name, time }, ... } the fastest first
+local function readBest()
+	local list, mine = listOf()
+	pcall(function()
+		for _, e in ipairs(list:GetSortedAsync(true, TOP):GetCurrentPage()) do
+			local user = tonumber((string.gsub(e.key, "%D", "")))
+			if user then mine[user] = math.min(mine[user] or math.huge, e.value) end
+		end
+	end)
+	local rows = {}
+	for user, ms in pairs(mine) do table.insert(rows, { user = user, time = ms / 1000 }) end
+	table.sort(rows, function(a, b) return a.time < b.time or (a.time == b.time and a.user < b.user) end)
+	for i = 1, math.min(#rows, TOP) do rows[i].name = whoIs(rows[i].user) end
+	best = rows
+end
+local function keepTime(player, seconds)
+	local list, mine = listOf()
+	local ms = math.floor(seconds * 1000 + 0.5)
+	names[player.UserId] = nameOf(player)
+	if (mine[player.UserId] or math.huge) <= ms then return end
+	mine[player.UserId] = ms
+	task.spawn(function()
+		pcall(function() list:UpdateAsync("u_" .. player.UserId, function(old) return math.min(tonumber(old) or math.huge, ms) end) end)
+	end)
+end
+
+-- the boards (parts tagged ArranconesTablero, Lane 1-4 = over that lane at META, 0 = the big one at the start)
+local function board(lane, text)
+	for _, p in ipairs(CollectionService:GetTagged("ArranconesTablero")) do
+		if (p:GetAttribute("Lane") or 0) == lane then
+			for _, l in ipairs(p:GetDescendants()) do if l:IsA("TextLabel") and l.Name == "Texto" then l.Text = text end end
+		end
+	end
+end
 local function recordText()
-	if not best then return "RÉCORD: --" end
-	return "RÉCORD: " .. best.name .. "  " .. fmt(best.et) .. "  " .. kmh(best.spd)
+	return best[1] and best[1].name and string.format("RÉCORD DE LA SEMANA: %s · %s", best[1].name, A.clock(best[1].time)) or "RÉCORD DE LA SEMANA: ¡PONLO TÚ!"
+end
+local function drawIdle()
+	local rows = { "ARRANCONES LOS MOCHIS" }
+	if #best > 0 then
+		table.insert(rows, "LOS MÁS RÁPIDOS DE LA SEMANA")
+		for i = 1, math.min(#best, 4) do table.insert(rows, string.format("%d°  %s  %s", i, best[i].name or "???", A.clock(best[i].time))) end
+	else
+		table.insert(rows, "¿QUIÉN SE AVIENTA?")
+		table.insert(rows, "ARRÍMATE A LA LÍNEA DE SALIDA")
+		table.insert(rows, recordText())
+	end
+	board(0, table.concat(rows, "\n"))
+	for lane = 1, #A.LANES do board(lane, "CARRIL " .. lane) end
 end
 
-local state, t0 = "idle", 0
-local racers = {}
-local lastScan = 0
+---------------------------------------------------------------------
+-- Who stands where
+---------------------------------------------------------------------
+local race = { s = "libre", t = 0, n = 0, lanes = {}, rival = nil, since = 0 }
+local queue = {} -- who wants to be in the next one
+local winners = {} -- [player] = { till, name, text }: the photo
 
-local function startIdle()
-	state = "idle"
-	racers = {}
-	allOff()
+local function publish()
+	local c, e = {}, {}
+	for i = 1, #A.LANES do
+		c[i] = race.lanes[i] and race.lanes[i].uid or 0
+		if race.lanes[i] and race.lanes[i].red then table.insert(e, i) end
+	end
+	local r = race.rival
+	local text = HttpService:JSONEncode({
+		s = race.s, t = math.floor(race.t * 1000 + 0.5) / 1000, n = race.n, c = c, e = #e > 0 and e or nil,
+		r = r and { id = r.n, lado = r.side, t = math.floor(r.today * 1000 + 0.5) / 1000, c = r.lane } or nil,
+	})
+	if text ~= race.text then
+		race.text = text
+		told:SetAttribute("Estado", text)
+	end
 end
 
-local function finishRace()
-	local done = {}
-	for lane, r in pairs(racers) do
-		if r.status == "done" then table.insert(done, r) end
+-- what somebody drives: model, chassis
+local function rideOf(player)
+	local char = player.Character
+	local hum = char and char:FindFirstChildOfClass("Humanoid")
+	local seat = hum and hum.Health > 0 and hum.SeatPart
+	local m = seat and seat:GetAttribute("IsMoped") and seat.Parent
+	local chassis = m and m:FindFirstChild("Chassis")
+	if chassis then return m, chassis end
+	return nil
+end
+-- the own vehicle that stands nearby with nobody in it
+local function parkedOf(player)
+	local found, near
+	for _, m in ipairs(workspace:GetChildren()) do
+		if m:IsA("Model") and m:GetAttribute("OwnerUserId") == player.UserId then
+			local chassis, seat = m:FindFirstChild("Chassis"), m:FindFirstChild("Seat")
+			if chassis and seat and not seat.Occupant then
+				local away = (chassis.Position - Vector3.new(A.BUJIAS[1], 2, A.BUJIAS[2])).Magnitude
+				if away < NEAR and (not near or away < near) then found, near = m, away end
+			end
+		end
 	end
-	table.sort(done, function(a, b) return a.et < b.et end)
-	local newRecord = false
-	if done[1] and (not best or done[1].et < best.et) then
-		best = { name = done[1].player.Name, et = done[1].et, spd = done[1].spd }
-		newRecord = true
+	return found
+end
+local function kindOf(m) return m:GetAttribute("VehicleKey") or m:GetAttribute("RentalKind") or m.Name end
+local function laneOf(player)
+	for lane, r in pairs(race.lanes) do if r.player == player then return lane, r end end
+	return nil
+end
+local function count()
+	local n, ready = 0, 0
+	for _, r in pairs(race.lanes) do
+		n += 1
+		if r.ready then ready += 1 end
 	end
-	local n = 0
-	for _ in pairs(racers) do n = n + 1 end
+	return n, ready
+end
+-- the best ones first: left and right of the yellow line
+local ORDER = { 2, 3, 1, 4 }
+local function freeLane()
+	for _, lane in ipairs(ORDER) do
+		if not race.lanes[lane] and not (race.rival and race.rival.lane == lane) then return lane end
+	end
+	-- (all full but the one of the rival of the house: it makes room)
+	if race.rival then return race.rival.lane end
+	return nil
+end
+local function lineOf(lane) return CFrame.lookAlong(Vector3.new(A.START - 5, A.FLOOR + 1.7, A.LANES[lane]), Vector3.new(1, 0, 0)) end
+
+---------------------------------------------------------------------
+-- The rival of the house
+---------------------------------------------------------------------
+local random = Random.new()
+local function nextFor(player)
+	local d = data[player] or merge(nil, nil)
+	for n, r in ipairs(A.RIVALS) do if not d.won[r.id] then return n end end
+	-- has beaten them all: one that makes it hard in what one drives today, about as fast or faster
+	local m = rideOf(player)
+	local mine = m and (lately[player] and lately[player][kindOf(m)] or A.LONG / math.max(tonumber(m:GetAttribute("MaxSpeed")) or 60, 30) + 1.4) or d.best or 8
+	local order = {}
+	for n, r in ipairs(A.RIVALS) do if r.time < mine + 0.6 then table.insert(order, { n = n, off = math.abs(r.time - mine) }) end end
+	if #order == 0 then return #A.RIVALS end
+	table.sort(order, function(a, b) return a.off < b.off end)
+	return order[random:NextInteger(1, math.min(2, #order))].n
+end
+local function invite(lane, r)
+	local n, side = nextFor(r.player), sideOf(r.player)
+	local who = A.rival(n, side)
+	race.rival = { n = n, side = side, who = who, today = A.today(who, random:NextNumber()), lane = A.beside(lane), against = r.player }
+end
+
+---------------------------------------------------------------------
+-- Onto the line and off it
+---------------------------------------------------------------------
+local function tell(player, text) remote:FireClient(player, "aviso", text) end
+local function leave(player)
+	local lane = laneOf(player)
+	if lane and (race.s == "libre" or race.s == "espera") then
+		race.lanes[lane] = nil
+		if race.rival and race.rival.against == player then race.rival = nil end
+	elseif lane then
+		race.lanes[lane].out = true
+	end
+end
+local function settle(player, lane) -- it stands on its line
+	local r = race.lanes[lane]
+	r.ready = true
+	r.name = nameOf(player)
+	race.t = math.max(race.t, now() + 2)
+end
+
+local function place(player, lane)
+	race.lanes[lane] = { player = player, uid = player.UserId, name = nameOf(player), ready = false, since = now() }
+	if rideOf(player) then
+		remote:FireClient(player, "alCarril", lane)
+		return
+	end
+	remote:FireClient(player, "telon", true)
+	task.spawn(function()
+		local at = lineOf(lane)
+		pcall(function() player:RequestStreamAroundAsync(at.Position, 5) end)
+		if not player.Parent or select(2, laneOf(player)) == nil then return end
+		-- one's own car stands somewhere here: into it. Or else the motorcycle waits on the line
+		local m = parkedOf(player)
+		local hum = player.Character and player.Character:FindFirstChildOfClass("Humanoid")
+		local root = player.Character and player.Character:FindFirstChild("HumanoidRootPart")
+		if m and hum and root and hum.Health > 0 then
+			hum.Sit = false
+			root.CFrame = m.Seat.CFrame + Vector3.new(0, 3, 0)
+			m.Seat:Sit(hum)
+			remote:FireClient(player, "alCarril", lane)
+			return
+		end
+		if not call("Motos", player, at) then
+			leave(player)
+			remote:FireClient(player, "telon", false)
+			remote:FireClient(player, "no", "Tu moto no quiso prender. Inténtalo otra vez.")
+		end
+	end)
+end
+local function enter(player)
+	if laneOf(player) and race.s ~= "foto" then return end -- (while the result stands the lanes still hold who ran)
+	local char = player.Character
+	local hum = char and char:FindFirstChildOfClass("Humanoid")
+	if not hum or hum.Health <= 0 or (player:GetAttribute("Origin") or "") == "" then return end
+	if race.s == "libre" or race.s == "espera" then
+		local lane = freeLane()
+		if lane then
+			if race.rival then race.rival = nil end
+			return place(player, lane)
+		end
+	end
+	if not table.find(queue, player) then table.insert(queue, player) end
+	if race.s ~= "foto" then tell(player, (race.s == "libre" or race.s == "espera") and "Ya no hay carriles. Entras en la que sigue." or "Hay carrera. Entras en la que sigue.") end
+end
+
+local function onBujias(part)
+	if not part:IsA("BasePart") or part:FindFirstChild("PromptArrancones") then return end
+	local p = Instance.new("ProximityPrompt")
+	p.Name = "PromptArrancones"
+	p.ObjectText = "El Bujías · Arrancones"
+	p.ActionText = "Correr (gratis)"
+	p.HoldDuration = 0.2
+	p.MaxActivationDistance = 15
+	p.RequiresLineOfSight = false
+	p.Parent = part
+	p.Triggered:Connect(enter)
+end
+for _, p in ipairs(CollectionService:GetTagged("ArranconesBujias")) do onBujias(p) end
+CollectionService:GetInstanceAddedSignal("ArranconesBujias"):Connect(onBujias)
+
+---------------------------------------------------------------------
+-- The result
+---------------------------------------------------------------------
+local function numbers(q)
+	if not q then return nil end
+	return { nombre = q.name, react = q.react, pies = q.feet, mitad = q.half, t = q.time, v = q.speed, roja = q.red or nil }
+end
+local function finish()
+	local there, missing, rival = {}, {}, race.rival
+	for lane, r in pairs(race.lanes) do
+		if r.time then table.insert(there, { name = r.name, time = r.time, speed = r.speed, lane = lane, player = r.player, red = r.red, react = r.react, feet = r.feet, half = r.half, kind = r.kind })
+		else table.insert(missing, { name = r.name, lane = lane, player = r.player }) end
+	end
+	if rival then
+		local slip = A.slip(A.plan(rival.who.go, rival.today))
+		table.insert(there, { name = rival.who.name, time = rival.today, speed = slip.speed, lane = rival.lane, house = true, react = slip.react, feet = slip[1], half = slip[2] })
+	end
+	table.sort(there, function(a, b) return a.time < b.time or (a.time == b.time and a.lane < b.lane) end)
 	local lines = { "ÚLTIMA CARRERA" }
-	for place, r in ipairs(done) do
-		r.place = place
-		table.insert(lines, place .. "°  " .. r.player.Name .. "   " .. fmt(r.et) .. "   " .. kmh(r.spd))
+	for i, q in ipairs(there) do
+		table.insert(lines, string.format("%d°  %s  %s  %s", i, q.name, A.clock(q.time), kmh(q.speed)))
+		board(q.lane, "CARRIL " .. q.lane .. "\n" .. A.clock(q.time) .. "  " .. kmh(q.speed))
 	end
-	for lane, r in pairs(racers) do
-		if r.status == "foul" then
-			table.insert(lines, "SALIDA EN FALSO: " .. r.player.Name)
-			board(lane, "CARRIL " .. lane .. "\nSALIDA EN FALSO")
-		elseif r.status ~= "done" then
-			table.insert(lines, "NO TERMINÓ: " .. r.player.Name)
-			board(lane, "CARRIL " .. lane .. "\n--")
-		end
+	for _, q in ipairs(missing) do
+		table.insert(lines, "NO LLEGÓ: " .. q.name)
+		board(q.lane, "CARRIL " .. q.lane .. "\n--")
 	end
-	table.insert(lines, recordText())
-	board(0, table.concat(lines, "\n"))
-	for lane, r in pairs(racers) do
-		local msg
-		if r.status == "done" then
-			if n == 1 then
-				msg = "Tu tiempo: " .. fmt(r.et) .. " · " .. kmh(r.spd)
-			elseif r.place == 1 then
-				msg = "¡GANASTE! " .. fmt(r.et) .. " · " .. kmh(r.spd)
-			else
-				msg = r.place .. "° lugar · " .. fmt(r.et) .. " (+" .. string.format("%.2f", r.et - done[1].et) .. ")"
+
+	for at, q in ipairs(there) do
+		local player, d = q.player, q.player and data[q.player]
+		if player and player.Parent and d then
+			local against = there[at == 1 and 2 or 1]
+			if rival then for _, x in ipairs(there) do if x.house then against = x end end end
+			local ahead = against and against.time - q.time or 0
+			local cars = against and A.cars(ahead, ahead > 0 and against.speed or q.speed) or 0
+			local won = at == 1 and (#there > 1 or #missing > 0)
+			local out = {
+				n = race.n, lugar = at, de = #there + #missing, gano = won, yo = numbers(q), contra = numbers(against), rival = rival and rival.n or nil,
+				carros = against and A.by(cars) or nil, foto = against ~= nil and A.close(cars) or nil,
+			}
+			d.races += 1
+			local record = d.best ~= nil and q.time < d.best
+			if d.best == nil or q.time < d.best then d.best = q.time end
+			if q.kind then
+				lately[player] = lately[player] or {}
+				lately[player][q.kind] = q.time
 			end
-			if newRecord and r.place == 1 then msg = msg .. " · ¡NUEVO RÉCORD!" end
-		elseif r.status == "foul" then
-			msg = "Salida en falso: te adelantaste a la verde."
-		else
-			msg = "No terminaste la carrera."
+			out.mejor, out.record = d.best, record or nil
+			out.semana = (best[1] == nil or q.time < best[1].time) or nil
+			keepTime(player, q.time)
+			local feria = 0
+			if won then
+				d.wins += 1
+				if rival and not d.won[rival.who.id] then
+					d.won[rival.who.id] = true
+					out.premio, out.primera = rival.who.prize, true
+					call("Economia", "add", player, rival.who.prize)
+				else feria = rival and A.again(rival.n) or 30 + 15 * (out.de - 1) end
+				winners[player] = { till = now() + PHOTO, name = q.name, text = string.format("%s · LE GANÓ A %s", A.clock(q.time), upper(against and against.name or "TODOS")) }
+			end
+			local paid = call("Streaming", "juego", player, feria, { juego = "arrancon", gano = won, record = won and (record or out.semana) or nil }) or {}
+			if feria > 0 then out.premio, out.queda = paid.pagado or 0, paid.queda end
+			out.sigue = nextFor(player)
+			if A.RIVALS[out.sigue] and d.won[A.RIVALS[out.sigue].id] then out.todos = true end -- (has beaten them all)
+			show(player)
+			task.spawn(save, player)
+			remote:FireClient(player, "resultado", out)
 		end
-		toast(r.player, msg)
 	end
-	state, t0 = "results", os.clock()
+	for _, q in ipairs(missing) do
+		if q.player and q.player.Parent then
+			remote:FireClient(q.player, "resultado", { n = race.n, gano = false, de = #there + #missing, yo = { nombre = q.name }, contra = numbers(there[1]), rival = rival and rival.n or nil })
+		end
+	end
+	while #lines > 5 do table.remove(lines) end
+	race.s, race.t, race.drawn = "foto", now() + RESULTS, false
+	publish()
+	local n = race.n
+	local function draw() board(0, table.concat(lines, "\n") .. "\n" .. recordText()) end
+	draw()
+	task.spawn(function() -- (and once more with the new record of the week, if it is one)
+		readBest()
+		if race.n == n and not race.drawn and race.s ~= "listos" then draw() end
+	end)
 end
 
-RunService.Heartbeat:Connect(function()
-	local now = os.clock()
-	if state == "idle" or state == "staging" then
-		if now - lastScan < 0.15 then return end
-		lastScan = now
-		local staged = stagedNow()
-		if state == "idle" then
-			for lane = 1, #LANES do setLight(lane, "Stage", staged[lane] ~= nil); setLight(lane, "PreStage", staged[lane] ~= nil) end
-			if next(staged) then
-				state, t0 = "staging", now
-				racers = {}
-				for lane, s in pairs(staged) do
-					racers[lane] = { player = s.player, model = s.model, status = "staged" }
-					toast(s.player, "¡En posición, carril " .. lane .. "! Espera la luz verde.")
-				end
-			end
-		else
-			-- new racers can still line up; racers that roll away are dropped
-			for lane, s in pairs(staged) do
-				if not racers[lane] then
-					racers[lane] = { player = s.player, model = s.model, status = "staged" }
-					toast(s.player, "¡En posición, carril " .. lane .. "! Espera la luz verde.")
-					t0 = math.max(t0, now - (STAGE_WAIT - 1.5))
-				end
-			end
-			for lane, r in pairs(racers) do
-				if not staged[lane] or staged[lane].player ~= r.player then racers[lane] = nil end
-			end
-			for lane = 1, #LANES do setLight(lane, "Stage", racers[lane] ~= nil); setLight(lane, "PreStage", racers[lane] ~= nil) end
-			if not next(racers) then startIdle() return end
-			if now - t0 >= STAGE_WAIT then
-				state, t0 = "tree", now
-				for lane = 1, #LANES do board(lane, racers[lane] and ("CARRIL " .. lane .. "\n" .. racers[lane].player.Name) or ("CARRIL " .. lane)) end
-			end
+---------------------------------------------------------------------
+-- What the phones say
+---------------------------------------------------------------------
+-- a number of somebody's slip, if it can be one
+local function good(v, least, most) return type(v) == "number" and v == v and v >= least and v <= most and v or nil end
+
+local lastAsked = {}
+remote.OnServerEvent:Connect(function(player, what, a, b, c)
+	if what == "otra" then
+		if os.clock() - (lastAsked[player] or -10) < 1 then return end
+		lastAsked[player] = os.clock()
+		enter(player)
+		-- everybody who ran wants to go again: no need to wait for the results to come down
+		if race.s == "foto" then
+			for _, r in pairs(race.lanes) do if r.player.Parent == Players and not table.find(queue, r.player) then return end end
+			race.t = math.min(race.t, now() + 0.2)
 		end
-	elseif state == "tree" then
-		local t = now - t0
-		for lane, r in pairs(racers) do
-			if r.status == "staged" then
-				local info = racerInfo(r.player)
-				if not info or info.model ~= r.model then
-					r.status = "dnf"
-				elseif info.front > START_X + 2.5 then
-					r.status = "foul"
-					setLight(lane, "Red", true)
-					setLight(lane, "Stage", false)
-				end
-			end
-			if r.status == "staged" then
-				setLight(lane, "Amber1", t >= 0)
-				setLight(lane, "Amber2", t >= AMBER_STEP)
-				setLight(lane, "Amber3", t >= AMBER_STEP * 2)
-			end
+		return
+	elseif what == "listo" then
+		if type(a) ~= "number" or not A.LANES[a] then return end
+		local lane, r = laneOf(player)
+		if r and r.ready and lane == a then return end
+		local m, chassis = rideOf(player)
+		if not m then return end
+		local away = (chassis.Position - lineOf(a).Position).Magnitude
+		if away > 22 and not (r and lane == a and away < 900) then return end -- (somebody we sent there: the phone is ahead of us)
+		if race.s ~= "libre" and race.s ~= "espera" then return remote:FireClient(player, "no", "Hay carrera. En cuanto acabe, entras.") end
+		if race.lanes[a] and race.lanes[a].player ~= player then return remote:FireClient(player, "no", "Ese carril ya está ocupado.") end
+		if lane and lane ~= a then race.lanes[lane] = nil end
+		if race.rival and (race.rival.lane == a or race.rival.against ~= player) then race.rival = nil end
+		race.lanes[a] = race.lanes[a] or { player = player, uid = player.UserId, since = now() }
+		if race.s == "libre" then race.s, race.since, race.t = "espera", now(), now() + A.WAIT end
+		settle(player, a)
+		local i = table.find(queue, player)
+		if i then table.remove(queue, i) end
+		publish()
+	elseif what == "rojo" then
+		local _, r = laneOf(player)
+		if r and not r.red and (race.s == "listos" or (race.s == "corre" and now() - race.t < 1.5)) then
+			r.red = true
+			publish()
 		end
-		if t >= AMBER_STEP * 3 then
-			local any = false
-			for lane, r in pairs(racers) do
-				setLight(lane, "Amber1", false); setLight(lane, "Amber2", false); setLight(lane, "Amber3", false)
-				if r.status == "staged" then
-					r.status = "run"
-					local info = racerInfo(r.player)
-					r.lastX, r.lastT = info and info.front or START_X, now
-					setLight(lane, "Green", true)
-					any = true
-				end
-			end
-			state, t0 = "race", now
-			if not any then finishRace() end
+	elseif what == "sale" then
+		leave(player)
+	elseif what == "fuera" then
+		local _, r = laneOf(player)
+		if r and not r.time then r.out = true end
+	elseif what == "meta" then
+		local lane, r = laneOf(player)
+		if race.s ~= "corre" or not r or r.time or r.out or not good(a, 0, 100) then return end
+		local real = now() - race.t
+		local m, chassis = rideOf(player)
+		local near = chassis ~= nil and chassis.Position.X > A.FINISH - 70 and chassis.Position.X < A.AREA[2] + 60
+		-- nobody is that fast, the clock can't have run ahead of ours, and one has to be at the line
+		if a < A.LEAST or a > real + 0.8 or not near then
+			r.out = true
+			return
 		end
-	elseif state == "race" then
-		local running = false
-		for lane, r in pairs(racers) do
-			if r.status == "run" then
-				local info = racerInfo(r.player)
-				if not info or info.model ~= r.model or now - t0 > RACE_LIMIT then
-					r.status = "dnf"
-				elseif info.front >= FINISH_X then
-					local f = 1
-					if info.front > r.lastX then f = math.clamp((FINISH_X - r.lastX) / (info.front - r.lastX), 0, 1) end
-					r.et = (r.lastT + (now - r.lastT) * f) - t0
-					r.spd = info.speed
-					r.status = "done"
-					setLight(lane, "Green", false)
-					board(lane, "CARRIL " .. lane .. "\n" .. fmt(r.et) .. "  " .. kmh(r.spd))
-				else
-					r.lastX, r.lastT = info.front, now
-					running = true
-				end
-			end
+		if real - a > 4 then a = real - 4 end
+		r.time, r.speed, r.kind = a, good(b, 1, 400) or 50, kindOf(m)
+		-- the rest of the slip is only for looking at
+		if type(c) == "table" then
+			r.react = good(c[1], 0, a)
+			r.feet = good(c[2], r.react or 0, a)
+			r.half = good(c[3], r.feet or 0, a)
 		end
-		if not running then finishRace() end
-	elseif state == "results" then
-		if now - t0 > 4 then startIdle() end
+		race.first = race.first or now()
+		board(lane, "CARRIL " .. lane .. "\n" .. A.clock(r.time) .. "  " .. kmh(r.speed))
 	end
 end)
 
-allOff()
-for lane = 1, #LANES do board(lane, "CARRIL " .. lane) end
-board(0, "ARRANCONES LOS MOCHIS\nPara correr: párate en la línea de SALIDA\ny espera la luz verde.\n" .. recordText())
-print("[Arrancones] carreras listas")
+---------------------------------------------------------------------
+-- The line
+---------------------------------------------------------------------
+-- is anybody else on the way to it? Then the lights wait a little longer
+local function othersComing()
+	for _, p in ipairs(Players:GetPlayers()) do
+		if not laneOf(p) then
+			local _, chassis = rideOf(p)
+			local at = chassis and chassis.Position
+			-- (in front of the line, or on the way back to it)
+			if at and at.Y < 12 and (A.inside({ 396, A.START, 384, 500 }, at.X, at.Z) or (A.inside({ A.START, 760, 388, 418 }, at.X, at.Z) and chassis.CFrame.LookVector.X < -0.5)) then return true end
+		end
+	end
+	return false
+end
+
+local function waiting(t)
+	for lane, r in pairs(race.lanes) do
+		local m = rideOf(r.player)
+		local gone = r.player.Parent ~= Players or (r.ready and not m) or (not r.ready and t - r.since > RESERVED)
+		if gone then
+			if not r.ready and r.player.Parent == Players then remote:FireClient(r.player, "telon", false) end
+			race.lanes[lane] = nil
+			if race.rival and race.rival.against == r.player then race.rival = nil end
+		end
+	end
+	while #queue > 0 do
+		local p = queue[1]
+		if p.Parent ~= Players then table.remove(queue, 1) else
+			local lane = freeLane()
+			if not lane then break end
+			table.remove(queue, 1)
+			if not laneOf(p) then
+				race.rival = nil
+				place(p, lane)
+			end
+		end
+	end
+	local n, ready = count()
+	if n == 0 then
+		race.s, race.rival = "libre", nil
+		return publish()
+	end
+	if race.s == "libre" then race.s, race.since, race.t = "espera", t, t + A.WAIT end
+	if n > 1 then race.rival = nil
+	elseif not race.rival then for lane, r in pairs(race.lanes) do if r.ready then invite(lane, r) end end end
+	local most = race.since + A.WAIT_MORE
+	if ready < n then race.t = math.max(race.t, t + 1) -- somebody is on the way
+	elseif race.t < most - 1 and race.t - t < 1 and othersComing() then race.t = math.min(most, t + 2) end
+	if ready == n and t >= race.t then
+		race.s, race.n = "listos", race.n + 1
+		race.t = t + 0.5 + random:NextNumber(A.HOLD[1], A.HOLD[2])
+		race.first = nil
+		local list = { "EN LA LÍNEA" }
+		for lane = 1, #A.LANES do
+			local r = race.lanes[lane]
+			local name
+			if r then
+				r.time, r.out, r.red, r.react, r.feet, r.half = nil, nil, nil, nil, nil, nil
+				call("Streaming", "grabar", r.player, "arrancones")
+				name = r.name
+			elseif race.rival and race.rival.lane == lane then name = race.rival.who.name end
+			if name then table.insert(list, "CARRIL " .. lane .. " · " .. name) end
+			board(lane, name and "CARRIL " .. lane .. "\n" .. name or "CARRIL " .. lane)
+		end
+		table.insert(list, recordText())
+		board(0, table.concat(list, "\n"))
+	end
+	publish()
+end
+
+local function running(t)
+	local left = 0
+	for _, r in pairs(race.lanes) do
+		if not r.time and not r.out then
+			if r.player.Parent ~= Players or not rideOf(r.player) or t - race.t > A.LIMIT + 2 then r.out = true else left += 1 end
+		end
+	end
+	local rival = race.rival
+	if rival and not rival.there and t - race.t >= rival.today then
+		rival.there = true
+		board(rival.lane, "CARRIL " .. rival.lane .. "\n" .. A.clock(rival.today))
+	end
+	if left == 0 or (race.first and t - race.first > LATE) then finish() end
+end
+
+-- the winner comes back for the photo: the wall gets the name, the stream goes wild
+local function photo(t)
+	if next(winners) == nil then return end
+	local wall
+	for player, q in pairs(winners) do
+		local char = player.Character
+		local root = char and char:FindFirstChild("HumanoidRootPart")
+		if player.Parent ~= Players or t > q.till then winners[player] = nil
+		elseif root and A.inside(A.PAD, root.Position.X, root.Position.Z) and root.Position.Y < 14 and root.AssemblyLinearVelocity.Magnitude < 7 then
+			winners[player] = nil
+			wall = wall or CollectionService:GetTagged("ArranconesGanador")[1]
+			for _, l in ipairs(wall and wall:GetDescendants() or {}) do
+				if l:IsA("TextLabel") then
+					if l.Name == "Nombre" then l.Text = "¡GANÓ " .. upper(q.name) .. "!" elseif l.Name == "Raya2" then l.Text = q.text end
+				end
+			end
+			remote:FireAllClients("foto", player.UserId)
+			call("Streaming", "evento", player, "victoria", 1)
+		end
+	end
+end
+
+local last = 0
+RunService.Heartbeat:Connect(function()
+	local t = now()
+	if t - last < 0.1 then return end
+	last = t
+	if race.s == "libre" or race.s == "espera" then waiting(t)
+	elseif race.s == "listos" then
+		if t >= race.t then
+			race.s = "corre"
+			publish()
+		end
+	elseif race.s == "corre" then running(t)
+	elseif race.s == "foto" and t >= race.t then
+		race.s, race.lanes, race.rival = "libre", {}, nil
+		publish()
+	end
+	photo(t)
+end)
+
+Players.PlayerAdded:Connect(load)
+for _, p in ipairs(Players:GetPlayers()) do task.spawn(load, p) end
+Players.PlayerRemoving:Connect(function(player)
+	leave(player)
+	local i = table.find(queue, player)
+	if i then table.remove(queue, i) end
+	data[player], winners[player], lastAsked[player], lately[player] = nil, nil, nil, nil
+end)
+
+publish()
+task.spawn(function()
+	while true do
+		readBest()
+		if race.s == "libre" or race.s == "espera" then if race.n == 0 or race.drawn then drawIdle() end end
+		task.wait(race.n > 0 and 60 or 120)
+	end
+end)
+-- the boards stop showing the last race after a while
+task.spawn(function()
+	while true do
+		task.wait(5)
+		if race.s == "libre" and race.n > 0 and not race.drawn and now() - race.t > 25 then
+			race.drawn = true
+			drawIdle()
+		end
+	end
+end)
+print("[Arrancones] carreras listas: " .. #A.LANES .. " carriles, " .. #A.RIVALS .. " rivales")

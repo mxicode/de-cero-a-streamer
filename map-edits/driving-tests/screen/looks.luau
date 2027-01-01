@@ -3,11 +3,12 @@
 --   (the games: trafico,tacos,topos,hockey,alitas,preparado; with 0 at the end = before it starts, with 9 = how it went)
 --   (the billar: billar0 = choosing, billarw = waiting for a friend, billar1 = the first shot, billar = aiming, billarp = pulling, billar9 = how it went)
 --   (the horse races: carrilcajon = waiting in the gate, carrillisto, carrilsale, carrilfalso, carril = racing, carrilatras = the rival is ahead, carrilmeta, carrilgana, carrilpierde, carrilnariz, carrilestrella, carrilvarios, carrilnada, carriltelon)
+--   (the drag races: arrlinea = on the line, arrquema = smoke, arrlisto, arrambar, arrroja, arrverde, arrperfecta, arrdormido, arrcorre = racing, arratras, arrmeta, arrgana, arrpierde, arrfoto, arrestrella, arrvarios, arrnada, arrtelon)
 --   CHOICE="tamano=chico;lado=derecha"      what the player picked in the window CONTROLES
 --   NITRO=1..4   the level of the nitro    CAR=Toro   the car in the garage    ORIGIN=Mochis
 -- then:   node draw.js <out.json> <folder> [scale] [font folder]
 local process = require("@lune/process")
-local Stage, Stores, Billar, Races = require("./stage"), require("./stores"), require("./billar"), require("./races")
+local Stage, Stores, Billar, Races, Strips = require("./stage"), require("./stores"), require("./billar"), require("./races"), require("./strip")
 local Gui = Stage.Gui
 local OPT = {}
 for i = 3, #process.args do local k, v = string.match(process.args[i], "^(%w+)=(.*)$") OPT[k] = v end
@@ -30,8 +31,8 @@ for name in string.gmatch(OPT.DEVICES or "iphone16pro", "[^,]+") do
 			errors += #Gui.errors
 			continue
 		end
-		if string.sub(state, 1, 6) == "carril" then -- the horse races
-			Races.look(s, state)
+		if string.sub(state, 1, 6) == "carril" or string.sub(state, 1, 3) == "arr" then -- the horse races, the drag races
+			if string.sub(state, 1, 3) == "arr" then Strips.look(s, state) else Races.look(s, state) end
 			table.insert(out, s:picture(name .. "-" .. state, OPT.BACK))
 			for _, e in Gui.errors do print(e) end
 			errors += #Gui.errors

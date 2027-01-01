@@ -1,4 +1,4 @@
--- May the game play the recordings it uses (vehicles, billar)? Every sound named in the shared modules inside a saved version of the place is
+-- May the game play the recordings it uses (vehicles, billar, both race tracks)? Every sound named in the shared modules inside a saved version of the place is
 -- loaded by Roblox's engine; the ones it refuses come with the reason. Three made-up ones have to be refused, or the test
 -- itself proves nothing.
 --   ../../pipeline/luau_run.sh <place> <version|latest> recordings.luau        (on its own, without pack.py)

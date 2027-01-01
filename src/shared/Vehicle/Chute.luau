@@ -4,6 +4,8 @@
     local chute = Chute.new(model, chassis)
     local pull = chute:update(dt)     every frame: opens it, draws it, and says how hard it holds the vehicle back (studs/s2,
                                       0 = closed). Your own vehicle passes it on to Physics; on the others it is only drawn
+    chute:throw(vel), chute:update(dt, vel)      for something that is moved by its place and has no speed of its own (a rival
+                                      of the house, Shared/Arranque/Car)
     chute.opened                      how many times it opened (for the sound, the shake and the chat)
     chute.tail                        the middle of the parachute while it is out, seen from the chassis (for the camera)
     chute:destroy()
@@ -74,7 +76,7 @@ function Chute:hook()
 	return Vector3.new(0, sum.Y / n + 0.6, sum.Z / n - 0.4)
 end
 
-function Chute:throw()
+function Chute:throw(vel)
 	self:destroy()
 	self.open, self.age, self.gone = true, 0, 0
 	self.opened += 1
@@ -104,8 +106,7 @@ function Chute:throw()
 			table.insert(self.cords, { at = at, beam = cord, corner = Vector3.new(side * s.size.X / 2, s.size.Y / 2, 0) })
 		end
 	end
-	local vel = self.chassis.AssemblyLinearVelocity
-	self.way = -vel.Unit
+	self.way = -(vel or self.chassis.AssemblyLinearVelocity).Unit
 	folder.Parent = Workspace
 end
 
@@ -121,12 +122,13 @@ function Chute:place(middle, way, wide, flat, turn)
 	for _, c in ipairs(self.cords) do c.at.Position = c.corner * wide end
 end
 
-function Chute:update(dt)
+function Chute:update(dt, vel)
 	local chassis = self.chassis
-	local pos, vel = chassis.Position, chassis.AssemblyLinearVelocity
+	local pos = chassis.Position
+	vel = vel or chassis.AssemblyLinearVelocity
 	if not self.open then
 		if vel.X > SPEED and pos.X > FROM and pos.X < LAST and pos.Z > SIDE_A and pos.Z < SIDE_B then
-			self:throw()
+			self:throw(vel)
 		elseif self.folder then
 			-- let go: it stays behind, folds up and fades away
 			self.gone += dt

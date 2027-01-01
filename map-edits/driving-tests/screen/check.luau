@@ -1,4 +1,4 @@
--- Tests of the driving screen, the clips and the shops, on made-up phones:   lune run check.luau <repo> [places|fingers|clips|sizes|letters|flames|numbers|shops|stores|billar|carril] [1/4]
+-- Tests of the driving screen, the clips and the shops, on made-up phones:   lune run check.luau <repo> [places|fingers|clips|sizes|letters|flames|numbers|shops|stores|billar|carril|arrancones] [1/4]
 -- Runs the game's real scripts (see stage.luau). Prints every problem; the last line says how many. `places`, `fingers` and
 -- `flames` are slow: "1/4" does only the first of four parts, so they can run side by side.
 local process, fs, roblox = require("@lune/process"), require("@lune/fs"), require("@lune/roblox")
@@ -605,23 +605,27 @@ local function chat()
 	-- (viewers type sloppily, see `messy` there: only the plain letters count, and no laughing)
 	local function plain(t) return (string.gsub(string.gsub(string.gsub(string.lower(t), "<[^>]+>", ""), "[^%a]", ""), "jaja[ja]*", "")) end
 	local LINES = {}
-	for _, kind in { "caballo", "galope", "moto", "troca", "tutroca", "rapido", "carril", "carrilcajon", "rumor" } do
+	for _, kind in { "caballo", "galope", "moto", "troca", "tutroca", "rapido", "carril", "carrilcajon", "rumor", "rumorpista", "arrancones", "arranquelinea" } do
 		LINES[kind] = {}
 		for text in string.gmatch(string.match(source, "\n\t" .. kind .. " = (%b{})"), '"([^"]+)"') do
 			local best = ""
 			for _, piece in string.split(text, "{me}") do if #plain(piece) > #best then best = plain(piece) end end
-			if #best > 7 then table.insert(LINES[kind], best) end -- (a short one like "speed" is also in somebody's name)
+			if #best > 7 and best ~= "arrancones" then table.insert(LINES[kind], best) end -- (a short one like "speed" is also in somebody's name)
 		end
 		ok(#LINES[kind] > 1, "no lines of " .. kind)
 	end
 	local WANT = { -- what the chat has to talk about and what never
-		{ "Caballo", { VehicleKey = "Caballo" }, 44, { "caballo", "galope", "rumor" }, { "moto", "troca", "tutroca", "rapido" } },
+		{ "Caballo", { VehicleKey = "Caballo" }, 44, { "caballo", "galope", "rumor" }, { "moto", "troca", "tutroca", "rapido", "rumorpista" } },
 		{ "Caballo que ya corrió", { VehicleKey = "Caballo" }, 44, { "caballo", "galope" }, { "moto", "troca", "tutroca", "rapido", "rumor" }, nil, 14.2 },
-		{ "Motoneta", {}, 47, { "moto", "rapido" }, { "caballo", "galope", "troca", "tutroca", "rumor" } },
-		{ "Raptor", { VehicleKey = "Raptor" }, 50, { "troca", "tutroca", "rapido" }, { "caballo", "galope", "moto", "rumor" } },
+		{ "Motoneta", {}, 47, { "moto", "rapido", "rumorpista" }, { "caballo", "galope", "troca", "tutroca", "rumor", "arrancones" } },
+		{ "Raptor", { VehicleKey = "Raptor" }, 50, { "troca", "tutroca", "rapido", "rumorpista" }, { "caballo", "galope", "moto", "rumor", "arrancones" } },
+		{ "Raptor que ya corrió", { VehicleKey = "Raptor" }, 50, { "troca", "tutroca", "rapido" }, { "caballo", "galope", "moto", "rumor", "rumorpista" }, nil, nil, 9.8 },
 		{ "Renta", { RentalKind = "Razer" }, 50, { "troca", "tutroca", "rapido" }, { "caballo", "galope", "moto", "rumor" } },
 		{ "silla", nil, 0, {}, { "caballo", "galope", "moto", "troca", "tutroca", "rapido", "rumor" } },
-		{ "a pie", false, 0, {}, { "caballo", "galope", "moto", "troca", "tutroca", "rapido", "carril", "carrilcajon", "rumor" } },
+		{ "a pie", false, 0, {}, { "caballo", "galope", "moto", "troca", "tutroca", "rapido", "carril", "carrilcajon", "rumor", "rumorpista", "arrancones" } },
+		{ "en los arrancones", false, 0, { "arrancones" }, { "moto", "troca", "tutroca", "rapido", "carril", "rumor", "rumorpista", "arranquelinea" }, Vector3.new(700, 3, 520) },
+		{ "en los pits", false, 0, { "arrancones" }, { "moto", "troca", "tutroca", "rapido", "carril", "rumor", "rumorpista", "arranquelinea" }, Vector3.new(380, 3, 550) },
+		{ "en troca en los pits", { VehicleKey = "Raptor" }, 0, { "arrancones" }, { "moto", "caballo", "carril", "rumor", "rumorpista" }, Vector3.new(380, 3, 550) },
 		{ "en el carril", false, 0, { "carril" }, { "moto", "troca", "tutroca", "rapido", "carrilcajon", "rumor" }, Vector3.new(850, 3, 663) },
 		{ "en el corral", false, 0, { "carril" }, { "moto", "troca", "tutroca", "rapido", "carrilcajon", "rumor" }, Vector3.new(150, 3, 520) },
 		{ "a caballo en el corral", { VehicleKey = "Caballo" }, 0, { "carril" }, { "moto", "troca", "tutroca", "rapido", "rumor" }, Vector3.new(150, 3, 520) },
@@ -632,6 +636,7 @@ local function chat()
 		s:hud("StreamHUDv2")
 		s:drive({ ride = false })
 		s.player:SetAttribute("CarrilMejor", w[7])
+		s.player:SetAttribute("ArranconesMejor", w[8])
 		if w[6] then
 			local root = Gui.make("Part", "HumanoidRootPart")
 			root.Position, root.AssemblyLinearVelocity, root.Parent = w[6], Vector3.zero, s.player.Character
@@ -1027,11 +1032,14 @@ end
 local function carril()
 	require("./races").check({ root = ROOT, ok = ok, where = function(name) where = name end, errors = scriptErrors, mine = mine, chat = chatOf, rect = rectOf, overlap = overlap })
 end
+local function arrancones()
+	require("./strip").check({ root = ROOT, ok = ok, where = function(name) where = name end, errors = scriptErrors, mine = mine, chat = chatOf, rect = rectOf, overlap = overlap })
+end
 local function billar()
 	require("./billar").check({ root = ROOT, Stage = Stage, ok = ok, where = function(name) where = name end, errors = scriptErrors })
 end
 
-local PARTS = { chat = chat, stores = stores, billar = billar, carril = carril, letters = letters, places = places, sizes = sizes, fingers = fingers, clips = clips, flames = flames, numbers = numbers, shops = shops }
-for _, name in { "letters", "places", "sizes", "fingers", "clips", "flames", "numbers", "shops", "stores", "billar", "carril", "chat" } do if not ONLY or ONLY == name then PARTS[name]() end end
+local PARTS = { chat = chat, stores = stores, billar = billar, carril = carril, arrancones = arrancones, letters = letters, places = places, sizes = sizes, fingers = fingers, clips = clips, flames = flames, numbers = numbers, shops = shops }
+for _, name in { "letters", "places", "sizes", "fingers", "clips", "flames", "numbers", "shops", "stores", "billar", "carril", "arrancones", "chat" } do if not ONLY or ONLY == name then PARTS[name]() end end
 print(string.format("%d checks, %d problems", done, bad))
 if bad > 0 then process.exit(1) end

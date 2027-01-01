@@ -5,7 +5,7 @@ Usage: pack.py test.luau [KEY=VALUE ...] > out.luau     (world.luau next to this
 import glob, os, sys
 HERE = os.path.dirname(os.path.abspath(__file__))
 ROOT = os.path.abspath(os.path.join(HERE, "..", "..", ".."))
-files = sorted(glob.glob(os.path.join(ROOT, "src/shared/*.luau")) + glob.glob(os.path.join(ROOT, "src/shared/Vehicle/*.luau")) + glob.glob(os.path.join(ROOT, "src/shared/Carrera/*.luau"))) + [os.path.join(ROOT, p) for p in (
+files = sorted(glob.glob(os.path.join(ROOT, "src/shared/*.luau")) + glob.glob(os.path.join(ROOT, "src/shared/Vehicle/*.luau")) + glob.glob(os.path.join(ROOT, "src/shared/Carrera/*.luau")) + glob.glob(os.path.join(ROOT, "src/shared/Arranque/*.luau"))) + [p for p in (os.path.join(ROOT, q) for q in (
     "src/place/StarterPlayer/StarterPlayerScripts/vehicle client.client.luau",
     "src/place/StarterPlayer/StarterPlayerScripts/StreamHUDv2.client.luau",
     "src/place/StarterPlayer/StarterPlayerScripts/HUD menu.client.luau",
@@ -13,11 +13,12 @@ files = sorted(glob.glob(os.path.join(ROOT, "src/shared/*.luau")) + glob.glob(os
     "src/place/StarterPlayer/StarterPlayerScripts/mission hud.client.luau",
     "src/place/ServerScriptService/vehicleServer.server.luau",
     "src/client/Carril.client.luau",
+    "src/client/Arrancones.client.luau",
     "src/server/Carril.server.luau",
     "src/place/ServerScriptService/ArranconesCarrera.server.luau",
     "src/place/ServerScriptService/Streaming.server.luau",
     "src/place/ServerScriptService/SpeedingVibesGarage.server.luau",
-    "src/place/ServerStorage/Vehicles/Toro/TrucaControl.server.luau")]
+    "src/place/ServerStorage/Vehicles/Toro/TrucaControl.server.luau")) if os.path.exists(p)]
 out = ["--!optimize 1", "local SRC = {"]
 for f in files:
     text = open(f, encoding="utf-8").read()

@@ -32,7 +32,13 @@ Arrancones.STOP = 1128                             -- nobody of the house rolls 
 Arrancones.AREA = { 326, 1200, 380, 588 }          -- all of it: x1, x2, z1, z2
 Arrancones.SPLITS = { 65, 262 }                    -- where the time is taken on the way: 60 feet, and half of it
 Arrancones.NOSE = 0.5                              -- a front bumper stands this far behind the line
+Arrancones.HORSE = 3.9                             -- (on horseback the nose counts: this far from the middle of the horse)
 
+Arrancones.LEAST = 3.7                             -- seconds: nothing on wheels is faster than that, whatever one buys for it (a Toro with
+                                                   -- everything and a perfect start: 3.9)
+
+-- the lane of the rival of the house next to somebody who stands in this one: together in the middle if it can be
+function Arrancones.beside(lane) return ({ 2, 3, 2, 3 })[lane] end
 function Arrancones.laneOf(z)
 	for i, at in ipairs(Arrancones.LANES) do if math.abs(z - at) <= Arrancones.HALF then return i end end
 	return nil
@@ -65,20 +71,21 @@ end
 
 ---------------------------------------------------------------------
 -- The rivals, one after the other. time = seconds from green to the line, reaction and all; prize = the first time one beats it.
--- A motorcycle with nothing bought for it needs 12.9 (a reaction of a quarter of a second included), 11.6 with its own nitro used well;
--- with half of what the garage sells 8.5, with everything 7.7. A Pony 7.1 and 6.1, with everything 5.4; a Toro 5.5, with everything 4.7
--- (map-edits/driving-tests/arrancones.luau).
+-- A motorcycle with nothing bought for it needs 12.4 (a reaction of a quarter of a second included), 11.1 with its own nitro used well;
+-- with half of what the garage sells 8.0, with everything 7.2. A Pony 6.6 and 5.6, with everything 4.9; a Toro 5.95 and 5.05, with
+-- everything 4.3 (map-edits/driving-tests/arrancones.luau, and the same in the real game: cloud/strip.luau WHAT=times). The first one is
+-- for somebody who has never been there: late at the green light, no nitro, and still ahead at the line.
 -- car = its model (map-edits/019_arrancones/cars.py), paint = the color of its body.
 -- go: react = until it moves; quick = how hard it pulls against its own top speed; shifts = where it changes gear (parts of the top speed),
 -- each one takes `shift` seconds; nitro = from and to which part of the way, how much faster; fade = its top speed in the last part;
 -- lift = how high the front goes at the start; smoke = of its tires; parachute = opens one behind the line
 ---------------------------------------------------------------------
 Arrancones.RIVALS = {
-	{ id = "pulga", name = "La Pulga", rider = "Doña Chelo", car = "Pulga", time = 12.7, prize = 150, paint = { 96, 196, 204 },
+	{ id = "pulga", name = "La Pulga", rider = "Doña Chelo", car = "Pulga", time = 13.2, prize = 150, paint = { 96, 196, 204 },
 		says = "Vengo del mandado, mijo. Pero a ti sí te gano.", lost = "¡Ay, se me cayeron los jitomates!", won = "¿Viste, mijo? Y con el mandado arriba.",
 		go = { react = 0.48, quick = 0.56, shifts = { 0.34, 0.66 }, shift = 0.42, lift = 0.02, smoke = 0.1 } },
 	{ id = "cafetera", name = "La Cafetera", rider = "Don Toño", car = "Cafetera", time = 11.8, prize = 200, paint = { 244, 238, 214 },
-		says = "Un millón de kilómetros y nomás echa tantito humo.", lost = "Es que ya le tocaba su agua, pobrecita.", won = "Son doscientos pesos, joven. No es cierto… ¿o sí?",
+		says = "Un millón de kilómetros y nomás echa tantito humo.", lost = "Es que ya le tocaba su agua, pobrecita.", won = "¿Lo espero, joven? Yo ya llegué.",
 		go = { react = 0.40, quick = 0.50, shifts = { 0.30, 0.58, 0.84 }, shift = 0.36, lift = 0.02, smoke = 0.15, steam = true } },
 	{ id = "bala", name = "El Bala", rider = "El Pollo", car = "Bala", time = 10.4, prize = 250, paint = { 30, 110, 226 },
 		says = "Le puse alerón. Con eso ya corre más.", lost = "El alerón venía flojo, compa.", won = "¿Qué te dije del alerón?",
@@ -93,7 +100,7 @@ Arrancones.RIVALS = {
 		says = "Si ves mis calaveras, ya perdiste.", lost = "Me picaste, compa. Respeto.", won = "El alacrán no avisa: pica.",
 		go = { react = 0.20, quick = 0.50, shifts = { 0.36, 0.64, 0.88 }, shift = 0.14, nitro = { 0.58, 0.94, 1.12 }, lift = 0.16, smoke = 1, flames = true, parachute = true } },
 	-- the star of the other side of the border: who that is depends on where one comes from (Arrancones.STARS)
-	{ id = "estrella", name = "?", rider = "?", car = "Dragster", time = 5.4, prize = 1500, star = true,
+	{ id = "estrella", name = "?", rider = "?", car = "Dragster", time = 5.1, prize = 1500, star = true,
 		go = { react = 0.18, quick = 0.44, shifts = { 0.52 }, shift = 0.08, lift = 0.10, smoke = 1, flames = true, parachute = true } },
 }
 Arrancones.STARS = {
@@ -204,14 +211,15 @@ function Arrancones.at(plan, t)
 	if plan.cut[i + 1] > 0 then rpm *= 0.8 end
 	return mix(plan.far), v, mix(plan.nitro), gear, math.clamp(rpm, 0.14, 1), (plan.fast[i + 2] - plan.fast[i + 1]) / TICK
 end
--- what its slip says: reaction, the two splits and the time (all from its own start), speed at the line
+-- what its slip says: reaction, the two splits and the line (seconds since green, so whoever has the smaller number was ahead there),
+-- speed at the line
 function Arrancones.slip(plan)
-	local out = { react = plan.go.react, time = plan.time, et = plan.time - plan.go.react, speed = plan.cross }
+	local out = { react = plan.go.react, time = plan.time, speed = plan.cross }
 	for n, far in ipairs(Arrancones.SPLITS) do
 		for i = 2, #plan.far do
 			if plan.far[i] >= far then
 				local a, b = plan.far[i - 1], plan.far[i]
-				out[n] = (i - 2 + (far - a) / math.max(b - a, 1e-6)) * TICK - plan.go.react
+				out[n] = (i - 2 + (far - a) / math.max(b - a, 1e-6)) * TICK
 				break
 			end
 		end

@@ -118,7 +118,7 @@ shared.Name = "Shared" shared.Parent = RS
 local published = shared:FindFirstChild("Vehicle")
 if published then published:Destroy() end -- the place holds the modules it was saved with; the test is about the repo's
 local vehicleFolder = Instance.new("Folder") vehicleFolder.Name = "Vehicle"
-local races = Instance.new("Folder") races.Name = "Carrera" -- (the horse races)
+local folders = {} -- (Carrera: the horse races, Arranque: the drag races)
 for path, text in SRC do
 	local plain = string.match(path, "^src/shared/(%w+)%.luau$")
 	if plain then
@@ -127,10 +127,11 @@ for path, text in SRC do
 		local m = Instance.new("ModuleScript")
 		m.Name, m.Source, m.Parent = plain, prepare(text), shared
 	end
-	local running = string.match(path, "^src/shared/Carrera/(%w+)%.luau$")
-	if running then
+	local within, running = string.match(path, "^src/shared/(%w+)/(%w+)%.luau$")
+	if running and within ~= "Vehicle" then
+		if not folders[within] then folders[within] = Instance.new("Folder") folders[within].Name = within end
 		local m = Instance.new("ModuleScript")
-		m.Name, m.Source, m.Parent = running, prepare(text), races
+		m.Name, m.Source, m.Parent = running, prepare(text), folders[within]
 	end
 	local name = string.match(path, "^src/shared/Vehicle/(%w+)%.luau$")
 	if name then
@@ -145,8 +146,10 @@ for path, text in SRC do
 	end
 end
 vehicleFolder.Parent = shared
-if shared:FindFirstChild("Carrera") then shared.Carrera:Destroy() end
-races.Parent = shared
+for name, folder in folders do
+	if shared:FindFirstChild(name) then shared[name]:Destroy() end
+	folder.Parent = shared
+end
 World.Vehicle = vehicleFolder
 
 -- runs a Script or LocalScript of the game as if it had just started
@@ -304,7 +307,7 @@ local function all(place, pts) for _, p in pts do p[1], p[2] = World.at(place, p
 function World.strip()
 	local text = SRC["src/place/ServerScriptService/ArranconesCarrera.server.luau"]
 	local from = string.find(text, "\ndo\n", string.find(text, "-- The dunes were", 1, true), true)
-	SRC.sand = string.sub(text, from, string.find(text, "\nlocal START_X", from, true))
+	SRC.sand = string.sub(text, from, string.find(text, "\nlocal START_X", from, true) or string.find(text, "\n-- (somebody has to make it", from, true))
 	World.run("sand", RS)
 	task.wait(0.6)
 end
@@ -439,7 +442,7 @@ function World.server()
 		['local event = ReplicatedStorage:FindFirstChild("VehicleEvent")'] = "local event = MOCK.event",
 		['m:SetAttribute("IsRentalDisplay", nil)'] = 'm:SetAttribute("IsRentalDisplay", nil) MOCK.spawned = m',
 		['	Setup.prepare(m)\n	pcall(function() chassis:SetNetworkOwner(player) end)\n	mopeds[player] = m\n	player:SetAttribute(need.has, true)\n\n	-- clean up'] = '	Setup.prepare(m) MOCK.spawned = m\n	pcall(function() chassis:SetNetworkOwner(player) end)\n	mopeds[player] = m\n	player:SetAttribute(need.has, true)\n\n	-- clean up',
-	}, "MOCK.server = { spawnFor = spawnFor, rentFor = rentFor, despawn = despawn, lastSpawn = lastSpawn, give = handOut and function(p, at) return handOut(p, NEEDS.caballo, at, true) end }")
+	}, "MOCK.server = { spawnFor = spawnFor, rentFor = rentFor, despawn = despawn, lastSpawn = lastSpawn, give = handOut and function(p, at) return handOut(p, NEEDS.caballo, at, true) end, hand = handOut and function(p, at) return handOut(p, NEEDS.moto, at, true) end }")
 end
 function World.make(kind, x, z, yaw)
 	local model

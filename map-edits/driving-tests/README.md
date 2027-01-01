@@ -33,6 +33,13 @@ Roblox needed, and uses the real physics module, so a change can be checked in s
                                         # 240 pictures a second. RESULT: OK
     lune run race_server.luau           # the server of the races with made-up riders: alone, six at once, slow connections, people who
                                         # leave or cheat, a broken store; `crowd 120 3` = two hours of riders who do anything
+    lune run arrancones.luau            # the drag races: does every rival arrive in the time it promises, whom does which vehicle beat, is
+                                        # there room to stop? `times` = all eleven vehicles. RESULT: OK
+    lune run run.luau                   # one's own run down the strip: onto the line, burnout, lights, red light, splits, time, at 24 to
+                                        # 240 pictures a second. RESULT: OK
+    lune run strip_server.luau          # the server of the drag races with made-up drivers; `crowd 30 4` = half an hour of them doing anything
+    lune run house.luau                 # how the rival of the house drives up, lamps, La Chispa, songs
+    lune run clear_way.luau place.rbxl  # does anybody or anything stand where the rivals and the players drive at the strip? (a download)
     lune run pool.luau 12               # the billar without a screen: do the balls behave, does the line one aims with tell the
                                         # truth, how good is the house (12 games per level). Last line: checks, 0 problems
 
@@ -62,6 +69,7 @@ stand-in) and works out where everything lands, so it can be checked and seen wi
 | `shops` | the garage and the car menu, with the server's own code: the right speeds, nitro levels, lights and prices for every vehicle in both shops, buying a level, and no text without room |
 | `stores` | the stores with the game's own servers (`stores.luau`): somebody new without a phone, first job, first phone, EN VIVO; who played before keeps everything; prices, menus, every little game played by a bot (`games.luau`), the limit of a day, cheated scores; every window on every device |
 | `carril` | the horse races (`races.luau`): bar, big letters and card on every device with every option, also while a mission says something: never on the chat, the buttons or the gauges; REVANCHA, closing, the curtain; hints, donations and a new level wait or make room |
+| `arrancones` | the drag races (`strip.luau`): the same for the strip, and the lights on the screen, smoke, red light, perfect start, the slip with every kind of result, watching from the stands, a horse there; both races' scripts at once |
 | `chat` | ten minutes of chat on the horse, the motorcycle, a truck, a rental, a chair, on foot and at the horse track: the chat talks about what you ride and where you are, and about nothing else |
 | `billar` | the pool tables (`billar.luau`): whole games by touch against the house and between two players, leaving in the middle, a shot that was made up, what the others around see, every screen on every device |
 | `sizes` | the plan alone on thousands of screen sizes, held either way, with every option: no overlaps, nothing squeezed |
@@ -109,6 +117,7 @@ cars push each other, how it feels) has to be tried in the game.
 | `tricks.luau` | the motorcycle's tricks: on the back wheel down a road, how the rider holds on, the view over the handlebars (`WHAT=wheelie`); turning over off the ramps (`WHAT=flips ROUTES=Jump,BigRamp,Motocross`, `PRESS=always` = button held all the way); the button held over the dunes, the sierra and the Cerro (`WHAT=wild`). It prints what the stream said and paid |
 | `horse.luau` | the horse (`WHAT=looks,legs,rear,jump,chat,others,parked,garage,spurs`): which one you get on each side, bones and hooves over real streets, CABALLITO, over walls, what the stream makes of its jumps, what the player next to you sees and hears, a horse nobody rides, and **that it has the motorcycle's numbers at every upgrade** (`garage`) and is as fast with every level (`spurs`) |
 | `races.luau` | the horse races with the real horse, the real server and the real phone script (`WHAT=ride,times,spurs,nacho,wheels,walls,pose`): a whole race and REVANCHA, the times with and without upgrades (`KIND=1` to 5), Don Nacho, what happens to somebody with wheels, whether a lane is blocked, and where every piece of the horses is, for a picture |
+| `strip.luau` | the drag races with real vehicles, the real server and the real phone script on the real map (`WHAT=ride,enter,bujias,horse,walls,people,times,fast,pose`): a whole race and REVANCHA, driving into every lane, El Bujías, the times of a vehicle with four sets of upgrades (`times KIND=Toro`), the fastest car against the star with both parachutes, whether a lane or a rival's way is blocked, people, lamps and boards. `WON=pulga+cafetera` = beaten before |
 | `spawn.luau` | calls the motorcycle and the horse 1,300 times next to hills, rocks, stores and in the streets, and counts how often one comes out inside something (`WHAT=moto`, `SAY=1` = where; `OLD=1` = as it was until version 193: 25 to 30 times half inside the rock) |
 | `walls.luau` | into a wall, low walls, a slanted wall and a pole at full speed (`CARS=Caballo,Moto`): how far it is thrown back and how soon it stands again. Shows a model with its weight too high |
 | `garage.luau` | puts garage upgrades on a vehicle with the garage's own code and returns the vehicle as a file, to look at it outside Roblox (how to: top of the file) |
@@ -333,6 +342,10 @@ The horse track (`Carrera/Noise`) has the same library (Pro Sound Effects; bugle
 that counts is played (`PlaybackRegion`), chosen by looking at how loud it is from one hundredth of a second to the next: the bell
 from its first stroke, the doors without the steps before them, one shout out of a minute of them. The bugle is a lively call, not the "Call to the
 Post" of American race tracks: that one is not in the library. Every one has a volume that makes it as loud as it should be next to a horse.
+
+The drag strip adds the relay of each lamp and of the green light, whistles and horns, and the sonidero: four instrumental cumbias, the same one at the
+same moment for everybody (server time), only within 200 studs, and quieter while somebody races. `AIRE` and `VIEJO` in `Engines` are the engines of two
+rivals.
 
     cd sounds;  lune run hooves.luau table > hooves.json;  python3 hooves.py even hooves.json        # evens the knocks out
     lune run hooves.luau ride asphalt > ride.json;  python3 hooves.py mix ride.json horse.wav        # hear a ride, as on a phone

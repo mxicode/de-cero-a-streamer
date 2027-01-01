@@ -12,6 +12,8 @@
     Lote de Trocas.
   How it drives: ReplicatedStorage > Shared > Vehicle > Specs (design sheets "Moto", "Caballo" and one per rental).
 
+  v8 THE RACES: somebody who walks up to El Bujías at the drag strip finds their motorcycle on the start line (ServerStorage.Motos).
+
   v7 THE HORSE: as fast and as strong as the motorcycle, and free like it. Each side of the map has its own (ServerStorage >
   Vehicles > Caballo_McAllen, Caballo_Mochis, made by map-edits/017_horse), with your name on the back of the saddle.
   Next to a hill the motorcycle and the horse no longer come out half inside the rock: they stand sideways to it, and on a
@@ -321,15 +323,18 @@ local function handOut(player, need, base, far)
 	return true
 end
 
--- the horse of a player brought to a certain place (the starting gate of the horse track, src/server/Carril):
--- ServerStorage.Caballos:Invoke(player, CFrame of its chassis) -> true
-local bring = Instance.new("BindableFunction")
-bring.Name = "Caballos"
-bring.OnInvoke = function(player, at)
-	lastSpawn[player] = os.clock()
-	return handOut(player, NEEDS.caballo, at, true)
+-- the horse or the motorcycle of a player brought to a certain place, with its owner on it (the starting gate of the horse track,
+-- src/server/Carril; the start line of the drag strip, ArranconesCarrera):
+-- ServerStorage.Caballos:Invoke(player, CFrame of its chassis) -> true, and the same with ServerStorage.Motos
+for name, need in pairs({ Caballos = NEEDS.caballo, Motos = NEEDS.moto }) do
+	local bring = Instance.new("BindableFunction")
+	bring.Name = name
+	bring.OnInvoke = function(player, at)
+		lastSpawn[player] = os.clock()
+		return handOut(player, need, at, true)
+	end
+	bring.Parent = ServerStorage
 end
-bring.Parent = ServerStorage
 
 local function spawnFor(player, what)
 	local need = NEEDS[what] or NEEDS.moto

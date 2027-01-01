@@ -1,9 +1,11 @@
 --[[
-  DE CERO A STREAMER - Screen of the horse races (client; src/client/Carril uses it)
+  DE CERO A STREAMER - Screen of the races (client; src/client/Carril and src/client/Arrancones use it)
 
-    local screen = Screen.new(playerGui, { again = f, close = f })
+    local screen = Screen.new(playerGui, { again = f, close = f }, style)     style = Screen.CABALLOS (also without it) or
+                                Shared/Arranque/Slip: names, colors, and what stands in the middle of the card
     screen:bar(info)            the race: info = { time, place, of, marks = { { lane, part = 0..1, me }, ... } }, nil = gone
     screen:say(text, sub, color, seconds)     big letters under it (nil seconds = until the next ones; nil text = gone)
+    screen:lights(info)         the start lights, where the race will be: info = { ambers = 0..3, green, red }, nil = gone
     screen:card(result, more)   who won, by how much, what it pays, REVANCHA. nil = gone
     screen:curtain(text)        black while the horse is taken to the gate; nil = open again
     screen:fit()                after the size of the screen changed (by itself, too)
@@ -28,6 +30,10 @@ Screen.__index = Screen
 local BLACK, BOLD = Enum.Font.GothamBlack, Enum.Font.GothamBold
 local GOLD, GREEN, GREY, RED = Color3.fromRGB(255, 214, 80), Color3.fromRGB(70, 220, 120), Color3.fromRGB(176, 182, 194), Color3.fromRGB(255, 96, 84)
 Screen.GOLD, Screen.GREEN, Screen.GREY, Screen.RED = GOLD, GREEN, GREY, RED
+-- the start lights: three ambers, green, red
+local AMBER = Color3.fromRGB(255, 186, 30)
+local ON = { AMBER, AMBER, AMBER, Color3.fromRGB(50, 255, 100), Color3.fromRGB(255, 46, 40) }
+local OFF = { Color3.fromRGB(64, 48, 22), Color3.fromRGB(64, 48, 22), Color3.fromRGB(64, 48, 22), Color3.fromRGB(20, 56, 32), Color3.fromRGB(62, 22, 22) }
 local function rgb(c) return Color3.fromRGB(c[1], c[2], c[3]) end
 
 local function gui(name, order, inset)
@@ -52,10 +58,82 @@ local function fits(l, size, least)
 	return l
 end
 local function put(o, x, y, w, h) o.Position, o.Size = UDim2.fromOffset(x, y), UDim2.fromOffset(w, h) end
+Screen.text, Screen.fits, Screen.put = text, fits, put
 
-function Screen.new(playerGui, on)
-	local self = setmetatable({ on = on or {}, marks = {}, shown = 0, root = playerGui }, Screen)
-	local g = gui("CarrilHUD", 23)
+---------------------------------------------------------------------
+-- The middle of the card at the horse track: the photo at the line and the two times. The race goes to the left (the little
+-- horse of every phone looks that way), the first nose is on the line and the other one as far behind as it really was, one
+-- body = one horse
+---------------------------------------------------------------------
+local Photo = {}
+Photo.__index = Photo
+function Photo.new(card)
+	local self = setmetatable({ runs = {} }, Photo)
+	local photo = Ui.frame(card, "Foto", Color3.fromRGB(150, 112, 76), 0)
+	photo.ClipsDescendants = true
+	Ui.corner(photo, 7)
+	self.photo = photo
+	local wire = Ui.frame(photo, "Raya", Ui.WHITE, 0)
+	wire.ZIndex = 3
+	self.wire = wire
+	for i = 1, 2 do
+		local r = {}
+		r.horse = text(photo, "Caballo" .. i, BOLD, 30, Ui.WHITE, Enum.TextXAlignment.Left)
+		r.horse.Text, r.horse.ZIndex = "🐎", 2
+		r.name = text(photo, "Nombre" .. i, BLACK, 11, Ui.WHITE, Enum.TextXAlignment.Right)
+		r.name.TextStrokeTransparency, r.name.ZIndex, r.name.TextTruncate = 0.5, 4, Enum.TextTruncate.AtEnd
+		fits(r.name, 11, 7).TextWrapped = false
+		self.runs[i] = r
+	end
+	self.times = fits(text(card, "Tiempos", BOLD, 14, Ui.WHITE), 14)
+	return self
+end
+-- where it goes on the card -> how much room it takes
+function Photo:place(x, y, w, small)
+	self.wide, self.tall = w, small and 46 or 58
+	put(self.photo, x, y, w, self.tall)
+	put(self.times, x, y + self.tall + 5, w, 19)
+	return self.tall + 5 + 19 + 2
+end
+function Photo:show(r)
+	self.times.Text = r.times or ""
+	local w, h = self.wide, self.tall
+	self.photo.Visible = r.runs ~= nil
+	local line = 26
+	put(self.wire, line, 0, 2, h)
+	local size = math.floor(math.min(h * 0.62, w * 0.24))
+	local body = size * 0.95
+	local most = w - line - size - 4
+	for i, q in ipairs(self.runs) do
+		local run = r.runs and r.runs[i]
+		q.horse.Visible, q.name.Visible = run ~= nil, run ~= nil
+		if run then
+			local x = line + math.min(run.behind * body, most)
+			q.horse.TextSize = size
+			put(q.horse, x, (i - 1) * (h - size - 4) * 0.8 + 1, size + 8, size + 2)
+			q.name.Text = run.name
+			q.name.TextColor3 = run.me and GOLD or Ui.WHITE
+			-- next to the horse, on the side with more room
+			local right = w - x - size - 14
+			if right > 70 or right > x - line - 14 then
+				q.name.TextXAlignment = Enum.TextXAlignment.Left
+				put(q.name, x + size + 10, (i - 1) * (h - size - 4) * 0.8 + size * 0.3, right, 14)
+			else
+				q.name.TextXAlignment = Enum.TextXAlignment.Right
+				put(q.name, line + 8, (i - 1) * (h - size - 4) * 0.8 + size * 0.3, x - line - 14, 14)
+			end
+		end
+	end
+end
+
+-- hud, curtain = names of its two ScreenGuis; road = the color of the way, lines = marks on it (0..1), cloth = colors of each lane;
+-- seconds = how long the card stays; body = the middle of the card
+Screen.CABALLOS = { hud = "CarrilHUD", curtain = "CarrilTelon", road = Color3.fromRGB(150, 112, 76), lines = { 0.25, 0.5, 0.75 }, cloth = Carril.CLOTH, seconds = Carril.REVENGE, body = Photo }
+
+function Screen.new(playerGui, on, style)
+	style = style or Screen.CABALLOS
+	local self = setmetatable({ on = on or {}, marks = {}, shown = 0, root = playerGui, style = style }, Screen)
+	local g = gui(style.hud, 23)
 	self.gui = g
 
 	---------------------------------------------------------------- the race
@@ -65,18 +143,30 @@ function Screen.new(playerGui, on)
 	self.barra = bar
 	self.place = text(bar, "Lugar", BLACK, 20, GOLD, Enum.TextXAlignment.Left)
 	self.clock = Ui.steady(text(bar, "Reloj", BLACK, 20, Ui.WHITE, Enum.TextXAlignment.Right), "0123456789.")
-	local way = Ui.frame(bar, "Pista", Color3.fromRGB(150, 112, 76), 0)
+	local way = Ui.frame(bar, "Pista", style.road, 0)
 	Ui.corner(way, 4)
 	self.way = way
-	for i = 1, 3 do -- every 50 varas
+	for _, part in ipairs(style.lines) do
 		local t = Ui.frame(way, "Vara", Ui.WHITE, 0.45)
-		t.AnchorPoint, t.Position, t.Size = Vector2.new(0.5, 0), UDim2.fromScale(i / 4, 0), UDim2.new(0, 2, 1, 0)
+		t.AnchorPoint, t.Position, t.Size = Vector2.new(0.5, 0), UDim2.fromScale(part, 0), UDim2.new(0, 2, 1, 0)
 	end
 	local line = Ui.frame(way, "Meta", Ui.WHITE)
 	line.AnchorPoint, line.Position, line.Size = Vector2.new(1, 0.5), UDim2.fromScale(1, 0.5), UDim2.new(0, 5, 1, 12)
 	for i = 0, 3 do
 		local q = Ui.frame(line, "Cuadro", Ui.INK)
 		q.Position, q.Size = UDim2.fromScale(i % 2 * 0.5, i / 4), UDim2.fromScale(0.5, 0.25)
+	end
+
+	---------------------------------------------------------------- the start lights
+	local lamps = Ui.frame(g, "Luces", Ui.INK, 0.08)
+	Ui.corner(lamps, 9)
+	Ui.stroke(lamps, Ui.AMBER, 0.45, 1.5)
+	lamps.Visible = false
+	self.luces, self.lamps = lamps, {}
+	for i = 1, 5 do
+		local f = Ui.frame(lamps, "Foco" .. i, OFF[i])
+		Ui.corner(f, 30)
+		self.lamps[i] = { frame = f, edge = Ui.stroke(f, ON[i], 1, 3), on = false }
 	end
 
 	---------------------------------------------------------------- big letters
@@ -96,24 +186,7 @@ function Screen.new(playerGui, on)
 	CollectionService:AddTag(card, "SobreManejo")
 	self.tarjeta = card
 	self.title = fits(text(card, "Titulo", BLACK, 24, GOLD), 24)
-	local photo = Ui.frame(card, "Foto", Color3.fromRGB(150, 112, 76), 0)
-	photo.ClipsDescendants = true
-	Ui.corner(photo, 7)
-	self.photo = photo
-	local wire = Ui.frame(photo, "Raya", Ui.WHITE, 0)
-	wire.ZIndex = 3
-	self.wire = wire
-	self.runs = {}
-	for i = 1, 2 do
-		local r = {}
-		r.horse = text(photo, "Caballo" .. i, BOLD, 30, Ui.WHITE, Enum.TextXAlignment.Left)
-		r.horse.Text, r.horse.ZIndex = "🐎", 2
-		r.name = text(photo, "Nombre" .. i, BLACK, 11, Ui.WHITE, Enum.TextXAlignment.Right)
-		r.name.TextStrokeTransparency, r.name.ZIndex, r.name.TextTruncate = 0.5, 4, Enum.TextTruncate.AtEnd
-		fits(r.name, 11, 7).TextWrapped = false
-		self.runs[i] = r
-	end
-	self.times = fits(text(card, "Tiempos", BOLD, 14, Ui.WHITE), 14)
+	self.body = style.body.new(card)
 	self.pay = fits(text(card, "Premio", BLACK, 17, GREEN), 17)
 	self.tip = fits(text(card, "Consejo", BOLD, 12, GREY), 12)
 	local function button(name, color)
@@ -140,7 +213,7 @@ function Screen.new(playerGui, on)
 	g.Parent = playerGui
 
 	---------------------------------------------------------------- the curtain
-	local c = gui("CarrilTelon", 90, true)
+	local c = gui(style.curtain, 90, true)
 	c.Enabled = false
 	local black = Ui.frame(c, "Negro", Color3.new(0, 0, 0), 1)
 	black.Size = UDim2.fromScale(1, 1)
@@ -180,16 +253,20 @@ function Screen:fit()
 	self.clock:each(function(l) put(l, w - 100, 1, 90, math.floor(24 * k)) end)
 	local thick = math.floor(9 * k)
 	put(self.way, 16, h - thick - math.floor(8 * k), w - 32, thick)
+	self.luces.Size = UDim2.fromOffset(w, h)
+	local size, space = math.floor(34 * k), math.floor(12 * k)
+	if size * 5 + space * 4 > w - 20 then size, space = math.floor((w - 20) * 0.16), math.floor((w - 20) * 0.05) end
+	local lx = math.floor((w - size * 5 - space * 4) / 2)
+	for i, l in ipairs(self.lamps) do put(l.frame, lx + (i - 1) * (size + space), math.floor((h - size) / 2), size, size) end
 	self:letters()
 
 	local cw = math.min(w, 380)
 	local small = H < 330
-	local a = { title = 30, photo = small and 46 or 58, times = 19, pay = 22, tip = small and 0 or 17, button = 42 }
+	local a = { title = 30, pay = 22, tip = small and 0 or 17, button = 42 }
 	local cy, gap = 8, 5
 	local cx = 12
 	put(self.title, cx, cy, cw - 24, a.title) cy += a.title + gap
-	put(self.photo, cx, cy, cw - 24, a.photo) cy += a.photo + gap
-	put(self.times, cx, cy, cw - 24, a.times) cy += a.times + 2
+	cy += self.body:place(cx, cy, cw - 24, small)
 	put(self.pay, cx, cy, cw - 24, a.pay) cy += a.pay + 2
 	self.tip.Visible = a.tip > 0
 	put(self.tip, cx, cy, cw - 24, math.max(a.tip, 1)) cy += a.tip + (a.tip > 0 and gap or 2)
@@ -198,15 +275,16 @@ function Screen:fit()
 	cy += a.button + 9
 	put(self.timer, cx, cy - 5, cw - 24, 2)
 	self.tarjeta.Size = UDim2.fromOffset(cw, cy)
-	self.cx, self.width, self.tall = math.floor(sky.x - cw / 2), cw - 24, a.photo
+	self.cx, self.width = math.floor(sky.x - cw / 2), cw - 24
 	self:stand()
-	if self.result then self:develop() end
+	if self.result then self.body:show(self.result) end
 end
 
 -- under the name of the game; during a mission under what it says. (Everybody else who writes there looks at the attribute
 -- Ocupado: "letras" = the bar or big letters, "tarjeta" = the card. The hints of the driving wait, the stream's banners move)
 function Screen:stand()
-	local full = self.tarjeta.Visible and "tarjeta" or (self.barra.Visible or self.aviso.Visible) and "letras" or nil
+	local top = self.barra.Visible or self.luces.Visible
+	local full = self.tarjeta.Visible and "tarjeta" or (top or self.aviso.Visible) and "letras" or nil
 	if self.gui:GetAttribute("Ocupado") ~= full then self.gui:SetAttribute("Ocupado", full) end
 	if not self.sky then return end
 	local y, k = self.sky.y, self.sky.k
@@ -215,8 +293,8 @@ function Screen:stand()
 	local busy = status and status.Visible
 	self.tarjeta.Position = UDim2.fromOffset(self.cx, math.floor(y + (busy and 21 * k or 26))) -- (the card stands in front of it)
 	y = math.floor(y + (clock and clock.Visible and 99 * k or busy and 64 * k or 26))
-	self.barra.Position = UDim2.fromOffset(self.x, y)
-	self.aviso.Position = UDim2.fromOffset(self.x, self.barra.Visible and y + self.h + 6 or y)
+	self.barra.Position, self.luces.Position = UDim2.fromOffset(self.x, y), UDim2.fromOffset(self.x, y)
+	self.aviso.Position = UDim2.fromOffset(self.x, top and y + self.h + 6 or y)
 end
 
 ---------------------------------------------------------------------
@@ -244,7 +322,7 @@ function Screen:bar(info)
 		end
 		if d.lane ~= m.lane or d.me ~= m.me then
 			d.lane, d.me = m.lane, m.me
-			local cloth = Carril.CLOTH[m.lane]
+			local cloth = self.style.cloth[m.lane]
 			d.frame.BackgroundColor3, d.label.TextColor3, d.label.Text = rgb(cloth[1]), rgb(cloth[2]), tostring(m.lane)
 			local s = math.floor((m.me and 22 or 16) * self.sky.k)
 			d.frame.Size, d.frame.ZIndex, d.label.ZIndex = UDim2.fromOffset(s, s), m.me and 5 or 4, m.me and 6 or 5
@@ -255,6 +333,22 @@ function Screen:bar(info)
 		d.frame.Position = UDim2.fromScale(math.clamp(m.part, 0, 1), 0.5)
 	end
 	for i = #info.marks + 1, #self.marks do self.marks[i].frame.Visible = false end
+end
+
+function Screen:lights(info)
+	if self.luces.Visible ~= (info ~= nil) then
+		self.luces.Visible = info ~= nil
+		self:stand()
+	end
+	if not info then return end
+	for i, l in ipairs(self.lamps) do
+		local on
+		if i < 4 then on = not info.green and not info.red and info.ambers >= i elseif i == 4 then on = info.green == true else on = info.red == true end
+		if on ~= l.on then
+			l.on = on
+			l.frame.BackgroundColor3, l.edge.Transparency = on and ON[i] or OFF[i], on and 0.45 or 1
+		end
+	end
 end
 
 -- the box of the big letters is as high as what it says
@@ -289,40 +383,8 @@ end
 ---------------------------------------------------------------------
 -- The card
 ---------------------------------------------------------------------
--- the photo at the line: the race goes to the left (the little horse of every phone looks that way), the first nose is on the
--- line and the other one as far behind as it really was, one body = one horse
-function Screen:develop()
-	local r = self.result
-	local w, h = self.width, self.tall
-	self.photo.Visible = r.runs ~= nil
-	local line = 26
-	put(self.wire, line, 0, 2, h)
-	local size = math.floor(math.min(h * 0.62, w * 0.24))
-	local body = size * 0.95
-	local most = w - line - size - 4
-	for i, q in ipairs(self.runs) do
-		local run = r.runs and r.runs[i]
-		q.horse.Visible, q.name.Visible = run ~= nil, run ~= nil
-		if run then
-			local x = line + math.min(run.behind * body, most)
-			q.horse.TextSize = size
-			put(q.horse, x, (i - 1) * (h - size - 4) * 0.8 + 1, size + 8, size + 2)
-			q.name.Text = run.name
-			q.name.TextColor3 = run.me and GOLD or Ui.WHITE
-			-- next to the horse, on the side with more room
-			local right = w - x - size - 14
-			if right > 70 or right > x - line - 14 then
-				q.name.TextXAlignment = Enum.TextXAlignment.Left
-				put(q.name, x + size + 10, (i - 1) * (h - size - 4) * 0.8 + size * 0.3, right, 14)
-			else
-				q.name.TextXAlignment = Enum.TextXAlignment.Right
-				put(q.name, line + 8, (i - 1) * (h - size - 4) * 0.8 + size * 0.3, x - line - 14, 14)
-			end
-		end
-	end
-end
-
--- result = { title, color, runs = { { name, behind = bodies, me }, ... }, times, pay, tip, again, seconds }
+-- result = { title, color, pay, tip, again, seconds, and for the middle: runs = { { name, behind = bodies, me }, ... }, times (or what
+-- Arranque/Slip wants) }
 function Screen:card(result)
 	self.result = result
 	self.tarjeta.Visible = result ~= nil
@@ -330,11 +392,11 @@ function Screen:card(result)
 	if not result then return end
 	self.shown = os.clock()
 	self.title.Text, self.title.TextColor3, self.edge.Color = result.title, result.color or GOLD, result.color or GOLD
-	self.times.Text, self.pay.Text, self.tip.Text = result.times or "", result.pay or "", result.tip or ""
+	self.pay.Text, self.tip.Text = result.pay or "", result.tip or ""
 	self.pay.TextColor3 = result.payColor or GREEN
 	self.again.Text = result.again or "REVANCHA"
-	self:develop()
-	local seconds = result.seconds or Carril.REVENGE
+	self.body:show(result)
+	local seconds = result.seconds or self.style.seconds
 	local w = self.width
 	self.timer.Size = UDim2.fromOffset(w, 2)
 	TweenService:Create(self.timer, TweenInfo.new(seconds, Enum.EasingStyle.Linear), { Size = UDim2.fromOffset(0, 2) }):Play()

@@ -1,5 +1,5 @@
 --[[
-  DE CERO A STREAMER - Vehicle client v23 - real driving
+  DE CERO A STREAMER - Vehicle client v24 - real driving
 
   WHERE IT GOES: StarterPlayer > StarterPlayerScripts > "vehicle client" (LocalScript).
   The driving itself is in ReplicatedStorage > Shared > Vehicle:
@@ -11,7 +11,7 @@
       Engines   how each engine sounds                   Rider    how somebody sits on the motorcycle
       Horse     how a horse moves                        Hooves   how it sounds, its dust
       Nitro     the bottle and its button                Chute    the parachute behind the finish line of the drag strip
-      Lead      somebody holds the horse by its halter (the starting gate of the horse races)
+      Lead      somebody holds what I ride or drive (the starting gate of the horse races, the start line of the drag strip)
       Others    everybody else's vehicles                                     Setup    server side
   This script puts them together: getting on and off, nitro, garage extras, messages, MOTO / CABALLO / TROCA buttons.
 
@@ -31,6 +31,8 @@
   - Gamepad: triggers and left stick, A handbrake, X nitro, Y get off, RB / LB shift (motorcycle and horse: LB = tricks),
         right stick look, R3 camera
 
+  v24: the races on the drag strip (src/client/Arrancones): on the start line somebody else holds the vehicle until the green
+       light, and gas spins the back tires on the spot until then.
   v23: the horse races (src/client/Carril): in the starting gate somebody else holds the horse until the bell rings (Lead).
   v22: the horse: as fast and as strong as the motorcycle, with everything that one has got in the garage. It walks, trots
        and gallops, jumps, slides to a stop and stands up. One look for each side of the map. And when Chuy's nitro
@@ -149,11 +151,16 @@ tpad.PaddingLeft, tpad.PaddingRight = UDim.new(0, 10), UDim.new(0, 10)
 tpad.PaddingTop, tpad.PaddingBottom = UDim.new(0, 4), UDim.new(0, 4)
 tpad.Parent = toastLabel
 toastLabel.Parent = gui
--- the horse races (src/client/Carril) write in the same place: "letras" = their clock and big letters, "tarjeta" = the card
--- with the result, which reaches down to the gauges; nil = the place is free
+-- the races (src/client/Carril, src/client/Arrancones) write in the same place: "letras" = their clock and big letters, "tarjeta" =
+-- the card with the result, which reaches down to the gauges; nil = the place is free
+local RACES = { "CarrilHUD", "ArranconesHUD" }
 local function race()
-	local g = playerGui:FindFirstChild("CarrilHUD")
-	return g and g:GetAttribute("Ocupado") or nil
+	for _, name in ipairs(RACES) do
+		local g = playerGui:FindFirstChild(name)
+		local full = g and g:GetAttribute("Ocupado")
+		if full then return full end
+	end
+	return nil
 end
 -- up in the sky, where it covers nothing. During a mission its text and clock are there: then with the mission's messages
 local function placeToast()
@@ -201,21 +208,23 @@ local function hint(text, seconds) toast(text, seconds, true) end
 event.OnClientEvent:Connect(function(kind, text)
 	if kind == "toast" then toast(text) end
 end)
-task.spawn(function()
-	local g = playerGui:WaitForChild("CarrilHUD", 120)
-	if not g then return end
-	g:GetAttributeChangedSignal("Ocupado"):Connect(function()
-		if not race() then
-			task.delay(1.5, nextToast)
-		elseif toastLabel.Visible then -- what is showing makes room
-			if showing[3] or race() == "tarjeta" then
-				table.insert(waiting, 1, showing)
-				toastId += 1
-				toastLabel.Visible = false
-			else placeToast() end
-		end
+for _, name in ipairs(RACES) do
+	task.spawn(function()
+		local g = playerGui:WaitForChild(name, 120)
+		if not g then return end
+		g:GetAttributeChangedSignal("Ocupado"):Connect(function()
+			if not race() then
+				task.delay(1.5, nextToast)
+			elseif toastLabel.Visible then -- what is showing makes room
+				if showing[3] or race() == "tarjeta" then
+					table.insert(waiting, 1, showing)
+					toastId += 1
+					toastLabel.Visible = false
+				else placeToast() end
+			end
+		end)
 	end)
-end)
+end
 
 ---------------------------------------------------------------------
 -- Driving screen
@@ -657,23 +666,25 @@ local loose = 0
 local function show(dt)
 	local sim = car.sim
 	local front, rear, nf, nr, soft, rim = 0, 0, 0, 0, 0, 0
+	local burn = driving and Lead.burn or 0 -- a burnout on the start line: it stands still, its back tires don't
 	for i, w in ipairs(sim.wheels) do
 		local g = ground[i] or {}
 		ground[i] = g
 		g.contact, g.point, g.normal, g.right = w.contact, w.contactPos, w.contactNormal, sim.right
 		g.surface, g.slide, g.width = w.surfaceName, w.contact and w.slipSpeed or 0, w.width
+		if burn > 0 and not w.front then g.slide = math.max(g.slide, 34 * burn) end
 		if w.front then front += g.slide nf += 1 else rear += g.slide rim += w.omega * w.radius nr += 1 end
 		if w.contact and (g.surface == "dirt" or g.surface == "sand" or g.surface == "grass") then soft += 1 end
 	end
 	for i = #sim.wheels + 1, #ground do ground[i] = nil end
 	loose = soft / #sim.wheels
-	local rpm, shifted = sim:revs(), sim.shifted or 0
+	local rpm, shifted, throttle = math.max(sim:revs(), 0.86 * burn), sim.shifted or 0, math.max(sim.throttle, burn)
 	if box then
-		rpm = box:update(dt, { rim = rim / math.max(1, nr), road = sim.forward or 0, throttle = sim.throttle, air = sim.grounded == 0, reverse = sim.gear == -1, top = car.spec.maxSpeed * sim.extra })
+		rpm = box:update(dt, { rim = rim / math.max(1, nr) + 44 * burn, road = sim.forward or 0, throttle = throttle, air = sim.grounded == 0, reverse = sim.gear == -1, top = car.spec.maxSpeed * sim.extra })
 		shifted = box.shifted
 	end
 	local state = {
-		speed = sim.speed or 0, rpm = rpm, throttle = sim.throttle, on = driving ~= nil, shifted = shifted,
+		speed = sim.speed or 0, rpm = rpm, throttle = throttle, on = driving ~= nil, shifted = shifted,
 		brake = sim.brake > 0.08, reverse = sim.gear == -1, nitro = sim.nitro, air = sim.grounded == 0,
 		wheels = ground, steer = sim.wheels[1].angle, slideF = front / math.max(1, nf), slideR = rear / math.max(1, nr), wheel = rim / math.max(1, nr),
 	}
@@ -714,7 +725,7 @@ local function checkup(dt)
 	local sim, wheels = car.sim, {}
 	for i, w in ipairs(sim.wheels) do wheels[i] = w.contact and tostring(math.floor(w.s / w.travel * 100 + 0.5)) or "-" end
 	local heard, sounds = fx:loaded()
-	dash:report(string.format("v23 %s · %d fps · física %.1f ms · error %.2f %.2f máx %.1f · llantas %s · %s · %s · sonidos %d/%d",
+	dash:report(string.format("v24 %s · %d fps · física %.1f ms · error %.2f %.2f máx %.1f · llantas %s · %s · %s · sonidos %d/%d",
 		car.spec.name, math.floor(check.fps + 0.5), check.step * 1000, check.off, check.twist, check.worst, table.concat(wheels, " "),
 		sim.wheels[#sim.wheels].surfaceName, car.chassis.ReceiveAge == 0 and "propio" or "ajeno", heard, sounds))
 	check.worst = 0
@@ -740,7 +751,7 @@ RunService.PreSimulation:Connect(function(dt)
 					Corneta = model:GetAttribute("Corneta") == true, Estrobos = model:GetAttribute("Estrobos") == true, Bocinas = model:GetAttribute("Bocinas") == true,
 				} })
 				if chute.open then input.gas = 0 end -- the engine rests until the parachute lets go
-				if has.animal then Lead.hand(dt, car, input, bottle) end -- the starting gate of the horse races holds it
+				Lead.hand(dt, car, input, bottle, has.animal) -- a starting gate or a start line holds it
 				extras(model, input, dt)
 				lastInput = input
 				if chute.opened ~= opened then
@@ -796,7 +807,7 @@ RunService:BindToRenderStep("ManejoCamara", Enum.RenderPriority.Camera.Value + 1
 		-- 1 stud/second is about 1 km/h with Roblox's standard character scale
 		speed = sim.forward or 0, mph = (player:GetAttribute("Origin") or "") == "McAllen", gait = gait,
 		gear = (box and sim.gear > 0) and box.gear or sim.gear, throttle = lastInput.gas,
-		rpm = gait and 0.3 + 0.68 * math.abs(sim.forward or 0) / (spec.maxSpeed * sim.extra) or box and box.rpm or sim:revs(),
+		rpm = gait and 0.3 + 0.68 * math.abs(sim.forward or 0) / (spec.maxSpeed * sim.extra) or box and box.rpm or math.max(sim:revs(), 0.86 * Lead.burn),
 		cvt = spec.gearbox == "CVT" and not box, last = gait ~= nil or box ~= nil and box.gear == #box.list, manual = lastInput.manual,
 		abs = sim.abs, tcs = sim.tcs, esc = sim.esc, nitro = has.nitro and bottle.charge or nil, nitroOn = bottle.on, level = nitroLevel(driving), hot = overheated(),
 	})

@@ -1,5 +1,5 @@
 --[[
-  DE CERO A STREAMER - Stream HUD (LocalScript) v2.8  -  LIVE CHAT THAT FEELS REAL
+  DE CERO A STREAMER - Stream HUD (LocalScript) v2.9  -  LIVE CHAT THAT FEELS REAL
   WHERE IT GOES: StarterPlayer > StarterPlayerScripts, replace the "StreamHUD" LocalScript with this.
   Talks to the Streaming server Script (ReplicatedStorage > StreamRemote).
 
@@ -14,6 +14,9 @@
    💬                   chat on/off
    —                    shrink the stream panel to a small pill
 
+  v2.9: the drag races (src/client/Arrancones): what the chat shouts on the start line, at a burnout, a red light, a perfect
+        start, on the strip and behind it, also when somebody comes with a horse. It knows who races there, and whoever has
+        never been there hears about it.
   v2.8: the horse races at Carril Los Mochis (src/client/Carril): what the chat shouts in the gate, on the track and at the
         line, and a clip that starts by itself when the gate closes.
   v2.7: the horse. The chat has its own words for somebody who shows up on one: getting on, running, jumping, standing up
@@ -403,7 +406,7 @@ local LINES = {
 	billares = { "¿una mesita? 🎱", "{me} échate un partido", "cuidado, ahí juegan bien", "a ver si es cierto que sabes" },
 	studio = { "uuh el estudio 🎥", "aquí se hacen los famosos", "{me} pon atención a la clase jaja" },
 	aduana = { "ay la aduana 👀", "cuidado con el semáforo fiscal jaja", "{me} no lleves nada raro", "la migra anda cerca 😬", "saludos a los de la garita", "se me hace que hay revisión", "no corras en la aduana plebe" },
-	arrancones = { "ARRANCONES 🏁", "{me} pícale al gas", "a ver quién gana", "cuarto de milla!!", "{me} quiero ver ese tiempo", "los arrancones de Los Mochis, qué bueno 🔥" },
+	arrancones = { "ARRANCONES 🏁", "{me} pícale al gas", "a ver quién gana", "{me} quiero ver ese tiempo", "los arrancones de Los Mochis, qué bueno 🔥", "qué ambientazo 🔥", "{me} habla con El Bujías", "se oye el sonidero hasta acá 🔊", "huele a llanta quemada 😍", "¿ya viste La Consentida? 😮", "dicen que nadie le gana a El Alacrán 🦂", "{me} arrímate a la línea", "yo le voy a Doña Chelo jaja", "this place is INSANE 🔥" },
 	taller = { "ya fue con Chuy 🔧", "uuuh el taller, aquí se gasta", "{me} no gastes todo en rines jaja", "Speeding Vibes pa' todo", "a meterle upgrades!!" },
 	autocenter = { "Auto Center del Valle 🚗", "ahí venden buenas trocas", "{me} ahorra primero", "puro troca nueva ahí", "el lote de trocas se ve bien" },
 	cancha = { "la cancha ⚽", "{me} a jugar el 1v1", "hay que meterle goles", "yo juego de portero jaja", "ya hay que echar cascarita" },
@@ -428,13 +431,28 @@ local LINES = {
 	carrilfoto = { "¿¿QUIÉN GANÓ?? 😱", "FOTO FOTO FOTO 📸", "yo vi que ganó {me}", "por una NARIZ 😭😭", "PHOTO FINISH!!", "no respiro compa", "los jueces andan sudando jaja" },
 	carrilfalso = { "jajaja se adelantó", "todavía no sonaba compa 😂", "SALIDA EN FALSO 🚩", "{me} espérate a la campana jaja", "se emocionó el caballo 😂" },
 	carrilrecord = { "¡¡TIEMPAZO!! 🔥", "RÉCORD RÉCORD RÉCORD", "NEW RECORD 🏆", "{me} ese caballo vuela", "ni El Fantasma corre así 👻", "apúntenlo en la pizarra!!" },
+	-- the drag races: nobody puts up a sign for them either
+	rumorpista = { "dicen que en Los Mochis hay arrancones 👀", "{me} ¿ya corriste en la pista escondida? 🏁", "detrás de la Arena, entre el cerro... yo no dije nada 🤫", "Doña Chelo anda buscando quién le corra jaja", "a ver ese motor en los arrancones 🔥", "there's a hidden drag strip in Los Mochis 👀" },
+	arranquelinea = { "¿¿TE VAS A AVENTAR?? 🏁🔥", "caliéntale las llantas!!", "{me} suelta el gas en los ámbar", "shhh ya mero prenden las luces 🚦", "qué nervios compa 😬", "ojo con la verde 👀", "esto está mejor que la tele jaja", "LET'S GOOO 🏁", "La Chispa ya agarró las banderas 🏁", "a ver de qué está hecho ese motor" },
+	arranquequema = { "¡¡QUEMA LLANTA!! 🔥", "PURO HUMO 💨💨", "huele hasta acá jaja", "pobres llantas 😭", "BURNOUUUT 🔥", "ya no se ve nada jaja", "la de la llantera ya está feliz 😂", "SMOKE SHOW 💨" },
+	arranqueroja = { "LUZ ROJA 🔴 jajaja", "se le fue el pie 😂", "{me} espérate a la verde compa", "los nervios, los nervios 😬", "RED LIGHT 💀", "traía prisa el compa jaja" },
+	arranqueperfecta = { "¡¡QUÉ SALIDA!! ⚡", "REFLEJOS DE GATO 🐱", "SALIDA PERFECTA 🔥", "perfect launch!! ⚡", "{me} salió volando", "ni La Chispa lo vio jaja" },
+	arranquedormido = { "¿¿se durmió?? 😴", "VERDE ES VERDE COMPA jaja", "despierten a {me} 😂", "buenos días jaja", "HELLO?? GREEN LIGHT 💀", "ya se fue el otro compa" },
+	arranqueva = { "¡¡VAS GANANDO!! 🔥", "NO LO SUELTES", "¡PÍSALE PÍSALE PÍSALE! 💨", "ya casi la meta!!", "{me} VAMOS VAMOS VAMOS", "lo llevas atrás 😱", "GO GO GO", "échale el nitro!!" },
+	arranqueatras = { "¡¡ALCÁNZALO!! 😱", "MÉTELE NITRO COMPA", "se te está yendo 😭", "{me} todavía alcanzas!!", "¡A FONDO A FONDO! 💨", "NOOO se nos va", "come on come on come on", "hasta la tabla!!" },
+	arranquegana = { "¡¡GANÓ GANÓ GANÓ!! 🏆", "¡¡AJÚUUUA!! 🏁", "QUÉ CARRERÓN 🔥", "{me} eres el rey de la pista 👑", "ni las luces le vio jaja", "W RACE", "que le suba el sonidero!! 🔊", "así se corre compa", "clip it!!", "eso fue HISTÓRICO" },
+	arranquepierde = { "casi casi 😭", "{me} LA REVANCHA!!", "le falta motor jaja", "F", "por poquito compa", "otra otra otra", "next time 💪", "pásale al taller y vuelves 🔧", "no pasa nada, así se aprende" },
+	arranquefoto = { "¿¿QUIÉN GANÓ?? 😱", "FOTO FOTO FOTO 📸", "yo vi que ganó {me}", "por una DEFENSA 😭😭", "PHOTO FINISH!!", "no respiro compa", "que El Flash enseñe la foto!!" },
+	arranquerecord = { "¡¡TIEMPAZO!! 🔥", "RÉCORD RÉCORD RÉCORD", "NEW RECORD 🏆", "{me} eso no es carro, es cohete 🚀", "apúntenlo en la pizarra!!", "¿¿viste ese tiempo?? 😱" },
+	arranqueabuso = { "así hasta yo jajaja", "¿¿contra ese?? abusón 😂", "pobre, ni la vio 😭", "búscate uno de tu tamaño jaja", "eso no fue carrera, fue un saludo 💀", "{me} ahora contra uno que corra" },
+	arranquecaballo = { "¿¿A CABALLO EN LOS ARRANCONES?? 😂🐎", "un caballo de fuerza, literal 💀", "si gana el caballo me rapo jaja", "ese no quema llanta, quema herradura 🔥", "the horse is on the drag strip 💀💀" },
 	carril = { "¡las parejeras! 🐎🔥", "¿hoy hay carreras?", "{me} habla con Don Nacho", "qué ambientazo 🤠", "se oye la banda hasta acá 🎺", "yo quiero ver correr a La Chancla jaja", "saca tu caballo compa", "huele a elote 🌽" },
 	spam = { "W", "F", "L", "🔥", "🔥🔥🔥", "jajajaja", "xd", "KEKW", "gg", "😂😂😂", "💀", "o sea???", "uffff" },
 }
 -- where things are (rough boxes: x1, x2, z1, z2 in studs). Tune these if a comment fires in the wrong place.
 local PLACES = {
 	{ "aduana", 70, 170, -74, 74 },
-	{ "arrancones", 410, 1170, 428, 526 },
+	{ "arrancones", 410, 1170, 428, 526 }, { "arrancones", 326, 470, 526, 580 }, -- (the strip, and where the cars of the house stand)
 	{ "carril", 80, 290, 440, 590 }, { "carril", 52, 902, 590, 760 },
 	{ "cancha", 300, 470, 253, 348 },
 	{ "iglesia", 550, 630, 139, 204 },
@@ -545,11 +563,15 @@ end
 ---------------------------------------------------------------------
 -- Banners
 ---------------------------------------------------------------------
--- the horse races (src/client/Carril) write in the sky too: "letras" = their clock and big letters, "tarjeta" = the card with
--- the result, which stands where the banners are
+-- the races (src/client/Carril, src/client/Arrancones) write in the sky too: "letras" = their clock and big letters, "tarjeta" =
+-- the card with the result, which stands where the banners are
 local function racing()
-	local g = playerGui:FindFirstChild("CarrilHUD")
-	return g and g:GetAttribute("Ocupado") or nil
+	for _, name in ipairs({ "CarrilHUD", "ArranconesHUD" }) do
+		local g = playerGui:FindFirstChild(name)
+		local full = g and g:GetAttribute("Ocupado")
+		if full then return full end
+	end
+	return nil
 end
 local donToken = 0
 local function showDonation(text)
@@ -928,12 +950,15 @@ remote.OnClientEvent:Connect(function(d)
 		if d.juego == "carrera" then
 			if d.record then say("carrilrecord", 2) end
 			say(d.gano and "carrilgana" or "carrilpierde", d.gano and math.random(3, 5) or math.random(2, 3))
+		elseif d.juego == "arrancon" then
+			if d.record then say("arranquerecord", 2) end
+			say(d.gano and "arranquegana" or "arranquepierde", d.gano and math.random(3, 5) or math.random(2, 3))
 		elseif d.juego == "billar" then say(d.gano and "billar" or "billarmal", 3)
 		elseif d.record then say("juegorecord", 4)
 		elseif d.gano == false then say("juegomal", 2)
 		else say(d.juego == "alitas" and "picante" or "juego", math.random(2, 3)) end
 		if d.record and d.puntos then addChat("SISTEMA", "🏆 Tu récord de la semana: " .. comma(d.puntos) .. " puntos", GOLD, true) end
-		more(d.seguidores, d.juego == "carrera" and "en las carreras" or "en vivo jugando")
+		more(d.seguidores, d.juego == "carrera" and "en las carreras" or d.juego == "arrancon" and "en los arrancones" or "en vivo jugando")
 	elseif k == "prueba" then
 		for _, c in ipairs(chat:GetChildren()) do if c:IsA("TextLabel") then c:Destroy() end end
 	elseif k == "referido" then
@@ -1049,8 +1074,10 @@ while true do
 				task.delay(i * (0.2 + math.random() * 0.3), function() viewerSays(piece) end)
 			end
 		else
-			local raced = player:GetAttribute("CarrilMejor") ~= nil
-			say(ride == "troca" and math.random() < 0.08 and "tutroca" or ride == "caballo" and not raced and place ~= "carril" and math.random() < 0.1 and "rumor" or "general")
+			-- (whoever has never raced hears where it goes on)
+			local horses, cars = player:GetAttribute("CarrilMejor") == nil, player:GetAttribute("ArranconesMejor") == nil
+			say(ride == "troca" and math.random() < 0.08 and "tutroca" or ride == "caballo" and horses and place ~= "carril" and math.random() < 0.1 and "rumor"
+				or (ride == "troca" or ride == "moto") and cars and place ~= "arrancones" and math.random() < 0.06 and "rumorpista" or "general")
 		end
 		lastPlace = place
 		lastRide = seat

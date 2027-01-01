@@ -34,7 +34,7 @@ return function(K, roblox, B)
 	K.box(t, "TableroMarco", x1 + 0.9, x2 - 0.7, G + 0.8, G + 7.8, z1 - 0.2, z1 + 0.02, C.yellow, Metal, NOCOL)
 	K.board(next, "Front", rgb(14, 16, 22), {
 		{ "Titulo", "TU SIGUIENTE RETADOR", rgb(255, 214, 80), 0.04, 0.05, 0.92, 0.15 }, { "Nombre", "LA PULGA", C.white, 0.04, 0.22, 0.92, 0.32 },
-		{ "Piloto", "DOÑA CHELO", rgb(190, 200, 210), 0.04, 0.55, 0.92, 0.14 }, { "Tiempo", "12.7 s · $150", rgb(120, 230, 140), 0.04, 0.72, 0.92, 0.22 },
+		{ "Piloto", B.up(M.RIVALS[1].rider), rgb(190, 200, 210), 0.04, 0.55, 0.92, 0.14 }, { "Tiempo", string.format("%.1f s · $%d", M.RIVALS[1].time, M.RIVALS[1].prize), rgb(120, 230, 140), 0.04, 0.72, 0.92, 0.22 },
 	}, { font = Font.GothamBlack, far = 220, bright = 1.4 })
 	K.tag(next, "ArranconesPizarra", { Que = "retador" })
 
@@ -124,16 +124,18 @@ return function(K, roblox, B)
 	for _, z in { q1, (q1 + q2) / 2, q2 } do K.box(f, "PosteLona", p1 - 1.3, p1 - 0.9, 0, 13.6, z - 0.25, z + 0.25, C.steel, Metal) end
 	K.box(f, "LuzLinea", p1 - 0.56, p1 - 0.4, 13.2, 13.36, q1 - 0.4, q2 + 0.4, rgb(255, 214, 70), Neon, NOCOL)
 	K.board(back, "Right", rgb(16, 18, 24), {
-		{ "Arriba", "ARRANCONES LOS MOCHIS", rgb(255, 255, 255), 0.03, 0.06, 0.94, 0.20 }, { "Grande", "🏆 EL MÁS RÁPIDO DE HOY", rgb(255, 214, 70), 0.03, 0.27, 0.94, 0.32 },
-		{ "Marcas1", "TALLER EL TUERCAS · MOFLES EL RONCO · LLANTERA LA GÜERA", rgb(160, 168, 180), 0.03, 0.66, 0.94, 0.10 }, { "Marcas2", "RADIO LA PONCHADA 98.9 · TACOS EL PARIENTE", rgb(160, 168, 180), 0.03, 0.80, 0.94, 0.10 },
+		{ "Arriba", "ARRANCONES LOS MOCHIS", rgb(255, 255, 255), 0.03, 0.06, 0.94, 0.20 }, { "Nombre", "🏆 EL MÁS RÁPIDO DE HOY", rgb(255, 214, 70), 0.03, 0.27, 0.94, 0.32 },
+		{ "Raya2", "TALLER EL TUERCAS · MOFLES EL RONCO · LLANTERA LA GÜERA", rgb(160, 168, 180), 0.03, 0.66, 0.94, 0.10 }, { "Marcas", "RADIO LA PONCHADA 98.9 · TACOS EL PARIENTE", rgb(160, 168, 180), 0.03, 0.80, 0.94, 0.10 },
 	}, { font = Font.Bangers, far = 300, bright = 1.3 })
-	local pz = q2 + 5.2
-	for _, q in { { 0, 3.0, C.gold, "1" }, { -3.4, 2.1, rgb(196, 200, 206), "2" }, { 3.4, 1.4, rgb(176, 112, 62), "3" } } do
-		local p = K.box(f, "Podio", 418.6 + q[1] - 1.7, 418.6 + q[1] + 1.7, 0, q[2], pz - 1.7, pz + 1.7, q[3]) K.sign(p, "Back", q[4], C.white, { far = 90 }) K.sign(p, "Front", q[4], C.white, { far = 90 })
+	K.tag(back, "ArranconesGanador", {}) -- (the server writes the winner's name on it)
+	-- (everything along the fence: the rivals come down x 420 to 426 and the star's tail reaches to x 413 in lane 3, z 475 to 483)
+	local px, pz = 414.4, q2 + 12.6
+	for _, q in { { 0, 3.0, C.gold, "1" }, { 3.4, 2.1, rgb(196, 200, 206), "2" }, { -3.4, 1.4, rgb(176, 112, 62), "3" } } do
+		local p = K.box(f, "Podio", px - 1.7, px + 1.7, 0, q[2], pz + q[1] - 1.7, pz + q[1] + 1.7, q[3]) K.sign(p, "Right", q[4], C.white, { far = 90 })
 	end
-	B.thing(f, "Trofeo", B.at(418.6, pz, 0, 3.0))
-	B.person(f, "Foto", B.at(430.4, q2 + 2.6, 32), rgb(120, 116, 92)) B.person(f, "Selfie", B.at(425.6, q2 + 4.4, 10), nil, 0.5) B.person(f, "Porra", B.at(428.6, q2 + 7.2, 24), C.green, 0.9)
-	B.person(f, "Ella1", B.at(414.4, q2 + 9.6, 6), nil, 0.9) B.person(f, "Hombros", B.at(422.2, q2 + 10.4, -6), nil, 0.35)
+	B.thing(f, "Trofeo", B.at(px, pz, -90, 3.0))
+	B.person(f, "Foto", B.at(417.6, q2 + 5.9, -12), rgb(120, 116, 92)) B.person(f, "Selfie", B.at(414.5, q2 + 5.7, -19), nil, 0.5) B.person(f, "Porra", B.at(417.9, q2 + 9.4, -10), C.green, 0.9)
+	B.person(f, "Ella1", B.at(414.4, q2 + 20.0, -50), nil, 0.9) B.person(f, "Hombros", B.at(417.8, q2 + 19.4, -62), nil, 0.35)
 	local say = B.board(f, 413.0, 445.4, -90, 2.4, 5.2, 5.6, C.yellow, "¿GANASTE? ¡FOTO AQUÍ!", C.black, { far = 130, font = Font.LuckiestGuy, over = 0 })
 	say.Name = "LetreroFoto"
 end
