@@ -125,6 +125,8 @@ local function newState(saved)
 		tel = saved.tel or (saved.seguidores and 1 or nil), -- phone: 0 = none yet, 1..4; nil = not known yet (see onJoin)
 		equipo = type(saved.equipo) == "table" and saved.equipo or {}, -- { aro = 1..3, mic, estab, bateria }
 		juegoHoy = saved.juegoHoy or 0, -- earned with games today
+		clips = saved.clips, -- whether the phone's window for saving comes by itself after a clip: "solo", "yo" = only with GUARDAR, nil = never asked
+		fotos = saved.fotos == true, -- it has put a clip into the photos of this player's phone
 		prueba = nil,        -- { tel, equipo } the real ones, while the owner looks at the game as somebody new
 		antojo = nil,        -- { crowd, till } after eating something
 		viewers = 3,
@@ -180,6 +182,18 @@ local function addFollowers(player, n)
 	syncFollowers(player, s)
 end
 
+-- how this player wants clips saved (StreamHUDv2). Nothing while it is not known: somebody who chose long ago is not asked again
+local function pushClips(player, s)
+	if not s.loaded then return end
+	player:SetAttribute("StreamClips", s.clips or "nada")
+	player:SetAttribute("StreamFotos", s.fotos)
+end
+-- (during a mission nothing opens by itself on the phone either)
+local function mission(player, s, on)
+	s.enMision = on
+	player:SetAttribute("StreamEnMision", on or nil)
+end
+
 local function push(player)
 	local s = S[player]
 	if not s then return end
@@ -194,6 +208,7 @@ local function push(player)
 	player:SetAttribute("StreamReferidos", s.referidos)
 	player:SetAttribute("StreamDonadoHoy", s.donadoHoy)
 	player:SetAttribute("StreamTopeHoy", CONFIG.OffMissionDailyCap)
+	pushClips(player, s)
 	local ls = player:FindFirstChild("leaderstats")
 	local v = ls and ls:FindFirstChild("Seguidores")
 	if v then v.Value = math.floor(s.seguidores) end
@@ -495,7 +510,7 @@ local function save(player)
 	if s.tel == nil then return end -- (left before it was known whether they are new)
 	local mine = s.prueba or s
 	local data = { seguidores = s.seguidores, referidos = s.referidos, premios = s.premios, dia = s.dia, donadoHoy = s.donadoHoy, caballito = s.caballito,
-		tel = mine.tel, equipo = mine.equipo, juegoHoy = s.juegoHoy }
+		tel = mine.tel, equipo = mine.equipo, juegoHoy = s.juegoHoy, clips = s.clips, fotos = s.fotos or nil }
 	pcall(function() store:SetAsync(key(player.UserId), data) end)
 	s.dirty = false
 end
@@ -642,6 +657,18 @@ Players.PlayerRemoving:Connect(function(p) save(p); S[p] = nil; zoneWasIn[p] = n
 game:BindToClose(function() for _, p in ipairs(Players:GetPlayers()) do save(p) end end)
 
 ---------------------------------------------------------------------
+-- The only thing a phone may tell: how its player wants clips saved (Shared/Stream/ClipSaver)
+---------------------------------------------------------------------
+remote.OnServerEvent:Connect(function(player, what, how, sure)
+	local s = S[player]
+	if what ~= "clips" or not s or (how ~= "solo" and how ~= "yo" and how ~= "nada") then return end
+	local clips, fotos = how ~= "nada" and how or s.clips, s.fotos or sure == true
+	if clips == s.clips and fotos == s.fotos then return end
+	s.clips, s.fotos, s.dirty = clips, fotos, true
+	pushClips(player, s)
+end)
+
+---------------------------------------------------------------------
 -- API for missions and other systems
 ---------------------------------------------------------------------
 api.OnInvoke = function(action, player, a, b, c)
@@ -704,12 +731,12 @@ api.OnInvoke = function(action, player, a, b, c)
 		push(player)
 		return true
 	elseif action == "enMision" then
-		s.enMision = a and true or false
+		mission(player, s, a and true or false)
 		if s.enMision then send(player, "grabar", { motivo = "mision" }) end
 		return true
 	elseif action == "mision" then
 		local pay, ok, label = tonumber(a) or 0, b ~= false, c
-		s.enMision = false
+		mission(player, s, false)
 		if not live(s) then return 0 end
 		if not ok then
 			s.viewers = s.viewers * 0.8

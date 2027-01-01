@@ -253,7 +253,7 @@ end
 -- stream's banners move or wait)
 function Screen:stand()
 	local top = self.barra.Visible or self.luces.Visible
-	local full = self.tarjeta.Visible and "tarjeta" or self.pulso.Visible and "pulso" or (top or self.aviso.Visible) and "letras" or nil
+	local full = self.tarjeta.Visible and "tarjeta" or self.pulso.Visible and "pulso" or (top or self.aviso.Visible or self.dark) and "letras" or nil
 	if self.gui:GetAttribute("Ocupado") ~= full then self.gui:SetAttribute("Ocupado", full) end
 	if not self.sky then return end
 	local y, k = self.sky.y, self.sky.k
@@ -423,13 +423,24 @@ function Screen:card(result)
 	local seconds = result.seconds or self.style.seconds
 	local w = self.width
 	self.timer.Size = UDim2.fromOffset(w, 2)
-	TweenService:Create(self.timer, TweenInfo.new(seconds, Enum.EasingStyle.Linear), { Size = UDim2.fromOffset(0, 2) }):Play()
-	local mine = result
-	task.delay(seconds, function()
-		if self.result == mine then
-			self:card(nil)
-			if self.on.close then self.on.close() end
+	local run = TweenService:Create(self.timer, TweenInfo.new(seconds, Enum.EasingStyle.Linear), { Size = UDim2.fromOffset(0, 2) })
+	run:Play()
+	local mine, left, waits = result, seconds, false
+	task.spawn(function()
+		while left > 0 and self.result == mine do
+			local dt = task.wait(0.1)
+			-- who saves the clip of the race, in the phone's window or in ours, still finds the card afterwards (StreamHUDv2)
+			local stream = self.gui.Parent and self.gui.Parent:FindFirstChild("StreamHUD")
+			local covered = stream ~= nil and stream:GetAttribute("Guardando") == true
+			if covered ~= waits then
+				waits = covered
+				if covered then run:Pause() else run:Play() end
+			end
+			if not covered then left -= dt end
 		end
+		if self.result ~= mine then return end
+		self:card(nil)
+		if self.on.close then self.on.close() end
 	end)
 end
 
@@ -440,6 +451,7 @@ function Screen:curtain(word)
 		self.word.Text = word
 	end
 	self.dark = on
+	self:stand()
 	local info = TweenInfo.new(on and 0.18 or 0.35)
 	TweenService:Create(self.black, info, { BackgroundTransparency = on and 0 or 1 }):Play()
 	TweenService:Create(self.word, info, { TextTransparency = on and 0 or 1 }):Play()

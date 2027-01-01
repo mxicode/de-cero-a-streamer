@@ -1,5 +1,5 @@
 --[[
-  DE CERO A STREAMER - Vehicle client v26 - real driving
+  DE CERO A STREAMER - Vehicle client v27 - real driving
 
   WHERE IT GOES: StarterPlayer > StarterPlayerScripts > "vehicle client" (LocalScript).
   The driving itself is in ReplicatedStorage > Shared > Vehicle:
@@ -33,6 +33,8 @@
   - Gamepad: triggers and left stick, A handbrake, X nitro, Y get off, RB / LB shift (motorcycle and horse: LB = tricks),
         right stick look, R3 camera
 
+  v27: it says when hands are busy with the vehicle (attribute Manos of DriveControls), so the phone's window for saving a clip
+       does not come up over a burnout or in the starting gate. The line of numbers ends with what became of that window.
   v26: a big CLIP button above the gas, one push of the thumb away.
   v25: nobody's head comes through the roof any more (Cabin). In a race one shifts by oneself: the pedal says CAMBIO or ARRE and
        lights up when it is time (Carrera/Mine), and behind the line the pedals make room for the photo finish from the sky.
@@ -597,9 +599,18 @@ local function stepOut(model, seat)
 	end
 end
 
+-- "pedal" = a finger is on the gas, the brake or one of the others; "otro" = a starting gate or a start line holds the vehicle
+local hands
+local function busy(what)
+	if what == hands then return end
+	hands = what
+	screen:SetAttribute("Manos", what)
+end
+
 local function getDown()
 	local model = driving
 	driving = nil
+	busy(nil)
 	for i = #waiting, 1, -1 do if waiting[i][3] then table.remove(waiting, i) end end
 	Lead.off()
 	bottle:close()
@@ -754,9 +765,11 @@ local function checkup(dt)
 	local sim, wheels = car.sim, {}
 	for i, w in ipairs(sim.wheels) do wheels[i] = w.contact and tostring(math.floor(w.s / w.travel * 100 + 0.5)) or "-" end
 	local heard, sounds = fx:loaded()
-	dash:report(string.format("v26 %s · %d fps · física %.1f ms · error %.2f %.2f máx %.1f · llantas %s · %s · %s · sonidos %d/%d",
+	local saver = player.PlayerGui:FindFirstChild("StreamHUDGuardar") -- (the window for saving a clip: Shared/Stream/ClipSaver)
+	local clip = saver and saver:GetAttribute("Nota")
+	dash:report(string.format("v27 %s · %d fps · física %.1f ms · error %.2f %.2f máx %.1f · llantas %s · %s · %s · sonidos %d/%d%s",
 		car.spec.name, math.floor(check.fps + 0.5), check.step * 1000, check.off, check.twist, check.worst, table.concat(wheels, " "),
-		sim.wheels[#sim.wheels].surfaceName, car.chassis.ReceiveAge == 0 and "propio" or "ajeno", heard, sounds))
+		sim.wheels[#sim.wheels].surfaceName, car.chassis.ReceiveAge == 0 and "propio" or "ajeno", heard, sounds, clip and " · clip " .. clip or ""))
 	check.worst = 0
 end
 
@@ -779,8 +792,10 @@ RunService.PreSimulation:Connect(function(dt)
 				input = controls:read(dt, { speed = car.sim.forward or 0, nitro = nitroText(model), charge = bottle.charge, level = nitroLevel(model), trick = does, calm = calm, race = Lead.race, mods = {
 					Corneta = model:GetAttribute("Corneta") == true, Estrobos = model:GetAttribute("Estrobos") == true, Bocinas = model:GetAttribute("Bocinas") == true,
 				} })
+				local pedal = input.gas > 0.05 or input.brake > 0.05 or (input.hand or 0) > 0.05 or input.nitro or input.trick
 				if chute.open then input.gas = 0 end -- the engine rests until the parachute lets go
 				Lead.hand(dt, car, input, bottle, has.animal) -- a starting gate or a start line holds it
+				busy(pedal and "pedal" or (Lead.holds or Lead.race) and "otro" or nil)
 				extras(model, input, dt)
 				lastInput = input
 				if chute.opened ~= opened then
