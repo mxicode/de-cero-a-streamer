@@ -1,6 +1,6 @@
 --[[
   DE CERO A STREAMER - Grounds: the horse track comes alive (client; src/client/Carril uses it)
-  Everything here is this phone's own: the server knows nothing about doors that swing and people who jump. It costs nothing
+  Everything here is this phone's own: the server knows nothing about doors that swing and people who cheer. It costs nothing
   while one is somewhere else in the city.
 
     local grounds = Grounds.new()
@@ -12,8 +12,8 @@
     grounds:bugle()           everybody to the gate                   grounds:shut(lane)  the door behind a horse
     grounds:next(rival, won)  whom I run against next: walks in the paddock, stands on the boards. won = { [rival id] = true }
 
-  What is what in the map (map-edits/018_horse_track) says a CollectionService tag: CarrilPuerta, CarrilLuz, CarrilPublico,
-  CarrilBanda, CarrilLumbre, CarrilTablero.
+  What is what in the map (map-edits/018_horse_track) says a CollectionService tag: CarrilPuerta, CarrilLuz, CarrilLumbre,
+  CarrilTablero. The people and the band: Shared/Gente (map-edits/020_people_move).
 ]]
 local CollectionService = game:GetService("CollectionService")
 local Workspace = game:GetService("Workspace")
@@ -22,13 +22,15 @@ local Shared = script.Parent.Parent
 local Carril = require(Shared.Carril)
 local Rival = require(script.Parent.Rival)
 local Noise = require(script.Parent.Noise)
+local Gente = require(Shared.Gente.Gente)
+local Upper = require(Shared.Upper)
 
 local Grounds = {}
 Grounds.__index = Grounds
-Grounds.Tags = { publico = "CarrilPublico", banda = "CarrilBanda" } -- who jumps (the drag strip has its own: Shared/Arranque/Strip)
 
 local clamp, max, min, sin, abs, rad, pi = math.clamp, math.max, math.min, math.sin, math.abs, math.rad, math.pi
-local PEOPLE, MOST = 170, 42         -- studs, how many at the most: who jumps
+local MIDDLE = (Carril.RAIL[1] + Carril.RAIL[2]) / 2
+local BEAT = 2.1                     -- of the band's songs, per second: what the musicians and whoever dances go by
 local BOX = { 52 - 330, 902 + 330, 436 - 330, 760 + 330 } -- further away nothing of this happens
 local CROWD = { 150, 720 }           -- along the track there are people from here to here (x)
 
@@ -48,8 +50,8 @@ function Grounds.new()
 	return setmetatable({
 		-- by instance. Never as weak tables: those forget a part that still stands there, and a door that is open would count as
 		-- closed from then on. Everything is forgotten when one leaves (Grounds:far)
-		homes = {}, doors = {}, places = {},
-		people = {}, look = 1, heat = 0, step = 0, clockAt = 0, phase = 0, yellAt = 4, walk = 0, flame = 0, tune = 0,
+		homes = {}, doors = {}, mood = { track = { z = MIDDLE, from = Carril.FINISH - 20, to = Carril.START } },
+		look = 1, heat = 0, clockAt = 0, yellAt = 4, walk = 0, flame = 0, tune = 0,
 	}, Grounds)
 end
 
@@ -173,79 +175,15 @@ function Grounds:gates(dt, s, fresh)
 end
 
 ---------------------------------------------------------------------
--- The people
+-- The people: what they do is up to them (Shared/Gente), here they only hear how exciting it is and where the first one is
 ---------------------------------------------------------------------
--- who is near enough to be seen jumping, twice a second
-function Grounds:gather(eye)
-	local list = {}
-	for kind, tag in pairs(self.Tags) do
-		for _, m in ipairs(CollectionService:GetTagged(tag)) do
-			local q = self.places[m]
-			if not q then
-				local first = m:FindFirstChildWhichIsA("BasePart")
-				if first then
-					local at = self:home(first).Position
-					q = { at = at, power = m:GetAttribute("Brinca") or 0.4, phase = (at.X * 0.37 + at.Z * 0.61) % 1, kind = kind, rest = true }
-					self.places[m] = q
-				end
-			end
-			if q then
-				local d = (q.at - eye).Magnitude
-				if d < PEOPLE then table.insert(list, { model = m, q = q, away = d }) end
-			end
-		end
-	end
-	table.sort(list, function(a, b) return a.away < b.away end)
-	for i = #list, MOST + 1, -1 do list[i] = nil end
-	local stays = {}
-	for _, one in ipairs(list) do stays[one.model] = true end
-	-- whoever is not looked at any more stands still again
-	for _, one in ipairs(self.people) do if not stays[one.model] and not one.q.rest then self:settle(one) end end
-	self.people = list
-end
-function Grounds:settle(one)
-	one.q.rest = true
-	for _, p in ipairs(one.model:GetChildren()) do
-		if p:IsA("BasePart") and self.homes[p] then p.CFrame = self.homes[p] end
-	end
-end
-
-function Grounds:crowd(dt, lead)
-	self.phase += dt
-	local parts, cframes = {}, {}
-	for _, one in ipairs(self.people) do
-		local q = one.q
-		local lift, sway
-		if q.kind == "banda" then
-			-- on the beat
-			lift, sway = 0.13 * abs(sin((self.phase * 2.1 + q.phase * 0.2) * pi)), 0.07 * sin(self.phase * 2.1 * pi + q.phase * 6)
-		else
-			-- the horses come closer: the loudest right next to them
-			local near = lead and max(0, 1 - abs(q.at.X - lead) / 95) or 0
-			local level = clamp(self.heat * 0.6 + near * 0.9, 0, 1.15)
-			if level < 0.07 then
-				if not q.rest then self:settle(one) end
-				continue
-			end
-			local rate = 1.7 + 0.5 * q.phase
-			lift = q.power * level * 0.95 * abs(sin((self.phase * rate + q.phase * 3) * pi))
-			sway = (0.05 + 0.05 * level) * sin(self.phase * rate * 2.3 + q.phase * 9)
-		end
-		q.rest = false
-		for _, p in ipairs(one.model:GetChildren()) do
-			if p:IsA("BasePart") then
-				local home = self:home(p)
-				local pivot = q.pivot
-				if not pivot then
-					pivot = CFrame.new(q.at.X, q.at.Y - 2, q.at.Z)
-					q.pivot = pivot
-				end
-				table.insert(parts, p)
-				table.insert(cframes, pivot * CFrame.new(0, lift, 0) * CFrame.Angles(0, sway, sway * 0.4) * pivot:Inverse() * home)
-			end
-		end
-	end
-	if #parts > 0 then Workspace:BulkMoveTo(parts, cframes, Enum.BulkMoveMode.FireCFrameChanged) end
+function Grounds:people(lead)
+	local m = self.mood
+	m.heat = self.heat
+	m.lead = lead and Vector3.new(lead, 6, MIDDLE) or nil
+	local one = self.song and self.noise and self.noise.songs[self.song]
+	m.song = one and one.sound.Playing and BEAT or nil
+	Gente.mood("carril", m)
 end
 
 ---------------------------------------------------------------------
@@ -276,13 +214,13 @@ function Grounds:boards()
 	local r = self.rival
 	if not r then return end
 	local done = self.won[r.id]
-	write("retador", "Nombre", string.upper(r.name))
-	write("retador", "Jinete", "MONTA: " .. string.upper(r.rider))
-	write("retador", "Tiempo", Carril.clock(r.time) .. (done and " · YA LE GANASTE" or " · $" .. r.prize))
+	write("retador", "Nombre", Upper(r.name))
+	write("retador", "Jinete", "MONTA: " .. Upper(r.rider))
+	write("retador", "Tiempo", done and "YA LE GANASTE" or "CARRERA PAREJA · $" .. r.prize)
 	for i, q in ipairs(Carril.RIVALS) do
 		local name = i == r.n and r.name or q.star and "LA ESTRELLA" or q.name
 		local beat = self.won[q.id]
-		write("retadores", "Fila" .. i, string.format("%d · %s · %.1f s%s", i, string.upper(name), q.time, beat and " ✓" or ""), beat and DIM or i == r.n and GOLD or WHITE)
+		write("retadores", "Fila" .. i, string.format("%d · %s · %s", i, Upper(name), beat and "✓" or "$" .. q.prize), beat and DIM or i == r.n and GOLD or WHITE)
 	end
 end
 
@@ -358,7 +296,8 @@ function Grounds:far()
 		local leaf = m:FindFirstChild("Hoja")
 		if leaf then leaf.CanCollide = true end
 	end
-	self.homes, self.doors, self.places, self.people, self.lit = {}, {}, {}, {}, nil
+	self.homes, self.doors, self.lit = {}, {}, nil
+	Gente.mood("carril", nil)
 	if self.noise then
 		for _, name in ipairs({ "murmur", "roar" }) do self.noise[name]:set(0) end
 		for _, one in pairs(self.noise.songs) do one:stop(0.5) end
@@ -381,7 +320,6 @@ function Grounds:update(dt, s)
 	local fresh = self.look > 0.5
 	if fresh then
 		self.look = 0
-		self:gather(eye)
 		self:boards()
 	end
 	self:gates(dt, s, fresh)
@@ -389,11 +327,7 @@ function Grounds:update(dt, s)
 	-- how excited they are
 	local goal = running and 0.45 or g.s == "listos" and 0.16 or g.s == "espera" and 0.08 or 0
 	self.heat = self.heat > goal and max(goal, self.heat - dt * (self.heat > 0.9 and 0.16 or 0.3)) or ease(self.heat, goal, 3, dt)
-	self.step += dt
-	if self.step > 0.03 then
-		self:crowd(self.step, running and s.lead or nil)
-		self.step = 0
-	end
+	self:people(running and s.lead or nil)
 
 	-- the fires
 	self.flame += dt

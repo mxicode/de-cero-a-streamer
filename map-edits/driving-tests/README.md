@@ -28,23 +28,27 @@ Roblox needed, and uses the real physics module, so a change can be checked in s
     lune run jump.luau                  # its jump: how high, how far, over which walls, on every ground, and never by itself
     lune run mounted.luau               # somebody on it, of any size: hands on the reins, feet in the stirrups, nobody in its neck
     (cd sounds; lune run hooves.luau)   # its hoofbeats: which hoof is heard when, on which ground
-    lune run carril.luau                # the horse races: does every rival arrive in the time it promises, whom does the horse beat?
-    lune run race.luau                  # a race of one's own horse: led into the gate, bell, line, out, started too early, at 24 to
-                                        # 240 pictures a second. RESULT: OK
-    lune run race_server.luau           # the server of the races with made-up riders: alone, six at once, slow connections, people who
-                                        # leave or cheat, a broken store; `crowd 120 3` = two hours of riders who do anything
-    lune run arrancones.luau            # the drag races: does every rival arrive in the time it promises, whom does which vehicle beat, is
-                                        # there room to stop? `times` = all eleven vehicles. RESULT: OK
-    lune run run.luau                   # one's own run down the strip: onto the line, burnout, lights, red light, splits, time, at 24 to
-                                        # 240 pictures a second. RESULT: OK
-    lune run strip_server.luau          # the server of the drag races with made-up drivers; `crowd 30 4` = half an hour of them doing anything
-    lune run house.luau                 # how the rival of the house drives up, lamps, La Chispa, songs
+    lune run cabin.luau                 # does everybody fit in every seat of every car, whatever their size: head under the roof, hands on the
+                                        # wheel? RESULT: OK
+    lune run pace.luau                  # how the races are decided (rules, rivals, people, vehicles: parts that can run side by side): is the
+                                        # perfect run perfect, whom does somebody who is new, average or good beat, do the real vehicles get there?
+    lune run arrancones.luau            # the drag strip: is every vehicle where the rules say, in every frame, is there room to stop?
+    lune run carril.luau                # the same for the horse track
+    lune run run.luau                   # one's own run down the strip: onto the line, burnout, lights, red light, changes of gear, nitro, splits,
+                                        # time, at 24 to 240 pictures a second, from the motorcycle to the fastest Toro. RESULT: OK
+    lune run race.luau                  # the same for one's own horse: led into the gate, bell, ARRE, spurs, line, out, started too early
+    lune run strip_server.luau          # the server of the drag races with made-up drivers: alone, four at once, slow connections, people who leave
+                                        # or cheat, a broken store; `crowd 30 4` = half an hour of them doing anything
+    lune run race_server.luau           # the same for the horse races
+    lune run house.luau                 # how the rival of the house drives up and runs, lamps, La Chispa, songs
+    lune run photo.luau                 # the photo finish from the sky: is the first in the picture the first in the result, does everybody fit?
     lune run clear_way.luau place.rbxl  # does anybody or anything stand where the rivals and the players drive at the strip? (a download)
+    LUNE=lune ./people.sh place.rbxl    # everybody on the map, at every kind of moment: joints, hands, feet on the ground, who walks where
     lune run pool.luau 12               # the billar without a screen: do the balls behave, does the line one aims with tell the
                                         # truth, how good is the house (12 games per level). Last line: checks, 0 problems
 
 `layouts.luau` holds each vehicle's wheel positions, measured from the models in the place; `avatar.luau` the sizes and joints
-of Roblox's own avatar.
+of Roblox's own avatar; `racing.luau` drives one of the real vehicles in a race (for `pace`, `arrancones` and `carril`).
 
 **Did anything change for the others?** Copy `src` and `map-edits/driving-tests` of the live version somewhere else, run `quick`,
 `handling <key>` and `slides <key> all` there and here, and compare the outputs with `cmp`: vehicles a change isn't meant
@@ -68,7 +72,7 @@ stand-in) and works out where everything lands, so it can be checked and seen wi
 | `flames` | while the nitro burns, the game's real camera shows the fire of every vehicle above the gauges, on every device, at any speed and level, with the car's own pipes and the garage's; and behind the drag strip most of the parachute, never too close |
 | `shops` | the garage and the car menu, with the server's own code: the right speeds, nitro levels, lights and prices for every vehicle in both shops, buying a level, and no text without room |
 | `stores` | the stores with the game's own servers (`stores.luau`): somebody new without a phone, first job, first phone, EN VIVO; who played before keeps everything; prices, menus, every little game played by a bot (`games.luau`), the limit of a day, cheated scores; every window on every device |
-| `carril` | the horse races (`races.luau`): bar, big letters and card on every device with every option, also while a mission says something: never on the chat, the buttons or the gauges; REVANCHA, closing, the curtain; hints, donations and a new level wait or make room |
+| `carril` | the horse races (`races.luau`): bar, big letters and card on every device with every option, also while a mission says something: never on the chat, the buttons or the gauges; REVANCHA, closing, the curtain; hints, donations and a new level wait or make room; the marks for ARRE; the picture from the sky (pedals and gauges away, steering and chat there) |
 | `arrancones` | the drag races (`strip.luau`): the same for the strip, and the lights on the screen, smoke, red light, perfect start, the slip with every kind of result, watching from the stands, a horse there; both races' scripts at once |
 | `chat` | ten minutes of chat on the horse, the motorcycle, a truck, a rental, a chair, on foot and at the horse track: the chat talks about what you ride and where you are, and about nothing else |
 | `billar` | the pool tables (`billar.luau`): whole games by touch against the house and between two players, leaving in the middle, a shot that was made up, what the others around see, every screen on every device |
@@ -116,8 +120,8 @@ cars push each other, how it feels) has to be tried in the game.
 | `rewards.luau` | which jumps and donuts the stream pays for (donuts begun standing and rolling have to pay in every vehicle; `ONLY=donuts` leaves the drives out) |
 | `tricks.luau` | the motorcycle's tricks: on the back wheel down a road, how the rider holds on, the view over the handlebars (`WHAT=wheelie`); turning over off the ramps (`WHAT=flips ROUTES=Jump,BigRamp,Motocross`, `PRESS=always` = button held all the way); the button held over the dunes, the sierra and the Cerro (`WHAT=wild`). It prints what the stream said and paid |
 | `horse.luau` | the horse (`WHAT=looks,legs,rear,jump,chat,others,parked,garage,spurs`): which one you get on each side, bones and hooves over real streets, CABALLITO, over walls, what the stream makes of its jumps, what the player next to you sees and hears, a horse nobody rides, and **that it has the motorcycle's numbers at every upgrade** (`garage`) and is as fast with every level (`spurs`) |
-| `races.luau` | the horse races with the real horse, the real server and the real phone script (`WHAT=ride,times,spurs,nacho,wheels,walls,pose`): a whole race and REVANCHA, the times with and without upgrades (`KIND=1` to 5), Don Nacho, what happens to somebody with wheels, whether a lane is blocked, and where every piece of the horses is, for a picture |
-| `strip.luau` | the drag races with real vehicles, the real server and the real phone script on the real map (`WHAT=ride,enter,bujias,horse,walls,people,times,fast,pose`): a whole race and REVANCHA, driving into every lane, El Bujías, the times of a vehicle with four sets of upgrades (`times KIND=Toro`), the fastest car against the star with both parachutes, whether a lane or a rival's way is blocked, people, lamps and boards. `WON=pulga+cafetera` = beaten before |
+| `races.luau` | the horse races with the real horse, the real server and the real phone script (`WHAT=ride,photo,times,spurs,nacho,wheels,walls,pose`): a whole race and REVANCHA, the photo finish with the real models, a perfect ride and one that only holds ARRE, with and without upgrades (`KIND=1` to 4), Don Nacho, what happens to somebody with wheels, whether a lane is blocked, and where every piece of the horses is, for a picture |
+| `strip.luau` | the drag races with real vehicles, the real server and the real phone script on the real map (`WHAT=ride,photo,enter,bujias,horse,walls,people,times,fast,pose`): a whole race and REVANCHA, driving into every lane, El Bujías, a perfect run and one that only holds the gas with four sets of upgrades (`times KIND=Toro`, `SET=1+4`; `TRACE=6` prints every sixth frame), the fastest car against the star with both parachutes, whether a lane or a rival's way is blocked. `photo KIND=Pony+Moto` = the photo finish with the real models: are the copies complete and the real ones out of sight, is every nose where its time says, does everybody fit on the screen, is everything as before afterwards? `people` = does everybody near really move, and what does that cost in a frame (`PLACES=x,y,z,x,y,z+...` = from there, looking there)? |
 | `spawn.luau` | calls the motorcycle and the horse 1,300 times next to hills, rocks, stores and in the streets, and counts how often one comes out inside something (`WHAT=moto`, `SAY=1` = where; `OLD=1` = as it was until version 193: 25 to 30 times half inside the rock) |
 | `walls.luau` | into a wall, low walls, a slanted wall and a pole at full speed (`CARS=Caballo,Moto`): how far it is thrown back and how soon it stands again. Shows a model with its weight too high |
 | `garage.luau` | puts garage upgrades on a vehicle with the garage's own code and returns the vehicle as a file, to look at it outside Roblox (how to: top of the file) |
@@ -144,7 +148,7 @@ simulated one, how squeezed each wheel is, surface, sounds that arrived). A scre
 `src/shared/Vehicle/`: `Physics` (the simulation), `Specs` (one design sheet per vehicle: start here to change how one
 drives), `Drive` (moves your vehicle), `Ground` (what is under the wheels), `Rig` (joints of wheels and suspension),
 `Setup` (server side), `Camera`, `Effects` (sound, smoke, skid marks), `Engines` (which recordings make up each engine),
-`Rider` (how somebody sits on the motorcycle and the horse), `Horse` (how the horse moves), `Hooves` (its hoofbeats), `Nitro` (the bottle and its button), `Chute` (the parachute behind the finish line
+`Rider` (how somebody sits on the motorcycle and the horse), `Cabin` (the same for cars), `Horse` (how the horse moves), `Hooves` (its hoofbeats), `Nitro` (the bottle and its button), `Chute` (the parachute behind the finish line
 of the drag strip), `Others` (everybody else's vehicles).
 The screen: `Controls` (what fingers, keys and gamepad do), `Cockpit` (how the steering, the pedals and the buttons look),
 `Ui` (colors, sizes, and the plan of where everything goes), `Dash` (gauges), `Options` (the window CONTROLES),
@@ -364,3 +368,15 @@ points: `../017_horse/README.md`. Change something there, run `horse`, `jump`, `
 back on a wheelie. Nothing is recorded: arms and legs are worked out from the points on the model (`Rider...` attributes, see
 `../013_motorcycle/README.md`), so any size of avatar fits. Each phone does it for the riders it sees; it moves only the avatar's
 joints and never the vehicle. In the view over the handlebars the own rider is not drawn.
+
+## Who sits in the cars
+
+Roblox sits everybody bolt upright, with the top of the head 3.75 studs over the seat (more with hair), and every roof of the game is 0.6 to 0.9 studs
+lower than that. So heads came out of every car. `Cabin` seats driver and passengers the way one sits in the real thing: hips down in the cushion, leaned back as
+far as it takes to fit, hands on the steering wheel (they go around with it), feet at the pedals; they lean into the corners and nod when it brakes. Very tall avatars sink a little
+deeper, broad shoulders are pulled in, and a hat or wings that don't fit under the roof are not drawn until one gets out. An avatar is measured when it gets in and once more
+after three seconds, when its clothes have arrived. Every phone does this for everybody it sees; the vehicle itself knows nothing of it.
+
+How a car is inside says its line in `ROOMS` there: lowest place of the roof over the heads, floor, steering wheel (middle, radius, how far it leans), and for each seat where the hips go, how
+far back one leans, how deep the cushion is, where the feet end and how far away the door is. **A new car needs its line**: measure it in its real mesh, then run `cabin.luau` (it knows seven
+sizes of avatar, in six situations) and look at it. Without a line everybody in it sits as Roblox has it.

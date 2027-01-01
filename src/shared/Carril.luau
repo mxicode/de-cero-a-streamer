@@ -5,9 +5,10 @@
   purpose: the builder and the tests run this file without Roblox.
 
   The race: 200 varas (603 studs) straight on, from the gate in the east (START) to the line at the stands (FINISH), 1 to 6
-  horses. Whoever is alone runs against a horse of the house. A rival runs by a plan (Carril.plan): how far it is at every moment
-  is worked out the same way on the server and on every phone, from the rival, its time of that day and nothing else.
-  Everybody pays nothing, nobody bets anything: one races for the prize of beating each rival once.
+  horses. Whoever is alone runs against a horse of the house. It is a fair race ("carrera pareja"): all horses are exactly as
+  strong as each other, and who rides better wins (Carrera/Pace has the rules, for me and for the rival). Where a rival is at
+  every moment is worked out the same way on the server and on every phone. Everybody pays nothing, nobody bets anything: one
+  races for the prize of beating each rival once.
 ]]
 local Carril = {}
 
@@ -34,6 +35,8 @@ Carril.NACHO = { 206.6, 566 }                    -- Don Nacho, who puts one into
 Carril.NOSE = 3.9                                -- from the middle of a horse to its nose
 Carril.LENGTH = 7.8                              -- "un cuerpo"
 Carril.HIGH = 1.35                               -- the middle of a horse stands this much above the ground
+Carril.RULES = "HORSES"                          -- of Carrera/Pace
+Carril.ROOM = 118                                -- studs behind the line in which a horse of the house slows down
 
 -- where a horse stands in its stall (its middle), nose just behind the doors
 function Carril.stall(lane)
@@ -62,32 +65,42 @@ Carril.LIMIT = 40        -- seconds before a horse counts as not arrived
 Carril.REVENGE = 14      -- seconds the card with the result stays (REVANCHA)
 
 ---------------------------------------------------------------------
--- The rivals, one after the other. time = seconds for the 200 varas; prize = the first time one beats it.
--- Gas a quarter of a second after the bell, a horse with nothing bought for it needs 14.2 s, 12.9 with its spurs well used; with
--- half of what the garage sells for the motorcycle (the horse has the same) 10.5, with everything 8.5 (cloud/races.luau WHAT=times).
--- style: "puntero" flies out of the gate and gets tired, "parejo" keeps its pace, "rematador" comes from behind at the end
+-- The rivals, one after the other. prize = the first time one beats it. Every horse is exactly as strong as mine; what makes the
+-- difference is who rides it:
+-- drive: react = seconds until it is off; off = how far its rider is from the beat (seconds), early = how many of those come too soon
+-- (0..1), miss = how many he forgets; spurs (nitro) = when (-1 = right out of the gate, 0 = as soon as it has found its rhythm,
+-- 1 = as late as it can be), how much of them (Carrera/Pace).
+-- Against a perfect ride La Chancla loses about two and a half seconds, the star a quarter of one (driving-tests/pace.luau).
+-- weak = what one has to know about them
 ---------------------------------------------------------------------
 Carril.RIVALS = {
-	{ id = "chancla", name = "La Chancla", rider = "Don Beto", time = 15.4, prize = 100, style = "parejo",
-		says = "Dicen que ya se jubiló dos veces… y aquí sigue.",
+	{ id = "chancla", name = "La Chancla", rider = "Don Beto", prize = 100,
+		says = "Dicen que ya se jubiló dos veces… y aquí sigue.", weak = "Sale tarde y pierde el paso",
+		drive = { react = 0.75, off = 0.20, early = 0.3, miss = 0.10, nitro = { 0.6, 0.65 } },
 		coat = { body = { 158, 156, 152 }, legs = { 112, 110, 108 }, mane = { 214, 212, 208 } }, silk = { { 238, 236, 228 }, { 120, 84, 52 } } },
-	{ id = "churro", name = "El Churro", rider = "El Güero", time = 14.4, prize = 150, style = "puntero",
-		says = "Sale como cohete y se le acaba la pila a medio carril.",
+	{ id = "churro", name = "El Churro", rider = "El Güero", prize = 150,
+		says = "Sale como cohete y se le acaba la pila a medio carril.", weak = "Se gasta las espuelas en la puerta: aguántalo",
+		drive = { react = 0.25, off = 0.18, early = 0.7, miss = 0.10, nitro = { -1, 0.8 } },
 		coat = { body = { 198, 146, 78 }, legs = { 222, 190, 140 }, mane = { 246, 232, 200 } }, silk = { { 255, 196, 30 }, { 24, 92, 190 } } },
-	{ id = "comadre", name = "La Comadre", rider = "Lupita", time = 13.8, prize = 200, style = "rematador",
-		says = "Se hace la dormida y remata al final. No te confíes.",
+	{ id = "comadre", name = "La Comadre", rider = "Lupita", prize = 200,
+		says = "Se hace la dormida y remata al final. No te confíes.", weak = "Guarda todo para el final: sácale ventaja",
+		drive = { react = 0.45, off = 0.15, early = 0.2, miss = 0.04, nitro = { 1, 0.9 } },
 		coat = { body = { 104, 58, 34 }, legs = { 28, 22, 20 }, mane = { 20, 16, 15 } }, silk = { { 236, 60, 140 }, { 255, 255, 255 } } },
-	{ id = "tamarindo", name = "El Tamarindo", rider = "El Flaco", time = 13.0, prize = 300, style = "parejo",
-		says = "Parejo de la puerta a la raya: no regala nada.",
+	{ id = "tamarindo", name = "El Tamarindo", rider = "El Flaco", prize = 300,
+		says = "Parejo de la puerta a la raya: no regala nada.", weak = "Parejo todo el camino: no pierdas el paso",
+		drive = { react = 0.35, off = 0.13, early = 0.5, miss = 0.03, nitro = { 0.4, 1 } },
 		coat = { body = { 146, 70, 30 }, legs = { 240, 236, 228 }, mane = { 168, 92, 44 } }, silk = { { 22, 130, 70 }, { 250, 214, 60 } } },
-	{ id = "chamuco", name = "El Chamuco", rider = "El Zurdo", time = 12.0, prize = 450, style = "puntero",
-		says = "Nadie lo ha alcanzado saliendo de la puerta.",
+	{ id = "chamuco", name = "El Chamuco", rider = "El Zurdo", prize = 450,
+		says = "Nadie lo ha alcanzado saliendo de la puerta.", weak = "Sale con la campana: tú también tienes que salir",
+		drive = { react = 0.20, off = 0.12, early = 0.6, miss = 0.02, nitro = { 0, 1 } },
 		coat = { body = { 30, 27, 28 }, legs = { 22, 20, 21 }, mane = { 12, 10, 11 } }, silk = { { 206, 22, 26 }, { 20, 18, 20 } } },
-	{ id = "fantasma", name = "El Fantasma", rider = "¿Quién sabe?", time = 11.0, prize = 700, style = "rematador",
-		says = "Llega de noche, corre, y nadie sabe de dónde lo traen.",
+	{ id = "fantasma", name = "El Fantasma", rider = "¿Quién sabe?", prize = 700,
+		says = "Llega de noche, corre, y nadie sabe de dónde lo traen.", weak = "Remata como nadie: llega adelante a los últimos metros",
+		drive = { react = 0.27, off = 0.09, early = 0.3, miss = 0, nitro = { 1, 1 } },
 		coat = { body = { 236, 234, 228 }, legs = { 206, 204, 200 }, mane = { 252, 252, 250 } }, silk = { { 24, 24, 28 }, { 24, 24, 28 } } },
 	-- the star of the other side of the border: who that is depends on where one comes from (Carril.star)
-	{ id = "estrella", name = "?", rider = "?", time = 10.0, prize = 1200, style = "parejo", star = true },
+	{ id = "estrella", name = "?", rider = "?", prize = 1200, star = true, weak = "Nunca pierde el paso: tú tampoco puedes",
+		drive = { react = 0.17, off = 0.075, early = 0.5, miss = 0, nitro = { 0.2, 1 } } },
 }
 Carril.STARS = {
 	McAllen = { name = "El Consentido", rider = "Félix «El Plebe»", says = "El orgullo de Los Mochis. Nadie de Texas le ha ganado aquí.",
@@ -107,70 +120,6 @@ function Carril.rival(n, origin)
 end
 -- a rival one has beaten already pays a little, with the games of the arcade (a limit per day)
 function Carril.again(n) return 20 + 10 * n end
-
----------------------------------------------------------------------
--- How a rival runs
----------------------------------------------------------------------
--- start = seconds until it reacts, quick = how fast it gets going (smaller = faster), spurs = from and to which part of the way it
--- sprints and how much faster, tired = its pace after that
-local STYLE = {
-	puntero = { start = 0.10, quick = 0.80, spurs = { 0.02, 0.36, 1.30 }, tired = 0.95 },
-	parejo = { start = 0.24, quick = 0.95, spurs = { 0.46, 0.74, 1.18 }, tired = 1 },
-	rematador = { start = 0.32, quick = 1.10, spurs = { 0.68, 1.02, 1.36 }, tired = 1 },
-}
-local STEP = 1 / 30
-local STOP = 32 -- studs/s2 it slows down with behind the line
-
--- distance, speed and sprint (0 to 1) every STEP seconds, for a horse that is `pace` fast
-local function run(style, pace, long)
-	local s, v, f, t = 0, 0, 0, 0
-	local far, fast, spur = { 0 }, { 0 }, { 0 }
-	local arrived
-	while #far < 2400 do
-		t += STEP
-		local at = s / long
-		if at < 1 then
-			local on = at >= style.spurs[1] and at < style.spurs[2]
-			f += ((on and 1 or 0) - f) * STEP / 0.35
-			local want = t < style.start and 0 or pace * (on and style.spurs[3] or (at >= style.spurs[2] and style.tired or 1))
-			v += (want - v) * math.min(1, STEP / (want < v and 1.3 or (v > pace * 0.8 and 0.7 or style.quick)))
-		else
-			f += (0 - f) * STEP / 0.3
-			v = math.max(0, v - STOP * STEP)
-		end
-		local before = s
-		s += v * STEP
-		if not arrived and s >= long then arrived = t - STEP + STEP * (long - before) / (s - before) end
-		table.insert(far, s) table.insert(fast, v) table.insert(spur, f)
-		if arrived and v <= 0 then break end
-	end
-	return far, fast, spur, arrived or math.huge
-end
--- the plan of a rival that needs `time` seconds from the opening of the doors to the line
-function Carril.plan(style, time, long)
-	style, long = STYLE[style] or STYLE.parejo, long or Carril.LONG
-	local slow, quick = 10, 200
-	for _ = 1, 40 do
-		local pace = (slow + quick) / 2
-		local _, _, _, took = run(style, pace, long)
-		if took > time then slow = pace else quick = pace end
-	end
-	local far, fast, spur, took = run(style, quick, long)
-	return { far = far, fast = fast, spur = spur, time = took, pace = quick }
-end
--- where it is `t` seconds after the doors opened: distance run, speed, sprint
-function Carril.at(plan, t)
-	if t <= 0 then return 0, 0, 0 end
-	local x = t / STEP
-	local i = math.floor(x)
-	local n = #plan.far
-	if i + 2 > n then return plan.far[n], 0, 0 end
-	local k = x - i
-	local function mix(list) return list[i + 1] + (list[i + 2] - list[i + 1]) * k end
-	return mix(plan.far), mix(plan.fast), mix(plan.spur)
-end
--- the time of that day: never the same twice, never far from what the rival is known for. luck = 0 to 1
-function Carril.today(rival, luck) return rival.time + (luck - 0.5) * 0.24 end
 
 ---------------------------------------------------------------------
 -- By how much? seconds between two horses at the line, and how fast the second one was

@@ -2,10 +2,11 @@
   DE CERO A STREAMER - Nitro: the bottle and its button (plain numbers, no Roblox parts: runs in the tests)
 
     local bottle = Nitro.new()
-    local on = bottle:update(dt, { time, recharge, held, gas, brake, fun })      every frame while driving
+    local on = bottle:update(dt, { time, recharge, held, gas, brake, fun, dry })      every frame while driving
         time      seconds of nitro in a full bottle          recharge   seconds to fill it up again
         held      the button is down                         gas, brake 0..1
         fun       0..1: sliding, flying, on the back wheel: it fills up faster
+        dry       it doesn't fill up at all: in a race everybody has one bottle
     bottle:rest(seconds, recharge)      it was parked that long
     bottle.charge      0..1 how full                 bottle.on       the valve is open
     bottle.opened      how many times it opened      bottle.closed   ... and closed
@@ -64,7 +65,7 @@ function Nitro:update(dt, s)
 			self:close()
 		end
 	elseif self.wait > 0 then self.wait -= dt
-	else self.charge = math.min(1, self.charge + dt / s.recharge * (1 + (Nitro.Fun - 1) * math.clamp(s.fun or 0, 0, 1))) end
+	elseif not s.dry then self.charge = math.min(1, self.charge + dt / s.recharge * (1 + (Nitro.Fun - 1) * math.clamp(s.fun or 0, 0, 1))) end
 	return self.on
 end
 
