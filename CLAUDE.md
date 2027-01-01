@@ -103,6 +103,15 @@ Test place for dry runs: `78689508614588` (same universe). Full commands: `map-e
 - **Map and scripts belong together**: 197 is the new map with the old scripts, never publish that one. The last version without the track is 196; going back = 196 with the `src/` of commit `f412c9b`.
 - It is clandestine like the drag strip: hills around it, no sign in the city; the chat tells whoever rides a horse about it. After an edit near it run `cloud/hidden_view.luau` and `cloud/races.luau WHAT=walls`.
 
+## The drag strip comes alive, and its races (edit 019, saved as version 200, 2027-01-01; not published yet)
+- Eze, 2027-01-01: "The arrancones pista needs revisit. The horse track looks way better than the arrancones pista let's add NPCS and anything you think it makes it feel authentic. The horse races are perfect. Do the same with the car pista." What stands where, the rules, the rivals, every vehicle's times, sounds, checks: `map-edits/019_arrancones/README.md`.
+- **Arrancones Los Mochis**: about 300 people, tower of two containers, seven pits with the rivals' cars and crews, sonidero, start lights, La Chispa with the flags, El Bujías (puts one on the line), the winner's wall. All measures, rivals and times: `src/shared/Arrancones.luau`; the map edit, the server (`ArranconesCarrera`) and the phones (`src/client/Arrancones`, `src/shared/Arranque/`) read them there. `src/shared/Carrera/` (Grounds, Noise, Screen) serves both race tracks: after a change there run the tests of both. The line of numbers starts with v24.
+- Alone one races seven rivals, one after the other; up to four players race each other. **No bets, no odds, no alcohol, no real brands, nothing of real crime.** First win over each rival pays once, more only a little (with the horses and the games of the stores at most $600 a day).
+- **What one buys decides how far one gets.** After a change to speed, pull or nitro of any vehicle run `arrancones.luau times` and `cloud/strip.luau WHAT=times`: who is there for the first time, late and without nitro, still beats La Pulga; the star falls only to the fastest cars. The server refuses times under `LEAST` (3.7 s; a Toro with everything and a perfect start needs 3.9): a faster car needs a lower one.
+- People and decoration don't show up in the game's own searches (`CanQuery` is false): `clear_way.luau <place>` finds whoever stands where somebody drives. Cars come in at x 414 to 436 and need the floor from x 419 on free; the podium stays along the fence.
+- **Map and scripts belong together**: 199 is the new map with the old scripts, never publish that one. The last version without all this is 198; going back = 198 with the `src/` of commit `20e0b2b`.
+- It stays clandestine (rules of edit 015). After an edit near it run `cloud/hidden_view.luau`, `hidden_track.luau`, `rock_ends.luau` and `cloud/strip.luau WHAT=walls,enter`.
+
 ## Open points
 - Limits on some properties in headless execution.
 

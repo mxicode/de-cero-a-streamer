@@ -78,13 +78,13 @@ local function me(t, more)
 	return out
 end
 Strips.RESULTS = {
-	gana = { n = 1, lugar = 1, de = 2, gano = true, yo = me(11.604), contra = { nombre = "La Pulga", react = 0.48, pies = 3.424, mitad = 7.866, t = 13.498, v = 47 }, rival = 1, carros = "8 carros", mejor = 11.604, premio = 150, primera = true, sigue = 2 },
+	gana = { n = 1, lugar = 1, de = 2, gano = true, yo = me(12.38, { pies = 2.836, mitad = 6.942, v = 48 }), contra = { nombre = "La Pulga", react = 0.48, pies = 3.373, mitad = 7.7, t = 13.166, v = 48 }, rival = 1, carros = "3 carros", mejor = 12.38, premio = 150, primera = true, sigue = 2 },
 	pierde = { n = 1, lugar = 2, de = 2, gano = false, yo = me(12.03), contra = { nombre = "La Cafetera", react = 0.4, pies = 3.17, mitad = 7.06, t = 11.8, v = 55 }, rival = 2, carros = "carro y medio", mejor = 11.604, sigue = 2 },
 	roja = { n = 1, lugar = 2, de = 2, gano = false, yo = me(12.03, { roja = true, react = 0 }), contra = { nombre = "La Cafetera", react = 0.4, pies = 3.17, mitad = 7.06, t = 11.8, v = 55 }, rival = 2, carros = "carro y medio", mejor = 11.604, sigue = 2 },
 	foto = { n = 1, lugar = 1, de = 2, gano = true, yo = me(9.281), contra = { nombre = "La Consentida", react = 0.22, pies = 2.27, mitad = 5.34, t = 9.288, v = 64 }, rival = 4, carros = "un pelito", foto = true, mejor = 9.281, record = true, premio = 400, primera = true, sigue = 5 },
-	estrella = { n = 1, lugar = 1, de = 2, gano = true, yo = me(4.612, { v = 283, pies = 1.5, mitad = 2.9 }), contra = { nombre = "La Chuparrosa", react = 0.18, pies = 1.72, mitad = 3.52, t = 5.4, v = 146 }, rival = 7, carros = "un titipuchal de carros", mejor = 4.612, record = true, semana = true, premio = 1500, primera = true, sigue = 7, todos = true },
+	estrella = { n = 1, lugar = 1, de = 2, gano = true, yo = me(4.612, { v = 283, pies = 1.5, mitad = 2.9 }), contra = { nombre = "La Chuparrosa", react = 0.18, pies = 1.64, mitad = 3.34, t = 5.1, v = 155 }, rival = 7, carros = "un titipuchal de carros", mejor = 4.612, record = true, semana = true, premio = 1500, primera = true, sigue = 7, todos = true },
 	varios = { n = 1, lugar = 4, de = 4, gano = false, yo = me(12.03), contra = { nombre = "Alejandro_el_mas_rapido", react = 0.18, pies = 1.72, mitad = 3.52, t = 5.4, v = 146 }, carros = "un titipuchal de carros", mejor = 11.604, sigue = 2 },
-	nada = { n = 1, gano = false, de = 2, yo = { nombre = "Tester77" }, contra = { nombre = "La Pulga", react = 0.48, pies = 3.424, mitad = 7.866, t = 13.498, v = 47 }, rival = 1 },
+	nada = { n = 1, gano = false, de = 2, yo = { nombre = "Tester77" }, contra = { nombre = "La Pulga", react = 0.48, pies = 3.373, mitad = 7.7, t = 13.166, v = 48 }, rival = 1 },
 	lleno = { n = 1, lugar = 1, de = 2, gano = true, yo = me(5.9), contra = { nombre = "El Alacrán", react = 0.2, pies = 2.04, mitad = 4.4, t = 6.9, v = 110 }, rival = 6, carros = "3 carros", mejor = 5.5, premio = 0, queda = 0, sigue = 6, todos = true },
 }
 local gas, off = Races.gas, Races.off
