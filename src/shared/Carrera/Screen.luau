@@ -9,7 +9,8 @@
     screen:fit()                after the size of the screen changed (by itself, too)
 
   Everything stands in the free sky between the stream panel and the buttons BAJAR and MENÚ (Ui.sky), never on the chat and
-  never on the pedals. The card has the tag SobreManejo: fingers on it don't press anything underneath.
+  never on the pedals, under the name of the game (it has to be on every clip) and under what a mission says. The card has the
+  tag SobreManejo: fingers on it don't press anything underneath.
 ]]
 local CollectionService = game:GetService("CollectionService")
 local GuiService = game:GetService("GuiService")
@@ -53,8 +54,8 @@ end
 local function put(o, x, y, w, h) o.Position, o.Size = UDim2.fromOffset(x, y), UDim2.fromOffset(w, h) end
 
 function Screen.new(playerGui, on)
-	local self = setmetatable({ on = on or {}, marks = {}, shown = 0 }, Screen)
-	local g = gui("CarrilHUD", 21)
+	local self = setmetatable({ on = on or {}, marks = {}, shown = 0, root = playerGui }, Screen)
+	local g = gui("CarrilHUD", 23)
 	self.gui = g
 
 	---------------------------------------------------------------- the race
@@ -79,7 +80,7 @@ function Screen.new(playerGui, on)
 	end
 
 	---------------------------------------------------------------- big letters
-	local say = Ui.frame(g, "Aviso", Ui.PANEL, 0.25)
+	local say = Ui.frame(g, "Aviso", Ui.PANEL, 0.18)
 	Ui.corner(say, 10)
 	say.Visible = false
 	self.aviso = say
@@ -109,6 +110,7 @@ function Screen.new(playerGui, on)
 		r.horse.Text, r.horse.ZIndex = "🐎", 2
 		r.name = text(photo, "Nombre" .. i, BLACK, 11, Ui.WHITE, Enum.TextXAlignment.Right)
 		r.name.TextStrokeTransparency, r.name.ZIndex, r.name.TextTruncate = 0.5, 4, Enum.TextTruncate.AtEnd
+		fits(r.name, 11, 7).TextWrapped = false
 		self.runs[i] = r
 	end
 	self.times = fits(text(card, "Tiempos", BOLD, 14, Ui.WHITE), 14)
@@ -126,7 +128,7 @@ function Screen.new(playerGui, on)
 	pad.PaddingLeft, pad.PaddingRight, pad.PaddingTop, pad.PaddingBottom = UDim.new(0, 8), UDim.new(0, 8), UDim.new(0, 6), UDim.new(0, 6)
 	pad.Parent = self.again
 	self.shut = button("Cerrar", Color3.fromRGB(58, 60, 72))
-	Icons.cross(self.shut, 16)
+	Icons.new(self.shut, "close", 18, Ui.WHITE)
 	local timer = Ui.frame(card, "Reloj", GOLD, 0.25)
 	self.timer = timer
 	self.again.Activated:Connect(function() if self:awake() and self.on.again then self.on.again() end end)
@@ -150,6 +152,13 @@ function Screen.new(playerGui, on)
 
 	self:fit()
 	g:GetPropertyChangedSignal("AbsoluteSize"):Connect(function() self:fit() end)
+	task.spawn(function() -- a mission can begin or end meanwhile
+		local mission = playerGui:WaitForChild("MissionHUD", 60)
+		for _, name in ipairs({ "Status", "Timer" }) do
+			local l = mission and mission:WaitForChild(name, 10)
+			if l then l:GetPropertyChangedSignal("Visible"):Connect(function() self:stand() end) end
+		end
+	end)
 	return self
 end
 
@@ -164,16 +173,14 @@ function Screen:fit()
 	local H = self.gui.AbsoluteSize.Y > 50 and self.gui.AbsoluteSize.Y or view.Y - GuiService:GetGuiInset().Y
 	local sky = Ui.sky(W, view)
 	local k, w = sky.k, math.floor(sky.w)
-	local x, y = math.floor(sky.x - w / 2), sky.y + 4
-	local h = math.floor(46 * k)
-	put(self.barra, x, y, w, h)
+	local h = math.floor(52 * k)
+	self.sky, self.x, self.h = sky, math.floor(sky.x - w / 2), h
+	self.barra.Size = UDim2.fromOffset(w, h)
 	put(self.place, 10, 1, 90, math.floor(24 * k))
 	self.clock:each(function(l) put(l, w - 100, 1, 90, math.floor(24 * k)) end)
 	local thick = math.floor(9 * k)
-	put(self.way, 14, h - thick - math.floor(9 * k), w - 28, thick)
-	put(self.aviso, x, y + h + 6, w, math.floor(62 * k))
-	put(self.big, 8, 3, w - 16, math.floor(34 * k))
-	put(self.small, 8, math.floor(37 * k), w - 16, math.floor(22 * k))
+	put(self.way, 16, h - thick - math.floor(8 * k), w - 32, thick)
+	self:letters()
 
 	local cw = math.min(w, 380)
 	local small = H < 330
@@ -190,14 +197,34 @@ function Screen:fit()
 	put(self.shut, cw - 12 - 46, cy, 46, a.button)
 	cy += a.button + 9
 	put(self.timer, cx, cy - 5, cw - 24, 2)
-	put(self.tarjeta, math.floor(sky.x - cw / 2), y, cw, cy)
-	self.width, self.tall = cw - 24, a.photo
+	self.tarjeta.Size = UDim2.fromOffset(cw, cy)
+	self.cx, self.width, self.tall = math.floor(sky.x - cw / 2), cw - 24, a.photo
+	self:stand()
 	if self.result then self:develop() end
+end
+
+-- under the name of the game; during a mission under what it says. (Everybody else who writes there looks at the attribute
+-- Ocupado: "letras" = the bar or big letters, "tarjeta" = the card. The hints of the driving wait, the stream's banners move)
+function Screen:stand()
+	local full = self.tarjeta.Visible and "tarjeta" or (self.barra.Visible or self.aviso.Visible) and "letras" or nil
+	if self.gui:GetAttribute("Ocupado") ~= full then self.gui:SetAttribute("Ocupado", full) end
+	if not self.sky then return end
+	local y, k = self.sky.y, self.sky.k
+	local mission = self.root:FindFirstChild("MissionHUD")
+	local status, clock = mission and mission:FindFirstChild("Status"), mission and mission:FindFirstChild("Timer")
+	local busy = status and status.Visible
+	self.tarjeta.Position = UDim2.fromOffset(self.cx, math.floor(y + (busy and 21 * k or 26))) -- (the card stands in front of it)
+	y = math.floor(y + (clock and clock.Visible and 99 * k or busy and 64 * k or 26))
+	self.barra.Position = UDim2.fromOffset(self.x, y)
+	self.aviso.Position = UDim2.fromOffset(self.x, self.barra.Visible and y + self.h + 6 or y)
 end
 
 ---------------------------------------------------------------------
 function Screen:bar(info)
-	self.barra.Visible = info ~= nil
+	if self.barra.Visible ~= (info ~= nil) then
+		self.barra.Visible = info ~= nil
+		self:stand()
+	end
 	if not info then return end
 	self.clock:set(string.format("%.1f", info.time))
 	local place = info.place and info.place .. "° de " .. info.of or ""
@@ -219,9 +246,9 @@ function Screen:bar(info)
 			d.lane, d.me = m.lane, m.me
 			local cloth = Carril.CLOTH[m.lane]
 			d.frame.BackgroundColor3, d.label.TextColor3, d.label.Text = rgb(cloth[1]), rgb(cloth[2]), tostring(m.lane)
-			local s = m.me and 22 or 16
+			local s = math.floor((m.me and 22 or 16) * self.sky.k)
 			d.frame.Size, d.frame.ZIndex, d.label.ZIndex = UDim2.fromOffset(s, s), m.me and 5 or 4, m.me and 6 or 5
-			d.label.TextSize = m.me and 14 or 11
+			d.label.TextSize = math.floor((m.me and 14 or 11) * self.sky.k)
 			d.edge.Color, d.edge.Thickness = m.me and GOLD or Ui.INK, m.me and 2.5 or 1.5
 		end
 		d.frame.Visible = true
@@ -230,15 +257,33 @@ function Screen:bar(info)
 	for i = #info.marks + 1, #self.marks do self.marks[i].frame.Visible = false end
 end
 
+-- the box of the big letters is as high as what it says
+function Screen:letters()
+	if not self.sky then return end
+	local k, w, alone = self.sky.k, math.floor(self.sky.w), self.small.Text == ""
+	self.aviso.Size = UDim2.fromOffset(w, math.floor((alone and 42 or 62) * k))
+	put(self.big, 8, math.floor((alone and 4 or 3) * k), w - 16, math.floor(34 * k))
+	put(self.small, 8, math.floor(37 * k), w - 16, math.floor(20 * k))
+end
+
 local sayId = 0
 function Screen:say(big, sub, color, seconds)
 	sayId += 1
 	local my = sayId
 	self.aviso.Visible = big ~= nil
+	self:stand()
 	if not big then return end
 	self.big.Text, self.big.TextColor3 = big, color or GOLD
 	self.small.Text = sub or ""
-	if seconds then task.delay(seconds, function() if sayId == my then self.aviso.Visible = false end end) end
+	self:letters()
+	if seconds then
+		task.delay(seconds, function()
+			if sayId == my then
+				self.aviso.Visible = false
+				self:stand()
+			end
+		end)
+	end
 end
 
 ---------------------------------------------------------------------
@@ -249,9 +294,10 @@ end
 function Screen:develop()
 	local r = self.result
 	local w, h = self.width, self.tall
+	self.photo.Visible = r.runs ~= nil
 	local line = 26
 	put(self.wire, line, 0, 2, h)
-	local size = math.floor(h * 0.62)
+	local size = math.floor(math.min(h * 0.62, w * 0.24))
 	local body = size * 0.95
 	local most = w - line - size - 4
 	for i, q in ipairs(self.runs) do
@@ -263,9 +309,9 @@ function Screen:develop()
 			put(q.horse, x, (i - 1) * (h - size - 4) * 0.8 + 1, size + 8, size + 2)
 			q.name.Text = run.name
 			q.name.TextColor3 = run.me and GOLD or Ui.WHITE
-			-- next to the horse where there is room
+			-- next to the horse, on the side with more room
 			local right = w - x - size - 14
-			if right > 70 then
+			if right > 70 or right > x - line - 14 then
 				q.name.TextXAlignment = Enum.TextXAlignment.Left
 				put(q.name, x + size + 10, (i - 1) * (h - size - 4) * 0.8 + size * 0.3, right, 14)
 			else
@@ -280,6 +326,7 @@ end
 function Screen:card(result)
 	self.result = result
 	self.tarjeta.Visible = result ~= nil
+	self:stand()
 	if not result then return end
 	self.shown = os.clock()
 	self.title.Text, self.title.TextColor3, self.edge.Color = result.title, result.color or GOLD, result.color or GOLD

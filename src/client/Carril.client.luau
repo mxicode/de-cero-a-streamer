@@ -107,6 +107,7 @@ end
 local WEST = Vector3.new(-1, 0, 0)
 local function runHouse(dt)
 	local r = gate.r
+	if r and race.lane == r.c and race.mode ~= "libre" then return dismiss() end -- somebody rides into its stall (the server hears of it in a moment)
 	local new = r and (not house or house.n ~= r.id or house.side ~= r.lado or house.gone or (house.ran and gate.s == "espera"))
 	if new and (gate.s == "espera" or gate.s == "listos" or gate.s == "corre") then
 		dismiss()
@@ -165,8 +166,10 @@ local function standing()
 	for lane, id in ipairs(gate.c) do
 		if id ~= 0 then
 			local m = { lane = lane, me = id == me, far = id == me and (race.mode == "corre" or race.mode == "frena") and race.far or farOf(id) }
-			if m.far then table.insert(marks, m) end
-			if m.me then mine = m end
+			if m.far then -- (somebody who is still on the way to the gate has no horse yet)
+				table.insert(marks, m)
+				if m.me then mine = m end
+			end
 		end
 	end
 	if house and house.x and gate.r then table.insert(marks, { lane = house.lane, far = Carril.START - (house.x - Carril.NOSE) }) end
@@ -191,7 +194,9 @@ local TIPS = {
 local tip = 0
 local function showCard(r)
 	if not r.tiempo then
-		screen:card({ title = "NO LLEGASTE A LA RAYA", color = Screen.RED, times = "Hay que cruzar la meta montado en tu caballo.", again = "REVANCHA" })
+		local first = r.filas and r.filas[1]
+		screen:card({ title = "NO LLEGASTE A LA RAYA", color = Screen.RED, runs = first and { { name = string.upper(first[1]), behind = 0 } },
+			times = first and string.upper(first[1]) .. " " .. Carril.clock(first[2]) or "", pay = "Hay que cruzar la meta a caballo", payColor = Screen.GREY, again = "REVANCHA" })
 		return
 	end
 	local by = r.cuerpos
@@ -296,10 +301,11 @@ local function happened()
 	end
 end
 
--- the letters while one waits for the bell
-local shownAt = 0
+-- the letters while one waits for the bell: who runs, and how it goes for somebody who has beaten nobody yet
+local shownAt, stood = 0, 0
 local function waiting(dt)
-	if race.mode ~= "cajon" then return end
+	if race.mode ~= "cajon" then stood = 0 return end
+	stood += dt
 	shownAt -= dt
 	if shownAt > 0 then return end
 	shownAt = 0.2
@@ -308,10 +314,11 @@ local function waiting(dt)
 	for _, id in ipairs(gate.c) do if id ~= 0 and id ~= me then others += 1 end end
 	local who = against and "Contra " .. against.name .. " · monta " .. against.rider or others > 0 and "Corren " .. others + 1 .. " caballos" or "Cajón " .. (race.lane or "")
 	if gate.s == "listos" then
-		screen:say("¡LISTOS!", touch and "Suelta ▲… y písale cuando suene la campana" or "Espera la campana… ¡y dale gas!", Screen.RED)
+		screen:say("¡LISTOS!", touch and "Suelta ARRE… y písale cuando suene la campana" or "Espera la campana… ¡y dale gas!", Screen.RED)
 	else
 		local left = math.ceil(gate.t - now())
-		screen:say(gate.s == "espera" and left > 0 and left < 20 and "SALIMOS EN " .. left or "CAJÓN " .. (race.lane or ""), who .. " · FRENO = salirte", Screen.GOLD)
+		local lines = { who, next(beaten()) == nil and "Campana → " .. (touch and "ARRE" or "gas") .. " → ESPUELAS" or "FRENO = salirte" }
+		screen:say(gate.s == "espera" and left > 0 and left < 20 and "SALIMOS EN " .. left or "CAJÓN " .. (race.lane or ""), lines[math.floor(stood / 2.2) % #lines + 1], Screen.GOLD)
 	end
 end
 
@@ -417,7 +424,10 @@ RunService.PreSimulation:Connect(function(dt)
 	else screen:bar(nil) end
 	if running and lead and lead >= Carril.LONG and not grounds.cheered then grounds:cheer() end
 	if running and lead and lead < 60 then grounds.cheered = nil end
-	grounds:update(dt, { now = now(), gate = gate, lane = race.lane, mode = race.mode, lead = lead and Carril.START - lead or nil, clock = t })
+	grounds:update(dt, {
+		now = now(), gate = gate, lane = race.lane, mode = race.mode, lead = lead and Carril.START - lead or nil, clock = t,
+		coming = house and not house.ran and os.clock() - house.since < COME * 0.8 and house.lane or nil,
+	})
 
 	-- it opens again when the gate is there and my horse stands in it
 	if curtain then

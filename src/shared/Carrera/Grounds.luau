@@ -5,7 +5,8 @@
 
     local grounds = Grounds.new()
     grounds:update(dt, s)     every frame. s = { now, gate (what the server says), lane = mine or nil, mode = of my Race,
-                              lead = x of the first horse or nil, clock = seconds since the doors opened or nil }
+                              lead = x of the first horse or nil, clock = seconds since the doors opened or nil,
+                              coming = the stall the horse of the house walks into right now, or nil }
     grounds:bell()            the doors fly open now (the client knows the moment to a frame)
     grounds:cheer()           somebody has reached the line          grounds:click()     the camera at the line
     grounds:bugle()           everybody to the gate                   grounds:shut(lane)  the door behind a horse
@@ -30,7 +31,6 @@ local PEOPLE, MOST = 170, 42         -- studs, how many at the most: who jumps
 local BOX = { 52 - 330, 902 + 330, 436 - 330, 760 + 330 } -- further away nothing of this happens
 local CROWD = { 150, 720 }           -- along the track there are people from here to here (x)
 
-local function weak() return setmetatable({}, { __mode = "k" }) end
 local function ease(a, b, rate, dt) return a + (b - a) * (1 - math.exp(-rate * dt)) end
 
 local function anchor(name, at)
@@ -45,8 +45,10 @@ end
 
 function Grounds.new()
 	return setmetatable({
-		homes = weak(), doors = weak(), people = {}, look = 1, heat = 0, step = 0, clockAt = 0, phase = 0, yellAt = 4, walk = 0, flame = 0, tune = 0,
-		beat = 0, moved = {}, places = weak(),
+		-- by instance. Never as weak tables: those forget a part that still stands there, and a door that is open would count as
+		-- closed from then on. Everything is forgotten when one leaves (Grounds:far)
+		homes = {}, doors = {}, places = {},
+		people = {}, look = 1, heat = 0, step = 0, clockAt = 0, phase = 0, yellAt = 4, walk = 0, flame = 0, tune = 0,
 	}, Grounds)
 end
 
@@ -111,7 +113,7 @@ function Grounds:home(p)
 	return h
 end
 
-local FRONT, REAR = rad(98), rad(96)
+local FRONT, REAR = rad(98), rad(-96) -- (the one behind opens to the outside: inside stands the horse)
 local OFF, GREEN, AMBER, RED = Color3.fromRGB(66, 18, 16), Color3.fromRGB(70, 255, 110), Color3.fromRGB(255, 186, 40), Color3.fromRGB(255, 52, 40)
 function Grounds:gates(dt, s, fresh)
 	local g = s.gate
@@ -131,6 +133,7 @@ function Grounds:gates(dt, s, fresh)
 			local wide -- 0 = closed, 1 = open
 			if side ~= 0 then wide = open and 1 or 0
 			elseif s.lane == lane then wide = s.mode ~= "cajon" and s.mode ~= "corre" and 1 or 0
+			elseif s.coming == lane then wide = 1
 			else wide = inviting and not taken and 1 or 0 end
 			local goal = side ~= 0 and wide * side * FRONT or wide * REAR
 			local was = d.angle
@@ -348,8 +351,13 @@ function Grounds:far()
 	-- somewhere else in the city
 	if not self.awake then return end
 	self.awake = false
-	for _, one in ipairs(self.people) do if not one.q.rest then self:settle(one) end end
-	self.people = {}
+	-- everything stands again where the map has it. Parts come and go while one is far away, so nothing of them is kept
+	for p, home in pairs(self.homes) do if p.Parent then p.CFrame = home end end
+	for m in pairs(self.doors) do
+		local leaf = m:FindFirstChild("Hoja")
+		if leaf then leaf.CanCollide = true end
+	end
+	self.homes, self.doors, self.places, self.people, self.lit = {}, {}, {}, {}, nil
 	if self.noise then
 		for _, name in ipairs({ "murmur", "roar" }) do self.noise[name]:set(0) end
 		for _, one in pairs(self.noise.songs) do one:stop(0.5) end

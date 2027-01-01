@@ -2,11 +2,12 @@
 --   DEVICES=iphone16pro,ipad   STATE=drive,rest,nitro,burn,chute,bike,wheelie,bikenitro,horse,horsestand,horsespurs,left,big,small,pill,options,clip,clips,menu,mission,walk,store,first,garage,chuy,cars,nocel,cel,equipo,envivo,michelabs,clamatos   BACK=<picture behind>
 --   (the games: trafico,tacos,topos,hockey,alitas,preparado; with 0 at the end = before it starts, with 9 = how it went)
 --   (the billar: billar0 = choosing, billarw = waiting for a friend, billar1 = the first shot, billar = aiming, billarp = pulling, billar9 = how it went)
+--   (the horse races: carrilcajon = waiting in the gate, carrillisto, carrilsale, carrilfalso, carril = racing, carrilmeta, carrilgana, carrilpierde, carrilnariz, carrilestrella, carrilvarios, carrilnada, carriltelon)
 --   CHOICE="tamano=chico;lado=derecha"      what the player picked in the window CONTROLES
 --   NITRO=1..4   the level of the nitro    CAR=Toro   the car in the garage    ORIGIN=Mochis
 -- then:   node draw.js <out.json> <folder> [scale] [font folder]
 local process = require("@lune/process")
-local Stage, Stores, Billar = require("./stage"), require("./stores"), require("./billar")
+local Stage, Stores, Billar, Races = require("./stage"), require("./stores"), require("./billar"), require("./races")
 local Gui = Stage.Gui
 local OPT = {}
 for i = 3, #process.args do local k, v = string.match(process.args[i], "^(%w+)=(.*)$") OPT[k] = v end
@@ -26,6 +27,13 @@ for name in string.gmatch(OPT.DEVICES or "iphone16pro", "[^,]+") do
 			Stores.look(s, state)
 			table.insert(out, s:picture(name .. "-" .. state, OPT.BACK))
 			if string.find(state, "^billar") then out[#out].world = Billar.world(s) end
+			errors += #Gui.errors
+			continue
+		end
+		if string.sub(state, 1, 6) == "carril" then -- the horse races
+			Races.look(s, state)
+			table.insert(out, s:picture(name .. "-" .. state, OPT.BACK))
+			for _, e in Gui.errors do print(e) end
 			errors += #Gui.errors
 			continue
 		end

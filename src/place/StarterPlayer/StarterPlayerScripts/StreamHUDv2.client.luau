@@ -233,6 +233,7 @@ local scaled = { mark, panel, pill, chat, don, big, clipsPanel, steps }
 local scales = {}
 for _, o in ipairs(scaled) do scales[o] = new("UIScale", { Scale = 1 }, o) end
 local K, BIG = 1, 1.35
+local donAt = don.Position
 local mini = false -- the player shrunk the panel
 local isLive = true -- has a phone (see `signal`)
 -- the oldest messages, at the bottom, hide when they do not fit completely: no line is cut in half
@@ -302,6 +303,7 @@ local function rescale()
 		mark.Position = UDim2.fromOffset(math.floor(at.X), math.floor(at.Y - mark.Size.Y.Offset / 2 * scales[mark].Scale))
 	end
 	don.Position = UDim2.fromOffset(sky.x, sky.y + 98)
+	donAt = don.Position
 	big.Position = UDim2.new(0, W > H and math.max(wide / 2, Ui.chat(cam.ViewportSize) + 8 + 210 * K) or wide / 2, 0.36, 0)
 	arrange()
 end
@@ -542,12 +544,19 @@ end
 ---------------------------------------------------------------------
 -- Banners
 ---------------------------------------------------------------------
+-- the horse races (src/client/Carril) write in the sky too: "letras" = their clock and big letters, "tarjeta" = the card with
+-- the result, which stands where the banners are
+local function racing()
+	local g = playerGui:FindFirstChild("CarrilHUD")
+	return g and g:GetAttribute("Ocupado") or nil
+end
 local donToken = 0
 local function showDonation(text)
 	donToken = donToken + 1
 	local my = donToken
 	don.Text = text
-	don.Visible = true
+	don.Position = donAt + UDim2.fromOffset(0, racing() and 48 or 0)
+	don.Visible = racing() ~= "tarjeta" -- (the chat tells it as well)
 	don.Size = UDim2.fromOffset(300, 38)
 	TweenService:Create(don, TweenInfo.new(0.25, Enum.EasingStyle.Back), { Size = UDim2.fromOffset(340, 44) }):Play()
 	pcall(function()
@@ -563,8 +572,15 @@ local function showBig(text, col)
 	local my = bigToken
 	big.Text = text
 	big.TextColor3 = col or GOLD
-	big.Visible = true
-	task.delay(4, function() if bigToken == my then big.Visible = false end end)
+	task.spawn(function() -- for 4 seconds; as long as the card of a race is there it waits behind it
+		local left = 4
+		while bigToken == my and left > 0 do
+			big.Visible = racing() ~= "tarjeta"
+			if big.Visible then left -= 0.25 end
+			task.wait(0.25)
+		end
+		if bigToken == my then big.Visible = false end
+	end)
 end
 
 ---------------------------------------------------------------------

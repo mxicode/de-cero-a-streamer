@@ -461,10 +461,12 @@ function Gui.write(path, value) fs.writeFile(path, serde.encode("json", value)) 
 ---------------------------------------------------------------------
 -- running a script of the game
 ---------------------------------------------------------------------
+-- (Lune's CFrame does not know lookAlong)
+Gui.CFrame = setmetatable({ lookAlong = function(at, way) return roblox.CFrame.lookAt(at, at + way) end }, { __index = roblox.CFrame })
 function Gui.env(extra)
 	local env = { Instance = Gui.Instance, task = Gui.task, os = setmetatable({ clock = function() return Gui.clock end }, { __index = os }), UDim2 = UDim2, UDim = UDim, Vector2 = Vector2, Vector3 = Vector3,
 		Color3 = Color3, Enum = Enum, ColorSequence = roblox.ColorSequence, ColorSequenceKeypoint = roblox.ColorSequenceKeypoint, NumberSequence = roblox.NumberSequence,
-		NumberSequenceKeypoint = roblox.NumberSequenceKeypoint, CFrame = roblox.CFrame, Rect = roblox.Rect, NumberRange = roblox.NumberRange, BrickColor = roblox.BrickColor,
+		NumberSequenceKeypoint = roblox.NumberSequenceKeypoint, CFrame = Gui.CFrame, Rect = roblox.Rect, NumberRange = roblox.NumberRange, BrickColor = roblox.BrickColor,
 		Random = Random, PhysicalProperties = roblox.PhysicalProperties, typeof = function(v) return type(v) == "table" and STATE[v] and "Instance" or typeof(v) end,
 		RaycastParams = { new = function() return {} end }, OverlapParams = { new = function() return {} end },
 		TweenInfo = { new = function(...) return { ... } end }, FloatCurveKey = { new = function(t, v) return { t = t, v = v } end }, Content = { fromObject = function(o) return { object = o } end } }

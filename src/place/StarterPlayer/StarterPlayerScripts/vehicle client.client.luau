@@ -149,6 +149,12 @@ tpad.PaddingLeft, tpad.PaddingRight = UDim.new(0, 10), UDim.new(0, 10)
 tpad.PaddingTop, tpad.PaddingBottom = UDim.new(0, 4), UDim.new(0, 4)
 tpad.Parent = toastLabel
 toastLabel.Parent = gui
+-- the horse races (src/client/Carril) write in the same place: "letras" = their clock and big letters, "tarjeta" = the card
+-- with the result, which reaches down to the gauges; nil = the place is free
+local function race()
+	local g = playerGui:FindFirstChild("CarrilHUD")
+	return g and g:GetAttribute("Ocupado") or nil
+end
 -- up in the sky, where it covers nothing. During a mission its text and clock are there: then with the mission's messages
 local function placeToast()
 	local c = workspace.CurrentCamera
@@ -157,7 +163,7 @@ local function placeToast()
 	local mission = playerGui:FindFirstChild("MissionHUD")
 	local status = mission and mission:FindFirstChild("Status")
 	local stack = playerGui:FindFirstChild("MissionMessages") and playerGui.MissionMessages:FindFirstChild("Toasts")
-	if status and status.Visible and stack then
+	if (status and status.Visible or race()) and stack then
 		toastLabel.AnchorPoint, toastLabel.Size = Vector2.zero, UDim2.new(1, 0, 0, 40)
 		toastLabel.LayoutOrder, toastLabel.Parent = -1, stack
 	else
@@ -165,17 +171,50 @@ local function placeToast()
 		toastLabel.Position, toastLabel.Parent = UDim2.fromOffset(sky.x, sky.y + 26), gui
 	end
 end
-local toastId = 0
-local function toast(text, seconds)
+-- a hint (how to drive) waits until a race is over, one after the other; everything else only waits for the card
+local toastId, showing, waiting = 0, nil, {}
+local toast
+local function nextToast()
+	if #waiting == 0 or toastLabel.Visible or race() then return end
+	local w = table.remove(waiting, 1)
+	toast(w[1], w[2], w[3])
+end
+function toast(text, seconds, hint)
+	local busy = race()
+	if busy and (hint or busy == "tarjeta") then
+		if hint or (seconds or 4) > 2 then table.insert(waiting, { text, seconds, hint }) end
+		return
+	end
 	toastId += 1
 	local my = toastId
 	placeToast()
+	showing = { text, seconds, hint }
 	toastLabel.Text = text
 	toastLabel.Visible = true
-	task.delay(seconds or 4, function() if toastId == my then toastLabel.Visible = false end end)
+	task.delay(seconds or 4, function()
+		if toastId ~= my then return end
+		toastLabel.Visible = false
+		nextToast()
+	end)
 end
+local function hint(text, seconds) toast(text, seconds, true) end
 event.OnClientEvent:Connect(function(kind, text)
 	if kind == "toast" then toast(text) end
+end)
+task.spawn(function()
+	local g = playerGui:WaitForChild("CarrilHUD", 120)
+	if not g then return end
+	g:GetAttributeChangedSignal("Ocupado"):Connect(function()
+		if not race() then
+			task.delay(1.5, nextToast)
+		elseif toastLabel.Visible then -- what is showing makes room
+			if showing[3] or race() == "tarjeta" then
+				table.insert(waiting, 1, showing)
+				toastId += 1
+				toastLabel.Visible = false
+			else placeToast() end
+		end
+	end)
 end)
 
 ---------------------------------------------------------------------
@@ -382,30 +421,30 @@ local function hints(model)
 	if has.animal then
 		if not hinted.horse then
 			hinted.horse = true
-			toast(touch and "Desliza el botón para dar vuelta · SALTAR para brincar · RAYAR para frenar derrapando" or "X: saltar · ESPACIO: rayar (frena derrapando) · V: cámara · F: bajarte", 7)
+			hint(touch and "Desliza el botón para dar vuelta · SALTAR para brincar · RAYAR para frenar derrapando" or "X: saltar · ESPACIO: rayar (frena derrapando) · V: cámara · F: bajarte", 7)
 		elseif not hinted.rear then
 			hinted.rear = true
-			toast("Parado, mantén " .. (touch and "CABALLITO" or "X") .. ": ¡tu caballo se para de manos!", 6)
+			hint("Parado, mantén " .. (touch and "CABALLITO" or "X") .. ": ¡tu caballo se para de manos!", 6)
 		end
 		return
 	end
 	if car.spec.trick and not hinted.trick then
 		hinted.trick = true
 		if UserInputService.TouchEnabled then
-			toast("Desliza el botón para dar vuelta · Sube el dedo a CABALLITO para levantar la moto", 7)
+			hint("Desliza el botón para dar vuelta · Sube el dedo a CABALLITO para levantar la moto", 7)
 		else
-			toast("X: caballito, y mortal en las rampas · ESPACIO: derrape · V: cámara · F: bajarte", 7)
+			hint("X: caballito, y mortal en las rampas · ESPACIO: derrape · V: cámara · F: bajarte", 7)
 		end
 		return
 	elseif car.spec.trick and not hinted.flip then
 		hinted.flip = true
-		toast("En una rampa, mantén " .. (UserInputService.TouchEnabled and "CABALLITO" or "X") .. " al salir volando: ¡MORTAL!", 6)
+		hint("En una rampa, mantén " .. (UserInputService.TouchEnabled and "CABALLITO" or "X") .. " al salir volando: ¡MORTAL!", 6)
 		return
 	end
 	if UserInputService.TouchEnabled then
 		if not hinted.phone then
 			hinted.phone = true
-			toast("Desliza el botón para dar vuelta · Del ACELERADOR a DERRAPE para derrapar", 6)
+			hint("Desliza el botón para dar vuelta · Del ACELERADOR a DERRAPE para derrapar", 6)
 		end
 		return
 	end
@@ -417,7 +456,7 @@ local function hints(model)
 	if model:GetAttribute("Corneta") then table.insert(keys, "CORNETA: H") end
 	if model:GetAttribute("Estrobos") then table.insert(keys, "LUCES: L") end
 	if model:GetAttribute("Bocinas") then table.insert(keys, "MÚSICA: M") end
-	if #keys > 0 then toast(table.concat(keys, " · "), 6) end
+	if #keys > 0 then hint(table.concat(keys, " · "), 6) end
 end
 
 -- the nitro gets its own message, once, when the first ones are gone and there is road ahead; and another one that there
@@ -428,17 +467,17 @@ local function nitroHint(dt)
 	if has.animal then
 		if hinted.spurs or not has.nitro or sinceOn < 9 or not bottle:ready() or (car.sim.forward or 0) < 15 then return end
 		hinted.spurs = true
-		toast((UserInputService.TouchEnabled and "Pisa el botón azul: ¡ESPUELAS!" or "ESPUELAS: Shift o N (control: X)") .. " · Tu caballo descansa solo y las recupera", 7)
+		hint((UserInputService.TouchEnabled and "Pisa el botón azul: ¡ESPUELAS!" or "ESPUELAS: Shift o N (control: X)") .. " · Tu caballo descansa solo y las recupera", 7)
 		return
 	end
 	if not hinted.nitro then
 		if not has.nitro or sinceOn < 9 or not bottle:ready() or (car.sim.forward or 0) < 15 then return end
 		hinted.nitro = true
 		local how = UserInputService.TouchEnabled and "Pisa el botón azul para el NITRO" or "NITRO: Shift o N (control: X)"
-		toast(how .. " · Se llena solo, y más rápido " .. (car.spec.trick and "en caballito o volando" or "si derrapas o vuelas"), 7)
+		hint(how .. " · Se llena solo, y más rápido " .. (car.spec.trick and "en caballito o volando" or "si derrapas o vuelas"), 7)
 	elseif not hinted.levels and has.nitro and nitroLevel(driving) == 1 and bottle.closed > 0 and not bottle.on and bottle.burnt > 0.95 then
 		hinted.levels = true
-		toast("Traes nitro nivel 1 de 4 · En Speeding Vibes hay más fuertes", 5)
+		hint("Traes nitro nivel 1 de 4 · En Speeding Vibes hay más fuertes", 5)
 	end
 end
 
@@ -526,6 +565,7 @@ end
 local function getDown()
 	local model = driving
 	driving = nil
+	for i = #waiting, 1, -1 do if waiting[i][3] then table.remove(waiting, i) end end
 	Lead.off()
 	bottle:close()
 	bottle.left = os.clock()

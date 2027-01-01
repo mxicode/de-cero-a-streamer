@@ -63,8 +63,8 @@ Carril.REVENGE = 14      -- seconds the card with the result stays (REVANCHA)
 
 ---------------------------------------------------------------------
 -- The rivals, one after the other. time = seconds for the 200 varas; prize = the first time one beats it.
--- A horse with nothing bought for it needs 13.2 s with a perfect start and its sprint well used, 14.4 without the sprint; with
--- everything the garage sells for the motorcycle (the horse has the same) 8.5.
+-- Gas a quarter of a second after the bell, a horse with nothing bought for it needs 14.2 s, 12.9 with its spurs well used; with
+-- half of what the garage sells for the motorcycle (the horse has the same) 10.5, with everything 8.5 (cloud/races.luau WHAT=times).
 -- style: "puntero" flies out of the gate and gets tired, "parejo" keeps its pace, "rematador" comes from behind at the end
 ---------------------------------------------------------------------
 Carril.RIVALS = {

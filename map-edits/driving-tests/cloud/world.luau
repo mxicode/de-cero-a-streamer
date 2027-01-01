@@ -118,6 +118,7 @@ shared.Name = "Shared" shared.Parent = RS
 local published = shared:FindFirstChild("Vehicle")
 if published then published:Destroy() end -- the place holds the modules it was saved with; the test is about the repo's
 local vehicleFolder = Instance.new("Folder") vehicleFolder.Name = "Vehicle"
+local races = Instance.new("Folder") races.Name = "Carrera" -- (the horse races)
 for path, text in SRC do
 	local plain = string.match(path, "^src/shared/(%w+)%.luau$")
 	if plain then
@@ -125,6 +126,11 @@ for path, text in SRC do
 		if old then old:Destroy() end
 		local m = Instance.new("ModuleScript")
 		m.Name, m.Source, m.Parent = plain, prepare(text), shared
+	end
+	local running = string.match(path, "^src/shared/Carrera/(%w+)%.luau$")
+	if running then
+		local m = Instance.new("ModuleScript")
+		m.Name, m.Source, m.Parent = running, prepare(text), races
 	end
 	local name = string.match(path, "^src/shared/Vehicle/(%w+)%.luau$")
 	if name then
@@ -139,6 +145,8 @@ for path, text in SRC do
 	end
 end
 vehicleFolder.Parent = shared
+if shared:FindFirstChild("Carrera") then shared.Carrera:Destroy() end
+races.Parent = shared
 World.Vehicle = vehicleFolder
 
 -- runs a Script or LocalScript of the game as if it had just started
@@ -431,7 +439,7 @@ function World.server()
 		['local event = ReplicatedStorage:FindFirstChild("VehicleEvent")'] = "local event = MOCK.event",
 		['m:SetAttribute("IsRentalDisplay", nil)'] = 'm:SetAttribute("IsRentalDisplay", nil) MOCK.spawned = m',
 		['	Setup.prepare(m)\n	pcall(function() chassis:SetNetworkOwner(player) end)\n	mopeds[player] = m\n	player:SetAttribute(need.has, true)\n\n	-- clean up'] = '	Setup.prepare(m) MOCK.spawned = m\n	pcall(function() chassis:SetNetworkOwner(player) end)\n	mopeds[player] = m\n	player:SetAttribute(need.has, true)\n\n	-- clean up',
-	}, "MOCK.server = { spawnFor = spawnFor, rentFor = rentFor, despawn = despawn, lastSpawn = lastSpawn }")
+	}, "MOCK.server = { spawnFor = spawnFor, rentFor = rentFor, despawn = despawn, lastSpawn = lastSpawn, give = handOut and function(p, at) return handOut(p, NEEDS.caballo, at, true) end }")
 end
 function World.make(kind, x, z, yaw)
 	local model

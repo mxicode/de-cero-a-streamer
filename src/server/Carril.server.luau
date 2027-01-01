@@ -279,7 +279,7 @@ local function place(player, lane)
 	end)
 end
 local function enter(player)
-	if laneOf(player) then return end
+	if laneOf(player) and race.s ~= "foto" then return end -- (while the result stands the stalls still hold who ran)
 	local char = player.Character
 	local hum = char and char:FindFirstChildOfClass("Humanoid")
 	if not hum or hum.Health <= 0 or (player:GetAttribute("Origin") or "") == "" then return end
@@ -335,7 +335,7 @@ local function finish()
 	for place, q in ipairs(there) do
 		local player, d = q.player, q.player and data[q.player]
 		if player and player.Parent and d then
-			local against = place == 1 and there[2] or there[1]
+			local against = there[place == 1 and 2 or 1]
 			if rival then for _, x in ipairs(there) do if x.house then against = x end end end
 			local ahead = against and against.time - q.time or 0
 			local bodies = against and Carril.lengths(ahead, ahead > 0 and against.speed or q.speed) or 0

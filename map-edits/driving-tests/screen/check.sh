@@ -1,13 +1,13 @@
 #!/bin/bash
 # All tests of the driving screen, the clips and the shops, side by side (a few seconds).
-#   LUNE=<path to lune> map-edits/driving-tests/screen/check.sh [letters] [clips] [fingers] [places] [sizes] [flames] [numbers] [shops] [stores] [billar] [chat]
+#   LUNE=<path to lune> map-edits/driving-tests/screen/check.sh [letters] [clips] [fingers] [places] [sizes] [flames] [numbers] [shops] [stores] [billar] [carril] [chat]
 set -uo pipefail
 cd "$(dirname "$0")/../../.." || exit 1
 export LUNE=${LUNE:-lune} OUT=$(mktemp -d); trap 'rm -rf "$OUT"' EXIT
-for what in ${*:-letters clips sizes flames numbers shops stores billar chat fingers places}; do
+for what in ${*:-letters clips sizes flames numbers shops stores billar carril chat fingers places}; do
   case $what in
     places) for i in 1 2 3 4 5 6 7 8 9 10 11 12; do echo "$what $i/12"; done;;
-    fingers|flames) for i in 1 2 3 4 5; do echo "$what $i/5"; done;;
+    fingers|flames|carril) for i in 1 2 3 4 5; do echo "$what $i/5"; done;;
     *) echo "$what 1/1";;
   esac
 done | xargs -P 4 -L 1 bash -c 'f=$OUT/$0-${1%/*}.txt; timeout 100 "$LUNE" run map-edits/driving-tests/screen/check.luau "$PWD" "$0" "$1" > "$f" 2>&1; echo "exit $?" >> "$f"'

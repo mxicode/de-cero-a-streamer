@@ -1,4 +1,4 @@
--- Tests of the driving screen, the clips and the shops, on made-up phones:   lune run check.luau <repo> [places|fingers|clips|sizes|letters|flames|numbers|shops|stores|billar] [1/4]
+-- Tests of the driving screen, the clips and the shops, on made-up phones:   lune run check.luau <repo> [places|fingers|clips|sizes|letters|flames|numbers|shops|stores|billar|carril] [1/4]
 -- Runs the game's real scripts (see stage.luau). Prints every problem; the last line says how many. `places`, `fingers` and
 -- `flames` are slow: "1/4" does only the first of four parts, so they can run side by side.
 local process, fs, roblox = require("@lune/process"), require("@lune/fs"), require("@lune/roblox")
@@ -605,7 +605,7 @@ local function chat()
 	-- (viewers type sloppily, see `messy` there: only the plain letters count, and no laughing)
 	local function plain(t) return (string.gsub(string.gsub(string.gsub(string.lower(t), "<[^>]+>", ""), "[^%a]", ""), "jaja[ja]*", "")) end
 	local LINES = {}
-	for _, kind in { "caballo", "galope", "moto", "troca", "tutroca", "rapido" } do
+	for _, kind in { "caballo", "galope", "moto", "troca", "tutroca", "rapido", "carril", "carrilcajon" } do
 		LINES[kind] = {}
 		for text in string.gmatch(string.match(source, "\n\t" .. kind .. " = (%b{})"), '"([^"]+)"') do
 			local best = ""
@@ -620,13 +620,19 @@ local function chat()
 		{ "Raptor", { VehicleKey = "Raptor" }, 50, { "troca", "tutroca", "rapido" }, { "caballo", "galope", "moto" } },
 		{ "Renta", { RentalKind = "Razer" }, 50, { "troca", "tutroca", "rapido" }, { "caballo", "galope", "moto" } },
 		{ "silla", nil, 0, {}, { "caballo", "galope", "moto", "troca", "tutroca", "rapido" } },
-		{ "a pie", false, 0, {}, { "caballo", "galope", "moto", "troca", "tutroca", "rapido" } },
+		{ "a pie", false, 0, {}, { "caballo", "galope", "moto", "troca", "tutroca", "rapido", "carril", "carrilcajon" } },
+		{ "en el carril", false, 0, { "carril" }, { "moto", "troca", "tutroca", "rapido", "carrilcajon" }, Vector3.new(850, 3, 663) },
+		{ "en el corral", false, 0, { "carril" }, { "moto", "troca", "tutroca", "rapido", "carrilcajon" }, Vector3.new(150, 3, 520) },
 	}
 	for _, w in WANT do
 		where = "chat " .. w[1]
 		local s = Stage.new(ROOT, Stage.device("iphone16pro"))
 		s:hud("StreamHUDv2")
 		s:drive({ ride = false })
+		if w[6] then
+			local root = Gui.make("Part", "HumanoidRootPart")
+			root.Position, root.AssemblyLinearVelocity, root.Parent = w[6], Vector3.zero, s.player.Character
+		end
 		Gui.run(1)
 		if w[2] ~= false then
 			local model, seat = Gui.make("Model", w[1]), Gui.make("Seat", "Seat")
@@ -1015,11 +1021,14 @@ local function stores()
 end
 
 -- billar: the pool tables (see billar.luau)
+local function carril()
+	require("./races").check({ root = ROOT, ok = ok, where = function(name) where = name end, errors = scriptErrors, mine = mine, chat = chatOf, rect = rectOf, overlap = overlap })
+end
 local function billar()
 	require("./billar").check({ root = ROOT, Stage = Stage, ok = ok, where = function(name) where = name end, errors = scriptErrors })
 end
 
-local PARTS = { chat = chat, stores = stores, billar = billar, letters = letters, places = places, sizes = sizes, fingers = fingers, clips = clips, flames = flames, numbers = numbers, shops = shops }
-for _, name in { "letters", "places", "sizes", "fingers", "clips", "flames", "numbers", "shops", "stores", "billar", "chat" } do if not ONLY or ONLY == name then PARTS[name]() end end
+local PARTS = { chat = chat, stores = stores, billar = billar, carril = carril, letters = letters, places = places, sizes = sizes, fingers = fingers, clips = clips, flames = flames, numbers = numbers, shops = shops }
+for _, name in { "letters", "places", "sizes", "fingers", "clips", "flames", "numbers", "shops", "stores", "billar", "carril", "chat" } do if not ONLY or ONLY == name then PARTS[name]() end end
 print(string.format("%d checks, %d problems", done, bad))
 if bad > 0 then process.exit(1) end
