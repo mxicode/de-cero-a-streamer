@@ -4,6 +4,9 @@ Eze, 2026-12-31: "Starting from version 196, make the horse track longer so it c
 side land for the longer track. Make it as close to a professional horse track as possible, but with a Mexican, callejera,
 clandestine mix."
 
+**Since edit 020 (2027-01-01) the people here move, the races are decided by who rides better, and every race is a clip with a photo finish**: what is new about that is in
+`../020_people_move/README.md`, and the sections below say how it is now.
+
 ## What stands where
 The old track inside the compound had 168 studs between gate and line. The new one lies on the empty land south of it.
 
@@ -30,7 +33,7 @@ the track). In the file: 10.9 MB instead of 7.6.
 
 ## The race
 Server `src/server/Carril.server.luau`, phone `src/client/Carril.client.luau` with `src/shared/Carrera/` (Race = my horse, Rival = the
-horse of the house, Grounds = doors, lights, people, boards, sounds, Screen), rules and rivals `src/shared/Carril.luau`.
+horse of the house, Pace = the rules that decide, Grounds = doors, lights, people, boards, sounds, Screen, Photo and Finish = the picture from the sky), rivals `src/shared/Carril.luau`.
 
 1. One rides into a stall from behind (any of the six), or talks to Don Nacho: whoever has no horse gets one, and is in the gate at once.
    The horse is led in and stands still. FRENO = out again.
@@ -38,46 +41,38 @@ horse of the house, Grounds = doors, lights, people, boards, sounds, Screen), ru
    to six run, and no horse of the house.
 3. "¡LISTOS!", it gets quiet, 1.4 to 3.1 seconds later the bell rings and the doors open. **Who has the gas pressed by then loses 0.45 s**
    (the horse stands up): let go, then press.
-4. First nose over the line wins. Every phone measures its own time from its own doors to its own nose at the line (to the thousandth,
+4. On the way the pedal says ARRE and two marks run together on the screen: press in time with the gallop, once every two strides. The spurs once, while one is in rhythm. What one presses
+   too early, too late or not at all costs time (`Pace`).
+5. First nose over the line wins. Every phone measures its own time from its own doors to its own nose at the line (to the thousandth,
    whatever the phone's speed is), so a slow connection costs nothing; the server checks that the way and the time make sense.
-5. Closer than a head: photo finish, the judges look at it first. Then the card: who won by how much ("por una nariz", "por un
-   pescuezo", "por cuerpo y medio", "por un titipuchal de cuerpos"), times, prize, the next rival. REVANCHA = back in the gate at once.
+6. The last moments once more from the sky, in slow motion, until the first nose is on the line (closer than a head: the judges look at it first). Then the card: in big letters where it was lost, who won
+   by how much ("por una nariz", "por un pescuezo", "por cuerpo y medio", "por un titipuchal de cuerpos"), times, prize, the next rival. REVANCHA = back in the gate at once.
 
-**The rivals** (one after the other; who has beaten all goes on against the star for time):
+**It is always a fair race.** The horse of the house is exactly as strong as one's own, and when several players race, all their horses are as strong as the best one.
 
-| | time | first win |
+**The rivals** (one after the other; who has beaten all meets one of the last three, a different one each time):
+
+| | what one has to know | first win |
 |---|---|---|
-| La Chancla (Don Beto) | 15.4 s | $100 |
-| El Churro (El Güero) | 14.4 s | $150 |
-| La Comadre (Lupita) | 13.8 s | $200 |
-| El Tamarindo (El Flaco) | 13.0 s | $300 |
-| El Chamuco (El Zurdo) | 12.0 s | $450 |
-| El Fantasma (nobody knows) | 11.0 s | $700 |
-| the star: El Consentido for who is from McAllen, Texas Thunder for who is from Los Mochis | 10.0 s | $1,200 |
+| La Chancla (Don Beto) | leaves late, loses its rhythm | $100 |
+| El Churro (El Güero) | spends its spurs at the gate: hold on | $150 |
+| La Comadre (Lupita) | keeps everything for the end: get away from it | $200 |
+| El Tamarindo (El Flaco) | even all the way | $300 |
+| El Chamuco (El Zurdo) | leaves with the bell | $450 |
+| El Fantasma (nobody knows) | nobody finishes like it | $700 |
+| the star: El Consentido for who is from McAllen, Texas Thunder for who is from Los Mochis | never loses its rhythm | $1,200 |
 
-Each has its own way to run: some leave like a shot and get tired, some sleep until the middle. A rival is a pure function of time
-(`Carril.plan`, `Carril.at`), so every phone and the server see the same race. Winning again pays a little, together with the games of
-the stores at most $600 a day.
+What a rival does is worked out from the strength, the rival and the number of the race (`Pace.rival`), so every phone and the server see the same one; no two races are the same. Winning again pays a little,
+together with the games of the stores at most $600 a day.
 
-**The horse has the motorcycle's upgrades** (`017_horse/README.md`), so what one buys for it decides how far one gets. Measured in the
-real engine, gas a quarter of a second after the bell (`cloud/races.luau WHAT=times`):
+**The horse has the motorcycle's upgrades** (`017_horse/README.md`): what one buys for it makes the perfect ride faster (12.41 s with nothing, 9.97 with engine 1, turbo 1 and spurs 2, 7.83 with everything) and gives a start of
+up to 0.15 s over the house. Who beats whom and how to change a rival: `../020_people_move/README.md`. After the line every horse is slow again before x 140, with 60 studs of dirt to spare.
 
-| | no spurs | spurs at once | after 3 s | after 6 s |
-|---|---|---|---|---|
-| nothing bought | 14.18 | 13.00 | 12.96 | 12.94 |
-| spurs (nitro) level 2 | 14.18 | 11.82 | 11.76 | 11.97 |
-| spurs level 3 | 14.18 | 11.20 | 11.10 | 11.62 |
-| engine 1, turbo 1, spurs 2 | 12.91 | 10.74 | 10.54 | 11.00 |
-| everything, Chuy's too | 11.02 | 8.51 | 8.48 | 9.48 |
-
-With nothing bought one beats the first three and has a photo finish with El Tamarindo. After the line every horse is slow again before
-x 140, with 60 studs of dirt to spare.
-
-**The stream**: the chat talks about it in the gate, on the track, when one wins, loses, starts too early or waits for the photo; a clip
-begins when the gate closes, if the player has clips on AUTO; winning brings followers. What is written on the screen
+**The stream**: the chat talks about it in the gate, on the track, in rhythm and out of it, when one wins, loses, starts too early or waits for the photo; every race
+is one clip, from the gate to the picture from the sky, if the player has clips on AUTO (one has, until one turns it off); winning brings followers. What is written on the screen
 stands under the name of the game and under a mission's text, never on the chat; hints and banners make room (`Screen:stand`).
 
-**Kept**: whom one has beaten and one's best time (DataStore `DeCeroAStreamer_Carril_v1`, attributes `CarrilVencidos`, `CarrilMejor`), the best of
+**Kept**: whom one has beaten (`duelo`; `won` is the list from before the fair races, not used any more) and one's best time (DataStore `DeCeroAStreamer_Carril_v1`, attributes `CarrilVencidos`, `CarrilMejor`), the best of
 the week (ordered store, scope `s<week>`), on the big board.
 
 ## Sounds
@@ -94,12 +89,12 @@ refuses a map that has the long track already (attribute `CarrilLargo` of `Works
 `props.py`, `people.py`, `horses.py` draw what they make: `$PY props.py out.png`.
 
 What is what in the map says a tag: `CarrilPuerta` (doors; attributes Cajon, Lado), `CarrilLuz`, `CarrilPartidero`, `CarrilTablero` (Que = todo, reloj,
-retador, retadores), `CarrilGanador`, `CarrilNacho`, `CarrilBanda`, `CarrilPublico` (jumps when somebody wins), `CarrilLumbre`.
+retador, retadores), `CarrilGanador`, `CarrilNacho`, `Gente` (people, the band too: edit 020), `CarrilLumbre`.
 The horse of the house is `ReplicatedStorage.CaballoCarrera`; every phone moves its own copy.
 
 ## Checks
 - `filecheck.py --terrain`, in-game comparison against the list of changes (`016_stores/verify.py`): nothing that was not planned.
-- `driving-tests/race.luau` (the race itself at 24 to 240 pictures a second), `race_server.luau` (the real server with made-up riders, also in crowds
+- `driving-tests/pace.luau` (the rules, who beats whom), `race.luau` (the race itself at 24 to 240 pictures a second), `photo.luau` (the picture from the sky), `race_server.luau` (the real server with made-up riders, also in crowds
   for hours), `cloud/races.luau` (the real game on the real map), `screen/check.sh carril` (all phones).
 - Sounds: `cloud/recordings.luau`.
 - The drag strip stays hidden, everything else drives as before: the same tests as for 196.

@@ -47,7 +47,7 @@ function Stage.new(root, device, opt)
 	camera.ViewportSize = Vector2.new(device.W, device.H)
 	self.camera = camera
 	local workspace = Gui.make("Model", "Workspace")
-	workspace.CurrentCamera, workspace.Spherecast = camera, function() return nil end
+	workspace.CurrentCamera, workspace.Spherecast, workspace.ChildAdded = camera, function() return nil end, Signal()
 	self.workspace = workspace
 	local RS = Gui.make("Folder", "ReplicatedStorage")
 	local function remote(name)
@@ -71,10 +71,15 @@ function Stage.new(root, device, opt)
 	function UIS.GetDeviceGravity() return { Position = self.gravity or Vector3.new(-9.81, 0, 0) } end
 	-- clips: `self.capture` holds the running one
 	local Capture = {}
-	function Capture.StartVideoCaptureAsync(_, ready) if self.noCapture then return self.noCapture end self.capture = { ready = ready, from = Gui.clock } return Enum.VideoCaptureStartedResult.Success end
+	function Capture.StartVideoCaptureAsync(_, ready)
+		if self.noCapture then return self.noCapture end
+		if Gui.clock < (self.putAway or 0) then return Enum.VideoCaptureStartedResult.CapturingAlready end
+		self.capture = { ready = ready, from = Gui.clock }
+		return Enum.VideoCaptureStartedResult.Success
+	end
 	function Capture.StopVideoCapture()
 		local c = self.capture
-		if c then self.capture = nil Gui.task.delay(0.3, c.ready, Enum.VideoCaptureResult.Success, { TimeLength = Gui.clock - c.from, LocalId = "clip" .. Gui.clock }) end
+		if c then self.capture, self.putAway = nil, Gui.clock + 0.3 Gui.task.delay(0.3, c.ready, Enum.VideoCaptureResult.Success, { TimeLength = Gui.clock - c.from, LocalId = "clip" .. Gui.clock }) end
 	end
 	function Capture.PromptShareCapture(_, content, launch, yes, no) table.insert(self.prompts, { kind = "share", content = content, launch = launch, yes = yes, no = no }) end
 	function Capture.PromptSaveCapturesToGallery(_, list, done) table.insert(self.prompts, { kind = "save", list = list, done = done }) end
@@ -87,11 +92,14 @@ function Stage.new(root, device, opt)
 		GetTagged = function(_, t) return table.clone(tags[t] or {}) end,
 		GetInstanceAddedSignal = function() return Signal() end, GetInstanceRemovedSignal = function() return Signal() end,
 	}
+	local drawn = {}
 	local services = {
 		Players = setmetatable({ LocalPlayer = player, PlayerAdded = Signal(), PlayerRemoving = Signal() }, { __index = { GetPlayers = function() return { player } end } }),
 		Workspace = workspace, ReplicatedStorage = RS, UserInputService = UIS, CaptureService = Capture, CollectionService = Collection,
 		TweenService = { Create = function(_, o, info, goals) return { Play = function() for k, v in goals do o[k] = v end end, Cancel = function() end, Pause = function() end } end },
-		RunService = { PreSimulation = Gui.frame, Heartbeat = Gui.frame, RenderStepped = Gui.frame, BindToRenderStep = function(_, _, _, f) Gui.frame:Connect(f) end },
+		RunService = { PreSimulation = Gui.frame, PostSimulation = Gui.frame, Heartbeat = Gui.frame, RenderStepped = Gui.frame,
+			BindToRenderStep = function(_, name, _, f) drawn[name] = Gui.frame:Connect(f) end, UnbindFromRenderStep = function(_, name) drawn[name].Disconnect() drawn[name] = nil end },
+		Lighting = { ClockTime = 14 },
 		GuiService = { TouchControlsEnabled = true, GetGuiInset = function() return Vector2.new(0, device.top), Vector2.zero end },
 		ContextActionService = { BindActionAtPriority = function() end, UnbindAction = function() end },
 		HttpService = { JSONEncode = function(_, v) return serde.encode("json", v) end, JSONDecode = function(_, v) return serde.decode("json", v) end },
@@ -156,7 +164,7 @@ Stage.standIn = {
 			wheels[i] = { front = i < 3, angle = 0, omega = 0, radius = 1.4, contact = true, surfaceName = "asphalt", slipSpeed = 0, width = 1, s = 0.4, travel = 1, spin = 0, contactPos = Vector3.zero, contactNormal = vector.create(0, 1, 0), y = 0, bump = 0 }
 		end
 		local car = { model = model, spec = model.spec, crash = 0, twisted = 0, rig = { alive = function() return true end, wheels = { { modelY = 0 }, { modelY = 0 }, { modelY = 0 }, { modelY = 0 } } },
-			chassis = { AssemblyLinearVelocity = Vector3.zero, CFrame = roblox.CFrame.new(), Position = Vector3.zero, Size = Vector3.new(5, 1, 9), ReceiveAge = 0 },
+			chassis = model.Chassis,
 			sim = { wheels = wheels, speed = 0, forward = 0, engine = 900, redline = 6500, throttle = 0, brake = 0, gear = 1, shifted = 0, grounded = 4, airTime = 0, latAcc = 0, longAcc = 0, right = vector.create(1, 0, 0), up = vector.create(0, 1, 0), back = vector.create(0, 0, 1),
 				climb = { steep = 0, n = Vector3.new(0, 1, 0) }, trick = { mode = nil, mix = 0, flips = 0 }, leap = { count = 0 }, pilot = { mix = 0 }, nitro = 0, extra = 1,
 				revs = function(sim) return sim.engine / sim.redline end } }
@@ -176,6 +184,17 @@ Stage.standIn = {
 	Others = function() return { new = function() return { listen = nothing, update = nothing, adopt = nothing, horseOf = nothing, send = nothing } end } end,
 	Ground = function() return { ray = function() return nil end } end,
 	Rider = function() return { new = function() return nil end } end,
+	Cabin = function() return { new = function() return nil end } end,
+	-- (the photo finish is the real one, only nobody in it has a body)
+	Finish = function(self)
+		local F = self.real(self.shared.Carrera.Finish)
+		function F.copy(_, chassis)
+			local whole, c = Gui.make("Model", "Copia"), Gui.make("Part", "Chassis")
+			c.CFrame, c.Parent = chassis.CFrame, whole
+			return { model = whole, chassis = c, joints = {}, real = {}, people = {} }
+		end
+		return F
+	end,
 	Horse = function(self) return { Names = self.real(self.shared.Vehicle.Horse).Names, new = function()
 		return { gait = 1, landed = {}, steps = {}, ground = function() return 0 end, alive = function() return true end,
 			pose = function(h, _, how) self.posed, h.gait = table.clone(how), how.speed < 7 and 1 or how.speed < 17 and 2 or how.speed < 36 and 3 or 4 end,
@@ -208,7 +227,9 @@ function Stage:getOn(kind, mods)
 	seat:SetAttribute("IsMoped", true)
 	seat:SetAttribute("OwnerUserId", self.player.UserId)
 	seat.Position, seat.AssemblyLinearVelocity = Vector3.zero, Vector3.zero
-	seat.Parent = model
+	local chassis = Gui.make("Part", "Chassis")
+	chassis.AssemblyLinearVelocity, chassis.CFrame, chassis.Position, chassis.Size, chassis.ReceiveAge = Vector3.zero, roblox.CFrame.new(), Vector3.zero, Vector3.new(5, 1, 9), 0
+	seat.Parent, chassis.Parent, model.Parent = model, model, self.workspace
 	self.model = model
 	self.humanoid.SeatPart = seat
 	Gui.run(0.05)
@@ -295,6 +316,13 @@ end
 function Stage:picture(name, back)
 	local d = self.device
 	return { name = name or d.name, W = d.W, H = d.H, left = d.left, top = d.top, back = back, extra = glass(d), layers = Gui.screen(self.playerGui) }
+end
+
+-- a rival of the house without a body: only its chassis goes where it is moved
+function Stage.body(self)
+	local m, c = Gui.make("Model", "Rival"), Gui.make("Part", "Chassis")
+	c.CFrame, c.Parent, m.Parent = roblox.CFrame.new(), m, self.workspace
+	return m, function(x, z, look) c.CFrame = Gui.CFrame.lookAlong(Vector3.new(x, 2, z), look) end
 end
 
 local new = Stage.new

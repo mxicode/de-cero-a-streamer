@@ -1,5 +1,5 @@
 --[[
-  DE CERO A STREAMER - Stream HUD (LocalScript) v2.9  -  LIVE CHAT THAT FEELS REAL
+  DE CERO A STREAMER - Stream HUD (LocalScript) v2.10  -  LIVE CHAT THAT FEELS REAL
   WHERE IT GOES: StarterPlayer > StarterPlayerScripts, replace the "StreamHUD" LocalScript with this.
   Talks to the Streaming server Script (ReplicatedStorage > StreamRemote).
 
@@ -10,10 +10,13 @@
    📹 CLIP  (or key C)  record up to 30 s, tap again to stop. Then the panel shows COMPARTIR, GUARDAR and an X in place of
                         its buttons. Nobody has to do either: the X or CARD_SECONDS bring the usual buttons back.
    🎬                   the last clips of this visit, to share or save them later (it appears with the first clip).
-   AUTO                 starts a clip by itself at hype spots (ramps, burnout pit, drag strip, missions).
+   AUTO                 starts a clip by itself at hype spots (ramps, burnout pit, missions), at most one every 90 seconds, and in
+                        every race: from the start lights to the photo finish.
    💬                   chat on/off
    —                    shrink the stream panel to a small pill
 
+  v2.10: every race has its clip, cars and horses, one after the other: it begins when the lights come on and ends with the
+        photo finish from the sky (the races say when: BindableEvent Corta). The chat does not say who won before one sees it.
   v2.9: the drag races (src/client/Arrancones): what the chat shouts on the start line, at a burnout, a red light, a perfect
         start, on the strip and behind it, also when somebody comes with a horse. It knows who races there, and whoever has
         never been there hears about it.
@@ -430,6 +433,8 @@ local LINES = {
 	carrilpierde = { "casi casi 😭", "{me} LA REVANCHA!!", "ese caballo quería su siesta jaja", "le faltaron espuelas", "F por el caballo 🐴", "por poquito compa", "otra otra otra", "next time 💪", "dale una zanahoria y otra vez 🥕" },
 	carrilfoto = { "¿¿QUIÉN GANÓ?? 😱", "FOTO FOTO FOTO 📸", "yo vi que ganó {me}", "por una NARIZ 😭😭", "PHOTO FINISH!!", "no respiro compa", "los jueces andan sudando jaja" },
 	carrilfalso = { "jajaja se adelantó", "todavía no sonaba compa 😂", "SALIDA EN FALSO 🚩", "{me} espérate a la campana jaja", "se emocionó el caballo 😂" },
+	carrilritmo = { "¡¡QUÉ RITMO!! 🐎🔥", "ya agarró el paso 👏", "{me} va pegado al caballo", "PARECEN UNO SOLO 😱", "so smooth 🔥", "así se monta compa 🤠" },
+	carriltropiezo = { "se le fue el paso 😭", "¡AGARRA EL RITMO!", "{me} con el caballo, no contra el caballo 😂", "ARRE… ARRE… ARRE 🎵", "find the rhythm!!" },
 	carrilrecord = { "¡¡TIEMPAZO!! 🔥", "RÉCORD RÉCORD RÉCORD", "NEW RECORD 🏆", "{me} ese caballo vuela", "ni El Fantasma corre así 👻", "apúntenlo en la pizarra!!" },
 	-- the drag races: nobody puts up a sign for them either
 	rumorpista = { "dicen que en Los Mochis hay arrancones 👀", "{me} ¿ya corriste en la pista escondida? 🏁", "detrás de la Arena, entre el cerro... yo no dije nada 🤫", "Doña Chelo anda buscando quién le corra jaja", "a ver ese motor en los arrancones 🔥", "there's a hidden drag strip in Los Mochis 👀" },
@@ -441,10 +446,11 @@ local LINES = {
 	arranqueva = { "¡¡VAS GANANDO!! 🔥", "NO LO SUELTES", "¡PÍSALE PÍSALE PÍSALE! 💨", "ya casi la meta!!", "{me} VAMOS VAMOS VAMOS", "lo llevas atrás 😱", "GO GO GO", "échale el nitro!!" },
 	arranqueatras = { "¡¡ALCÁNZALO!! 😱", "MÉTELE NITRO COMPA", "se te está yendo 😭", "{me} todavía alcanzas!!", "¡A FONDO A FONDO! 💨", "NOOO se nos va", "come on come on come on", "hasta la tabla!!" },
 	arranquegana = { "¡¡GANÓ GANÓ GANÓ!! 🏆", "¡¡AJÚUUUA!! 🏁", "QUÉ CARRERÓN 🔥", "{me} eres el rey de la pista 👑", "ni las luces le vio jaja", "W RACE", "que le suba el sonidero!! 🔊", "así se corre compa", "clip it!!", "eso fue HISTÓRICO" },
-	arranquepierde = { "casi casi 😭", "{me} LA REVANCHA!!", "le falta motor jaja", "F", "por poquito compa", "otra otra otra", "next time 💪", "pásale al taller y vuelves 🔧", "no pasa nada, así se aprende" },
+	arranquepierde = { "casi casi 😭", "{me} LA REVANCHA!!", "los cambios compa, los cambios 😭", "F", "por poquito compa", "otra otra otra", "next time 💪", "traían lo mismo, fue pura mano 👀", "no pasa nada, así se aprende" },
+	arranqueritmo = { "¡¡QUÉ CAMBIOS!! 🔥", "PURO PERFECTO ⚡", "{me} trae manos de piloto 🏎️", "CLEAN SHIFTS 🔥", "así se maneja compa", "ni una le falla 😱" },
+	arranquetarde = { "¡¡CAMBIO CAMBIO CAMBIO!!", "se oye que llora ese motor 😭", "ese cambio llegó mañana 😂", "{me} mete el cambio compa", "SHIFT!! 💀" },
 	arranquefoto = { "¿¿QUIÉN GANÓ?? 😱", "FOTO FOTO FOTO 📸", "yo vi que ganó {me}", "por una DEFENSA 😭😭", "PHOTO FINISH!!", "no respiro compa", "que El Flash enseñe la foto!!" },
 	arranquerecord = { "¡¡TIEMPAZO!! 🔥", "RÉCORD RÉCORD RÉCORD", "NEW RECORD 🏆", "{me} eso no es carro, es cohete 🚀", "apúntenlo en la pizarra!!", "¿¿viste ese tiempo?? 😱" },
-	arranqueabuso = { "así hasta yo jajaja", "¿¿contra ese?? abusón 😂", "pobre, ni la vio 😭", "búscate uno de tu tamaño jaja", "eso no fue carrera, fue un saludo 💀", "{me} ahora contra uno que corra" },
 	arranquecaballo = { "¿¿A CABALLO EN LOS ARRANCONES?? 😂🐎", "un caballo de fuerza, literal 💀", "si gana el caballo me rapo jaja", "ese no quema llanta, quema herradura 🔥", "the horse is on the drag strip 💀💀" },
 	carril = { "¡las parejeras! 🐎🔥", "¿hoy hay carreras?", "{me} habla con Don Nacho", "qué ambientazo 🤠", "se oye la banda hasta acá 🎺", "yo quiero ver correr a La Chancla jaja", "saca tu caballo compa", "huele a elote 🌽" },
 	spam = { "W", "F", "L", "🔥", "🔥🔥🔥", "jajajaja", "xd", "KEKW", "gg", "😂😂😂", "💀", "o sea???", "uffff" },
@@ -490,10 +496,11 @@ local function pickLine(kind)
 	return (t:gsub("{me}", ME))
 end
 -- a little human sloppiness
+local SMALL = { ["Á"] = "á", ["É"] = "é", ["Í"] = "í", ["Ó"] = "ó", ["Ú"] = "ú", ["Ü"] = "ü", ["Ñ"] = "ñ" } -- (lower() leaves these big)
 local function messy(t)
 	local r = math.random()
 	if r < 0.10 and #t > 4 then
-		t = t:lower():gsub("¿", ""):gsub("¡", "")
+		t = t:lower():gsub("\195[\129-\156]", SMALL):gsub("¿", ""):gsub("¡", "")
 	elseif r < 0.16 then
 		t = t:gsub("%.$", "")
 	elseif r < 0.22 and t:lower():find("jaja") then
@@ -563,8 +570,8 @@ end
 ---------------------------------------------------------------------
 -- Banners
 ---------------------------------------------------------------------
--- the races (src/client/Carril, src/client/Arrancones) write in the sky too: "letras" = their clock and big letters, "tarjeta" =
--- the card with the result, which stands where the banners are
+-- the races (src/client/Carril, src/client/Arrancones) write in the sky too: "letras" = their clock and big letters, "pulso" = one is
+-- racing and has to see the road, "tarjeta" = the card with the result, which stands where the banners are
 local function racing()
 	for _, name in ipairs({ "CarrilHUD", "ArranconesHUD" }) do
 		local g = playerGui:FindFirstChild(name)
@@ -573,13 +580,25 @@ local function racing()
 	end
 	return nil
 end
+-- the photo finish of a race begins (attribute Foto): who won is a secret until the picture stands still
+local function secret()
+	for _, name in ipairs({ "CarrilHUD", "ArranconesHUD" }) do
+		local g = playerGui:FindFirstChild(name)
+		if g and g:GetAttribute("Foto") then return true end
+	end
+	return false
+end
+local function room() -- for a banner (the chat tells all of it as well)
+	local full = racing()
+	return (full == nil or full == "letras") and not secret()
+end
 local donToken = 0
 local function showDonation(text)
 	donToken = donToken + 1
 	local my = donToken
 	don.Text = text
 	don.Position = donAt + UDim2.fromOffset(0, racing() and 48 or 0)
-	don.Visible = racing() ~= "tarjeta" -- (the chat tells it as well)
+	don.Visible = room()
 	don.Size = UDim2.fromOffset(300, 38)
 	TweenService:Create(don, TweenInfo.new(0.25, Enum.EasingStyle.Back), { Size = UDim2.fromOffset(340, 44) }):Play()
 	pcall(function()
@@ -595,10 +614,10 @@ local function showBig(text, col)
 	local my = bigToken
 	big.Text = text
 	big.TextColor3 = col or GOLD
-	task.spawn(function() -- for 4 seconds; as long as the card of a race is there it waits behind it
+	task.spawn(function() -- for 4 seconds; it waits for the end of a race and its card
 		local left = 4
 		while bigToken == my and left > 0 do
-			big.Visible = racing() ~= "tarjeta"
+			big.Visible = room()
 			if big.Visible then left -= 0.25 end
 			task.wait(0.25)
 		end
@@ -626,7 +645,11 @@ local function setClipButton()
 end
 local function clock(seconds) return string.format("%d:%02d", math.floor(seconds / 60), math.floor(seconds % 60)) end
 local drawClips -- (below)
-local WHY = { ["carrera de caballos"] = "CARRERA", ["rampa"] = "RAMPA", ["burnout pit"] = "BURNOUT", ["arrancones"] = "ARRANCONES", ["misión"] = "MISIÓN" }
+local WHY = { ["carrera de caballos"] = "CARRERA", ["rampa"] = "RAMPA", ["burnout pit"] = "BURNOUT", ["arrancones"] = "ARRANCONES", ["carrera de arrancones"] = "ARRANCONES", ["misión"] = "MISIÓN" }
+local RACES = { ["carrera de caballos"] = true, ["carrera de arrancones"] = true } -- each of them gets its clip, and says itself when it is over
+local wanted            -- a race begins while something else is still being recorded: that one ends, and then the race's clip begins
+local startClip
+local told = false      -- it said already that this phone can't record by itself
 
 local function markSaved(b, clip)
 	b.Text = clip.saved and "✓ GUARDADO" or "💾 GUARDAR"
@@ -722,6 +745,11 @@ end
 local function onCaptureReady(result, capture)
 	recording = false
 	setClipButton()
+	if wanted then
+		task.delay(0.2, startClip, wanted)
+		wanted = nil
+		if recWhy then return end -- (one that had begun by itself on the way to the race: nobody needs it)
+	end
 	if not capture then
 		addChat("SISTEMA", result == Enum.VideoCaptureResult.ScreenSizeChanged and "El clip se cortó porque giraste la pantalla." or "Ese clip no se pudo guardar.", GREY, true)
 		return
@@ -734,9 +762,12 @@ local function onCaptureReady(result, capture)
 	drawClips()
 	openCard(clip)
 end
-local function startClip(why)
+startClip = function(why, tries)
 	if recording or not CaptureService then
-		if not CaptureService then addChat("SISTEMA", "Los clips no funcionan en este dispositivo.", GREY, true) end
+		if not CaptureService and not (why and told) then
+			told = told or why ~= nil
+			addChat("SISTEMA", "Los clips no funcionan en este dispositivo.", GREY, true)
+		end
 		return
 	end
 	recording = true
@@ -747,7 +778,12 @@ local function startClip(why)
 		if not ok or res ~= Enum.VideoCaptureStartedResult.Success then
 			recording = false
 			setClipButton()
-			addChat("SISTEMA", "No se pudo grabar el clip aquí (" .. tostring(ok and res or "error") .. ").", GREY, true)
+			if ok and res == Enum.VideoCaptureStartedResult.CapturingAlready and RACES[why] and (tries or 0) < 5 then
+				task.delay(0.5, startClip, why, (tries or 0) + 1) -- (the last one is still being put away)
+			elseif not (why and told) then
+				told = told or why ~= nil
+				addChat("SISTEMA", "No se pudo grabar el clip aquí (" .. tostring(ok and res or "error") .. ").", GREY, true)
+			end
 		elseif why then
 			addChat("SISTEMA", "🎬 Grabando clip: " .. why, GREY, true)
 		end
@@ -884,7 +920,7 @@ local function more(n, why)
 	if n and n > 0 then addChat("⭐", "+" .. n .. (n == 1 and " seguidor (" or " seguidores (") .. why .. ")", GOLD, true) end
 end
 
-remote.OnClientEvent:Connect(function(d)
+local function heard(d)
 	local k = d.tipo
 	bump()
 	if k == "salto" then
@@ -967,12 +1003,31 @@ remote.OnClientEvent:Connect(function(d)
 	elseif k == "premio" then
 		showBig("🏆 ¡" .. d.referidos .. " REFERIDOS! Desbloqueaste un premio", GOLD)
 	elseif k == "grabar" then
-		if auto and not recording and os.clock() - lastAuto > 90 then
+		local why = ({ rampa = "rampa", burnout = "burnout pit", arrancones = "arrancones", mision = "misión", carrera = "carrera de caballos", arrancon = "carrera de arrancones" })[d.motivo or ""]
+		if not auto then return end
+		if RACES[why] then
 			lastAuto = os.clock()
-			local why = ({ rampa = "rampa", burnout = "burnout pit", arrancones = "arrancones", mision = "misión", carrera = "carrera de caballos" })[d.motivo or ""]
+			if recording then
+				wanted = why
+				stopClip()
+			else startClip(why) end
+		elseif not recording and os.clock() - lastAuto > 90 then
+			lastAuto = os.clock()
 			startClip(why)
 		end
 	end
+end
+remote.OnClientEvent:Connect(function(d)
+	local since = os.clock()
+	while secret() and os.clock() - since < 6 do task.wait(0.05) end
+	heard(d)
+end)
+
+-- the race is over, photo finish and all (src/client/Carril, src/client/Arrancones): so is its clip
+local ends = new("BindableEvent", { Name = "Corta" }, gui)
+ends.Event:Connect(function()
+	wanted = nil
+	if RACES[recWhy] then stopClip() end
 end)
 
 -- the games of the arcade and the billar (src/client) tell the chat what is going on: Dice:Fire("juegorecord", 3)

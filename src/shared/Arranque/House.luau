@@ -1,7 +1,7 @@
 --[[
   DE CERO A STREAMER - House: the rival of the house on this phone (client; src/client/Arrancones uses it)
   Comes down the way in, turns into the lane next to mine, warms its tires, rolls to the line, waits with a nervous engine, runs by
-  its plan (Arrancones.plan: on every phone the same), brakes behind the line, by parachute if it has one, and stays there for a
+  its plan (Carrera/Pace: on every phone the same), brakes behind the line, by parachute if it has one, and stays there for a
   while.
 
     local house = House.new()
@@ -19,6 +19,7 @@ local Players = game:GetService("Players")
 local Workspace = game:GetService("Workspace")
 
 local Arrancones = require(script.Parent.Parent.Arrancones)
+local Pace = require(script.Parent.Parent.Carrera.Pace)
 local Car = require(script.Parent.Car)
 
 local House = {}
@@ -70,6 +71,7 @@ function House.new() return setmetatable({ burn = 0, off = 0, stood = 0, ran = f
 function House:dismiss()
 	if self.car then self.car:destroy() end
 	self.car, self.there, self.race, self.who, self.id, self.lane, self.far, self.staged, self.plan, self.time = nil, false, nil, nil, nil, nil, nil, false, nil, nil
+	self.luck = nil
 	self.burn, self.off, self.stood, self.z, self.seen, self.mine, self.green = 0, 0, 0, nil, nil, nil, nil
 	self.ran, self.gone = false, false
 end
@@ -98,7 +100,9 @@ function House:update(dt, s)
 	local g = s.gate
 	local r = g.r
 	if r and s.lane == r.c and s.mode ~= "libre" then return self:dismiss() end -- somebody drives onto its line (the server hears of it in a moment)
-	local new = r and (not self.race or self.race.id ~= r.id or self.race.lado ~= r.lado or self.lane ~= r.c or (self.ran and (g.s == "espera" or g.s == "listos")))
+	-- (the word that they run gets here a moment after the green light: that is still the same race)
+	local next = g.s == "espera" or g.s == "listos" and s.now < g.t
+	local new = r and (not self.race or self.race.id ~= r.id or self.race.lado ~= r.lado or self.lane ~= r.c or self.ran and next)
 	if new and (g.s == "espera" or g.s == "listos" or g.s == "corre") then
 		self:dismiss()
 		local who = A.rival(r.id, r.lado)
@@ -110,9 +114,10 @@ function House:update(dt, s)
 		end
 	elseif not r and self.race and not self.ran then return self:dismiss() end -- somebody else came: it is not needed
 	if not self.race then return end
-	if r and r.t ~= self.time then
-		self.time, self.plan = r.t, A.plan(self.who.go, r.t)
-		self.who.plan = self.plan
+	-- as strong as whoever it runs against (r.k), and its luck of today (r.q). It crosses the line exactly when the server says (r.t)
+	if r and r.k and (r.t ~= self.time or r.q ~= self.luck) then
+		self.time, self.luck, self.plan = r.t, r.q, Pace.rival(A, self.who, r.k, r.q)
+		self.who.plan, self.quick = self.plan, r.t and r.t > 0 and self.plan.time / r.t or 1
 	end
 	if g.s == "listos" or g.s == "corre" then self.green = g.t end
 	local car, data, go = self.car, self.data, self.who.go
@@ -125,7 +130,7 @@ function House:update(dt, s)
 
 	if self.plan and t > 0 then
 		self.ran, self.staged, self.burn = true, true, 0
-		local far, speed, nitro, gear, rpm, pull = A.at(self.plan, t)
+		local far, speed, nitro, gear, rpm, pull = Pace.where(self.plan, t * self.quick)
 		-- (its nose stood a little behind the line; at the other one it is exactly there)
 		local nose = A.START - A.NOSE * (1 - min(1, far / 20)) + far
 		self.far = nose - A.START

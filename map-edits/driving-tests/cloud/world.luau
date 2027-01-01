@@ -69,14 +69,22 @@ function MOCK.UIS:IsKeyDown(k) return MOCK.keys[k] == true end
 function MOCK.UIS:GetFocusedTextBox() return nil end
 function MOCK.UIS:GetDeviceGravity() return { Position = MOCK.gravity or Vector3.new(-9.81, 0, 0) } end -- held upright and level
 function MOCK.UIS:GetGamepadState() return MOCK.pad or {} end
-MOCK.Run = { PreSimulation = Signal(), Heartbeat = Signal(), RenderStepped = Signal(), Stepped = Signal() }
-function MOCK.Run:BindToRenderStep(_, _, f) MOCK.render = f end
+MOCK.Run = { PreSimulation = Signal(), PostSimulation = Signal(), Heartbeat = Signal(), RenderStepped = Signal(), Stepped = Signal() }
+MOCK.drawing = {} -- what runs right before a picture is drawn, in the order of its priority
+function MOCK.Run:BindToRenderStep(name, priority, f)
+	self:UnbindFromRenderStep(name)
+	table.insert(MOCK.drawing, { name = name, priority = priority, f = f })
+	table.sort(MOCK.drawing, function(a, b) return a.priority < b.priority end)
+end
+function MOCK.Run:UnbindFromRenderStep(name)
+	for i = #MOCK.drawing, 1, -1 do if MOCK.drawing[i].name == name then table.remove(MOCK.drawing, i) end end
+end
 MOCK.CAS = { bound = 0 }
 function MOCK.CAS:BindActionAtPriority(name, f, touch, priority, ...) assert(type(f) == "function" and type(priority) == "number") self.bound += 1 end
 function MOCK.CAS:UnbindAction() self.bound = 0 end
 MOCK.Gui = { TouchControlsEnabled = true }
 function MOCK.Gui:GetGuiInset() return Vector2.new(0, 36), Vector2.zero end
-MOCK.view = Vector2.new(800, 636) -- the whole screen
+MOCK.view = Vector2.new(tonumber(string.match(OPT.VIEW or "", "^%d+")) or 800, tonumber(string.match(OPT.VIEW or "", "%d+$")) or 636) -- the whole screen (VIEW=874x402: an iPhone 16 Pro)
 MOCK.sent = {}
 MOCK.event = { OnClientEvent = Signal(), OnServerEvent = Signal() }
 function MOCK.event:FireServer(...) table.insert(MOCK.sent, { ... }) self.OnServerEvent:Fire(me, ...) end
@@ -131,6 +139,7 @@ for path, text in SRC do
 	if running and within ~= "Vehicle" then
 		if not folders[within] then folders[within] = Instance.new("Folder") folders[within].Name = within end
 		local m = Instance.new("ModuleScript")
+		if running == "Screen" then text = string.gsub(text, "camera%.ViewportSize", "MOCK.view") end -- (as for Camera below)
 		m.Name, m.Source, m.Parent = running, prepare(text), folders[within]
 	end
 	local name = string.match(path, "^src/shared/Vehicle/(%w+)%.luau$")
@@ -268,11 +277,11 @@ function World.step(dt)
 		if not b.rest and b.box then b.rest = b.chassis.CFrame:ToObjectSpace(b.box.CFrame) end
 		move(model, b, dt)
 	end
-	if MOCK.render then
-		local t2 = os.clock()
-		MOCK.render(dt)
-		World.draw = (World.draw or 0) + os.clock() - t2
-	end
+	MOCK.Run.PostSimulation:Fire(dt)
+	local t2 = os.clock()
+	for _, d in table.clone(MOCK.drawing) do d.f(dt) end
+	if World.eye then World.camera.CFrame = World.eye end -- (a test looks at something else)
+	World.draw = (World.draw or 0) + os.clock() - t2
 end
 
 -- the ground under a point
@@ -498,6 +507,134 @@ function World.client()
 		["math.random() < 0.25 * bottle.burnt"] = "(MOCK.luck or math.random)() < 0.25 * bottle.burnt", -- a test can have Chuy's nitro overheat the engine, or never
 	}, "MOCK.client = { car = function() return car end, fx = function() return fx end, chute = function() return chute end, box = function() return box end, driving = function() return driving end, cam = cam, controls = controls, dash = dash, others = others, screen = screen, options = options, haptics = haptics, toast = toastLabel, getOff = getOff, park = park, bottle = function() return bottle end, horse = function() return horse end, trickText = trickText }")
 	return MOCK.client
+end
+
+---------------------------------------------------------------------
+-- races (strip.luau, races.luau)
+---------------------------------------------------------------------
+-- somebody who runs by the rules of src/shared/Carrera/Pace: gas o.react seconds after the start, a new press whenever the marks meet
+-- (o.off seconds late; o.press = false: only holds the gas), the nitro once when it is worth it (o.nitro = false: never).
+-- Call it in every frame with the seconds since the start (nil before) -> gas, nitro
+function World.racer(o)
+	local Lead = require(RS.Shared.Vehicle.Lead)
+	local went, done = false, false
+	local function press() MOCK.UIS.InputBegan:Fire({ KeyCode = Enum.KeyCode.ButtonR2, Position = Vector3.zero, UserInputType = Enum.UserInputType.Gamepad1, UserInputState = Enum.UserInputState.Begin }, true) end
+	return function(t)
+		if not t then went, done = false, false return 0, false end
+		if t < (o.react or 0.1) then return 0, false end
+		if not went then
+			went = true
+			press()
+			return 1, false
+		end
+		local call = Lead.race
+		if not call then return 1, false end
+		if o.press ~= false and call.due and call.due <= 1 / 120 - (o.off or 0) and not done then done = true press() elseif not call.due or call.due > 0.1 then done = false end
+		return 1, o.nitro ~= false and call.nitro == true
+	end
+end
+-- the stream on this phone, as far as the races talk to it: what it was told to say, and when a clip had to end
+function World.stream()
+	local gui = me:WaitForChild("PlayerGui")
+	local hud = Instance.new("ScreenGui")
+	hud.Name = "StreamHUD"
+	local s = { said = {}, cuts = 0 }
+	for _, name in { "Dice", "Corta" } do local b = Instance.new("BindableEvent") b.Name, b.Parent = name, hud end
+	hud.Dice.Event:Connect(function(kind) table.insert(s.said, kind) end)
+	hud.Corta.Event:Connect(function() s.cuts += 1 end)
+	hud.Parent = gui
+	return s
+end
+-- looks at the photo finish from the sky (Carrera/Finish) while a race goes on. sky.each() in every frame, sky.check(check) after it
+function World.sky(finish, line, way)
+	local sky = { cost = {}, phases = {}, at = {}, notes = {} }
+	local function note(ok, text) table.insert(sky.notes, { ok, text }) end
+	local function f(x) return string.format("%.2f", x) end
+	local make = finish.make
+	finish.make = function(self, r)
+		local t = os.clock()
+		make(self, r)
+		if r.ghost then table.insert(sky.cost, string.format("%s %.1f ms (%d parts, %d joints)", r.name, (os.clock() - t) * 1000, #r.ghost.model:GetDescendants(), #r.ghost.real)) end
+	end
+	local function pieces(list, root)
+		for _, d in root:GetDescendants() do if d:IsA("BasePart") or d:IsA("Decal") then table.insert(list, d) end end
+	end
+	local seen = {} -- everything that gets hidden, and how it was before
+	function sky.start()
+		table.clear(sky.phases) table.clear(sky.at) table.clear(sky.notes) table.clear(sky.cost) table.clear(seen)
+		sky.names, sky.over = nil, nil
+	end
+	function sky.each()
+		local phase = finish.phase or "-"
+		if sky.phases[#sky.phases] ~= phase then
+			table.insert(sky.phases, phase)
+			sky.at[phase] = World.clock
+			if phase == "maneja" then
+				local list = {}
+				for _, r in finish.racers do
+					note(r.ghost ~= nil, "a copy of " .. r.name)
+					if not r.ghost then continue end
+					pieces(list, r.model)
+					for _, c in r.ghost.people do pieces(list, c) end
+					local all, loose, real = 0, 0, {}
+					for _, d in r.ghost.model:GetDescendants() do if d:IsA("BasePart") then all += 1 if d ~= r.ghost.chassis and d.AssemblyRootPart ~= r.ghost.chassis.AssemblyRootPart then loose += 1 end end end
+					for _, root in { r.model, table.unpack(r.ghost.people) } do for _, d in root:GetDescendants() do if d:IsA("BasePart") then table.insert(real, d) end end end
+					note(all == #real and loose == 0, string.format("%s: %d parts like the real one's %d, %d of them loose", r.name, all, #real, loose))
+				end
+				for _, m in finish.track.over() do pieces(list, m) end
+				for _, d in list do seen[d] = d.LocalTransparencyModifier end
+			elseif phase == "lenta" then
+				sky.opened = true
+				local shown, hidden = 0, 0
+				for d in seen do
+					local part = d:IsA("BasePart") and d or d:FindFirstAncestorWhichIsA("BasePart")
+					local above = false
+					for _, m in finish.track.over() do if d:IsDescendantOf(m) and part.Position.Y < finish.track.floor + 4 then above = true end end
+					if not above then if d.LocalTransparencyModifier < 1 then shown += 1 else hidden += 1 end end
+				end
+				note(shown == 0 and hidden > 20, hidden .. " parts of the real ones out of sight, " .. shown .. " still there")
+			elseif phase == "dicho" then
+				-- where everybody is in the picture
+				local box, cam = finish.box, World.camera
+				local k = box.H / 2 / math.tan(math.rad(cam.FieldOfView) / 2)
+				note(math.abs(cam.FieldOfView - 50) < 0.01 and math.abs(cam.CFrame.Position.X - line) < 0.01, "from right over the line, " .. f(cam.CFrame.Position.Y) .. " up")
+				local names = {}
+				for _, r in finish.plan.order do
+					local nose = (r.ghost.chassis.Position.X - line) * way + r.reach
+					note(math.abs(nose + r.gap) < 0.35, string.format("%s: nose %s studs from the line, its time says %s", r.name, f(nose), f(-r.gap)))
+					local low, high, right = math.huge, -math.huge, -math.huge
+					for _, d in r.ghost.model:GetDescendants() do
+						if d:IsA("BasePart") and d.Transparency < 0.95 and d.LocalTransparencyModifier < 0.95 then
+							local p = cam.CFrame:PointToObjectSpace(d.Position)
+							local x, y = box.W / 2 + p.X / -p.Z * k, box.H / 2 - p.Y / -p.Z * k
+							low, high, right = math.min(low, y), math.max(high, y), math.max(right, x)
+						end
+					end
+					note(low > box.top - 4 and high < box.bottom + 4 and right < box.W, string.format("%s is drawn from %d to %d, as far as %d to the right (free: %d to %d, %d)", r.name, low, high, right, box.top, box.bottom, box.right))
+					table.insert(names, r.name1.Text .. " " .. r.name2.Text)
+				end
+				sky.names = table.concat(names, " | ")
+			elseif phase == "-" and sky.opened then
+				sky.opened = false
+				local off, folder = 0, workspace:FindFirstChild("FotoFinish")
+				for d, was in seen do if d.Parent and math.abs(d.LocalTransparencyModifier - was) > 0.01 then off += 1 end end
+				note(off == 0, off .. " parts of the real ones look different than before")
+				note(folder == nil or #folder:GetChildren() == 0, "nothing of the picture is left over")
+			end
+		end
+	end
+	function sky.check(check)
+		local out = {}
+		for i, p in sky.phases do
+			local after = sky.phases[i + 1]
+			if p ~= "-" and after then table.insert(out, p .. " " .. f(sky.at[after] - sky.at[p]) .. " s") end
+		end
+		print("   the photo finish: " .. table.concat(out, ", ") .. " | copies: " .. table.concat(sky.cost, ", "))
+		if sky.names then print("   on the picture: " .. sky.names) end
+		for _, n in sky.notes do check(n[1], n[2]) end
+		check(sky.names ~= nil, "there was a picture")
+	end
+	return sky
 end
 
 ---------------------------------------------------------------------

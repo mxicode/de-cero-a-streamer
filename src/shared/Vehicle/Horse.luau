@@ -228,6 +228,8 @@ function Horse.follow(s, dt, how)
 	s.amount = smooth(0, 2.4, s.speed)                       -- standing: every hoof is under its shoulder
 	local flying = min(s.offF, s.offH)
 	local moving = v > 0.25 and rate * (1 - 0.55 * flying) * (1 - 0.35 * s.slide) or 0
+	-- in a race the legs keep the beat of ARRE (`tact` = where they should be now)
+	if how.tact and moving > 2.7 then moving *= 1 + clamp(((how.tact - s.phase + 0.5) % 1 - 0.5) * 2.5, -0.3, 0.3) end
 	s.back = (how.speed or 0) < 0
 	s.phase = (s.phase + dt * moving * (s.back and -1 or 1)) % 1
 	return s
