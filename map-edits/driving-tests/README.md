@@ -375,7 +375,7 @@ joints and never the vehicle. In the view over the handlebars the own rider is n
 Roblox sits everybody bolt upright, with the top of the head 3.75 studs over the seat (more with hair), and every roof of the game is 0.6 to 0.9 studs
 lower than that. So heads came out of every car. `Cabin` seats driver and passengers the way one sits in the real thing: hips down in the cushion, leaned back as
 far as it takes to fit, hands on the steering wheel (they go around with it), feet at the pedals; they lean into the corners and nod when it brakes. Very tall avatars sink a little
-deeper, broad shoulders are pulled in, and a hat or wings that don't fit under the roof are not drawn until one gets out. An avatar is measured when it gets in and once more
+deeper, broad shoulders are pulled in. Hair and hats always stay on (one sinks to make room, up to a limit); wings or a backpack that don't fit are not drawn until one gets out. An avatar is measured when it gets in and once more
 after three seconds, when its clothes have arrived. Every phone does this for everybody it sees; the vehicle itself knows nothing of it.
 
 How a car is inside says its line in `ROOMS` there: lowest place of the roof over the heads, floor, steering wheel (middle, radius, how far it leans), and for each seat where the hips go, how
