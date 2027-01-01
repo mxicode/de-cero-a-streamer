@@ -188,7 +188,7 @@ return function(K, roblox, B)
 	for i, q in M.RIVALS do
 		table.insert(rows, { "Fila" .. i, string.format("%d · %s · %.1f s", i, q.star and "LA ESTRELLA" or string.upper(q.name), q.time), C.white, 0.04, 0.14 + (i - 1) * 0.105, 0.92, 0.095, true })
 	end
-	table.insert(rows, { "Abajo", "ARRASTRE LIMPIO · SIN APUESTAS · GANA LA NARIZ", rgb(200, 220, 205), 0.03, 0.90, 0.94, 0.07 })
+	table.insert(rows, { "Abajo", "ARRASTRE LIMPIO · GANA LA PRIMERA NARIZ", rgb(200, 220, 205), 0.03, 0.90, 0.94, 0.07 })
 	K.board(list, "Left", rgb(24, 58, 42), rows, { font = Font.GothamBold, far = 190, bright = 1.2 })
 	K.tag(list, "CarrilTablero", { Que = "retadores" })
 	K.box(nacho, "Mesa", 208.0, 210.4, 0.2, 3.2, 570.5, 579.5, C.wood, Wood) K.box(nacho, "Mantel", 207.9, 210.5, 3.2, 3.32, 570.4, 579.6, rgb(200, 36, 44), Fabric)
@@ -208,6 +208,8 @@ return function(K, roblox, B)
 		K.sign(s, "Front", string.upper(q.name) .. (away and "\nLLEGA DE NOCHE" or "\n" .. string.format("%.1f s", q.time)), C.white, { far = 130, high = 0.06 })
 	end
 	K.box(st, "VigaLetreros", 222.5, 283.5, 10.2, 10.6, 563.7, 564.2, C.steel, Metal, NOCOL)
+	-- (the name of the stable was on its back wall, behind these boards: now it stands on the edge of the roof)
+	K.shift(old.LetreroCaballeriza, 0, 3.2, -40.7)
 	B.person(st, "Caballerango", B.at(242, 560, 180, 0.4)) B.person(st, "Cruzado2", B.at(262, 559, 160, 0.4)) B.person(st, "Ella1", B.at(265.4, 558.6, 200, 0.4)).Name = "Ella1"
 	-- the star sleeps in its own trailer
 	local star = K.model(r, "Estrella")

@@ -27,6 +27,7 @@
    Streaming:Invoke("ponEquipo", player, kind, level)     -> true (it is paid already)
    Streaming:Invoke("antojo", player, { nombre, icono, crowd, segundos }) -> more people for a while
    Streaming:Invoke("juego", player, feria, { juego, puntos, record, gano }) -> what it paid, and what is left for today
+   Streaming:Invoke("grabar", player, "carrera")          -> a good moment for a clip begins (the phone decides)
    Streaming:Invoke("prueba", player)                     -> the game as somebody new sees it, nothing of it is saved
 ]]
 
@@ -690,6 +691,9 @@ api.OnInvoke = function(action, player, a, b, c)
 		local f = hype(player, info.gano == false and 2 or 5 + 5 * math.clamp((tonumber(a) or 0) / 100, 0, 1) + (info.record and 10 or 0), 0.02, zoneFactor(s, "juego"))
 		send(player, "juego", { juego = info.juego, puntos = info.puntos, record = info.record, gano = info.gano, seguidores = f })
 		return { pagado = paid, queda = math.max(0, cap - s.juegoHoy) }
+	elseif action == "grabar" then
+		if live(s) then send(player, "grabar", { motivo = a }) end
+		return true
 	elseif action == "prueba" then
 		if s.prueba or not live(s) then return nil end
 		s.prueba = { tel = s.tel, equipo = s.equipo }

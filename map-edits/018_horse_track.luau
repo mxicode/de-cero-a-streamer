@@ -12,6 +12,7 @@
                   finish.luau   arch, judges, boards, winner's circle, painted walls, lamps
                   ranch.luau    the part at the street: avenue, paddock, stable with the rivals, band, tables
                   crowd.luau    pickups, people, what stands around
+                  rival.luau    the horse of the house and its jockey, for the phones to copy (ReplicatedStorage)
                   build.sh      trucks, people and horses, shaped with python and joined in Roblox's cloud -> build/*.rbxm (first!)
   To undo: upload version 196 again (with the src/ of commit f412c9b).
 ]]
@@ -76,7 +77,7 @@ function B.pick(list) return list[1 + math.floor(B.chance() * #list * 0.99999)] 
 
 local t = Terrain.read(game)
 B.ground = function() return 0 end
-for _, name in { "clear", "ridge", "track", "gate", "finish", "ranch", "crowd" } do
+for _, name in { "clear", "ridge", "track", "gate", "finish", "ranch", "crowd", "rival" } do
 	if fs.isFile("map-edits/018_horse_track/" .. name .. ".luau") then
 		local n = #K.changes
 		require("./018_horse_track/" .. name)(K, roblox, B, t)

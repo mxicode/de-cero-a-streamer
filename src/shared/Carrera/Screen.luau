@@ -1,0 +1,316 @@
+--[[
+  DE CERO A STREAMER - Screen of the horse races (client; src/client/Carril uses it)
+
+    local screen = Screen.new(playerGui, { again = f, close = f })
+    screen:bar(info)            the race: info = { time, place, of, marks = { { lane, part = 0..1, me }, ... } }, nil = gone
+    screen:say(text, sub, color, seconds)     big letters under it (nil seconds = until the next ones; nil text = gone)
+    screen:card(result, more)   who won, by how much, what it pays, REVANCHA. nil = gone
+    screen:curtain(text)        black while the horse is taken to the gate; nil = open again
+    screen:fit()                after the size of the screen changed (by itself, too)
+
+  Everything stands in the free sky between the stream panel and the buttons BAJAR and MENÚ (Ui.sky), never on the chat and
+  never on the pedals. The card has the tag SobreManejo: fingers on it don't press anything underneath.
+]]
+local CollectionService = game:GetService("CollectionService")
+local GuiService = game:GetService("GuiService")
+local TweenService = game:GetService("TweenService")
+local Workspace = game:GetService("Workspace")
+
+local Shared = script.Parent.Parent
+local Carril = require(Shared.Carril)
+local Ui = require(Shared.Vehicle.Ui)
+local Icons = require(Shared.Icons)
+
+local Screen = {}
+Screen.__index = Screen
+
+local BLACK, BOLD = Enum.Font.GothamBlack, Enum.Font.GothamBold
+local GOLD, GREEN, GREY, RED = Color3.fromRGB(255, 214, 80), Color3.fromRGB(70, 220, 120), Color3.fromRGB(176, 182, 194), Color3.fromRGB(255, 96, 84)
+Screen.GOLD, Screen.GREEN, Screen.GREY, Screen.RED = GOLD, GREEN, GREY, RED
+local function rgb(c) return Color3.fromRGB(c[1], c[2], c[3]) end
+
+local function gui(name, order, inset)
+	local g = Instance.new("ScreenGui")
+	g.Name, g.ResetOnSpawn, g.DisplayOrder, g.IgnoreGuiInset = name, false, order, inset == true
+	g.ZIndexBehavior = Enum.ZIndexBehavior.Sibling
+	return g
+end
+local function text(parent, name, font, size, color, align)
+	local l = Instance.new("TextLabel")
+	l.Name, l.BackgroundTransparency, l.Font, l.TextSize, l.TextColor3, l.Text = name, 1, font, size, color or Ui.WHITE, ""
+	l.TextXAlignment = align or Enum.TextXAlignment.Center
+	l.Parent = parent
+	return l
+end
+-- as big as it fits, never bigger than `size`
+local function fits(l, size, least)
+	l.TextScaled, l.TextWrapped = true, true
+	local c = Instance.new("UITextSizeConstraint")
+	c.MaxTextSize, c.MinTextSize = size, least or 8
+	c.Parent = l
+	return l
+end
+local function put(o, x, y, w, h) o.Position, o.Size = UDim2.fromOffset(x, y), UDim2.fromOffset(w, h) end
+
+function Screen.new(playerGui, on)
+	local self = setmetatable({ on = on or {}, marks = {}, shown = 0 }, Screen)
+	local g = gui("CarrilHUD", 21)
+	self.gui = g
+
+	---------------------------------------------------------------- the race
+	local bar = Ui.frame(g, "Barra", Ui.PANEL, 0.22)
+	Ui.corner(bar, 9)
+	bar.Visible = false
+	self.barra = bar
+	self.place = text(bar, "Lugar", BLACK, 20, GOLD, Enum.TextXAlignment.Left)
+	self.clock = Ui.steady(text(bar, "Reloj", BLACK, 20, Ui.WHITE, Enum.TextXAlignment.Right), "0123456789.")
+	local way = Ui.frame(bar, "Pista", Color3.fromRGB(150, 112, 76), 0)
+	Ui.corner(way, 4)
+	self.way = way
+	for i = 1, 3 do -- every 50 varas
+		local t = Ui.frame(way, "Vara", Ui.WHITE, 0.45)
+		t.AnchorPoint, t.Position, t.Size = Vector2.new(0.5, 0), UDim2.fromScale(i / 4, 0), UDim2.new(0, 2, 1, 0)
+	end
+	local line = Ui.frame(way, "Meta", Ui.WHITE)
+	line.AnchorPoint, line.Position, line.Size = Vector2.new(1, 0.5), UDim2.fromScale(1, 0.5), UDim2.new(0, 5, 1, 12)
+	for i = 0, 3 do
+		local q = Ui.frame(line, "Cuadro", Ui.INK)
+		q.Position, q.Size = UDim2.fromScale(i % 2 * 0.5, i / 4), UDim2.fromScale(0.5, 0.25)
+	end
+
+	---------------------------------------------------------------- big letters
+	local say = Ui.frame(g, "Aviso", Ui.PANEL, 0.25)
+	Ui.corner(say, 10)
+	say.Visible = false
+	self.aviso = say
+	self.big = fits(text(say, "Grande", BLACK, 30, GOLD), 30)
+	self.small = fits(text(say, "Chico", BOLD, 15, Ui.WHITE), 15)
+
+	---------------------------------------------------------------- the card
+	local card = Ui.frame(g, "Tarjeta", Ui.PANEL, 0.06)
+	card.Active = true -- (a finger on it does nothing to what is below)
+	Ui.corner(card, 12)
+	self.edge = Ui.stroke(card, GOLD, 0.2, 2)
+	card.Visible = false
+	CollectionService:AddTag(card, "SobreManejo")
+	self.tarjeta = card
+	self.title = fits(text(card, "Titulo", BLACK, 24, GOLD), 24)
+	local photo = Ui.frame(card, "Foto", Color3.fromRGB(150, 112, 76), 0)
+	photo.ClipsDescendants = true
+	Ui.corner(photo, 7)
+	self.photo = photo
+	local wire = Ui.frame(photo, "Raya", Ui.WHITE, 0)
+	wire.ZIndex = 3
+	self.wire = wire
+	self.runs = {}
+	for i = 1, 2 do
+		local r = {}
+		r.horse = text(photo, "Caballo" .. i, BOLD, 30, Ui.WHITE, Enum.TextXAlignment.Left)
+		r.horse.Text, r.horse.ZIndex = "🐎", 2
+		r.name = text(photo, "Nombre" .. i, BLACK, 11, Ui.WHITE, Enum.TextXAlignment.Right)
+		r.name.TextStrokeTransparency, r.name.ZIndex, r.name.TextTruncate = 0.5, 4, Enum.TextTruncate.AtEnd
+		self.runs[i] = r
+	end
+	self.times = fits(text(card, "Tiempos", BOLD, 14, Ui.WHITE), 14)
+	self.pay = fits(text(card, "Premio", BLACK, 17, GREEN), 17)
+	self.tip = fits(text(card, "Consejo", BOLD, 12, GREY), 12)
+	local function button(name, color)
+		local b = Instance.new("TextButton")
+		b.Name, b.BackgroundColor3, b.BorderSizePixel, b.AutoButtonColor, b.Font, b.TextColor3, b.Text = name, color, 0, true, BLACK, Ui.WHITE, ""
+		b.Parent = card
+		Ui.corner(b, 9)
+		return fits(b, 15)
+	end
+	self.again = button("Revancha", Color3.fromRGB(30, 140, 80))
+	local pad = Instance.new("UIPadding")
+	pad.PaddingLeft, pad.PaddingRight, pad.PaddingTop, pad.PaddingBottom = UDim.new(0, 8), UDim.new(0, 8), UDim.new(0, 6), UDim.new(0, 6)
+	pad.Parent = self.again
+	self.shut = button("Cerrar", Color3.fromRGB(58, 60, 72))
+	Icons.cross(self.shut, 16)
+	local timer = Ui.frame(card, "Reloj", GOLD, 0.25)
+	self.timer = timer
+	self.again.Activated:Connect(function() if self:awake() and self.on.again then self.on.again() end end)
+	self.shut.Activated:Connect(function()
+		if not self:awake() then return end
+		self:card(nil)
+		if self.on.close then self.on.close() end
+	end)
+	g.Parent = playerGui
+
+	---------------------------------------------------------------- the curtain
+	local c = gui("CarrilTelon", 90, true)
+	c.Enabled = false
+	local black = Ui.frame(c, "Negro", Color3.new(0, 0, 0), 1)
+	black.Size = UDim2.fromScale(1, 1)
+	self.black = black
+	self.word = text(black, "Texto", BLACK, 24, Ui.WHITE)
+	self.word.Size, self.word.TextTransparency = UDim2.fromScale(1, 1), 1
+	self.telon = c
+	c.Parent = playerGui
+
+	self:fit()
+	g:GetPropertyChangedSignal("AbsoluteSize"):Connect(function() self:fit() end)
+	return self
+end
+
+-- (a tap meant for something that was there a moment ago must not press REVANCHA)
+function Screen:awake() return self.tarjeta.Visible and os.clock() - self.shown > 0.45 end
+
+function Screen:fit()
+	local camera = Workspace.CurrentCamera
+	if not camera then return end
+	local view = camera.ViewportSize
+	local W = self.gui.AbsoluteSize.X > 50 and self.gui.AbsoluteSize.X or view.X
+	local H = self.gui.AbsoluteSize.Y > 50 and self.gui.AbsoluteSize.Y or view.Y - GuiService:GetGuiInset().Y
+	local sky = Ui.sky(W, view)
+	local k, w = sky.k, math.floor(sky.w)
+	local x, y = math.floor(sky.x - w / 2), sky.y + 4
+	local h = math.floor(46 * k)
+	put(self.barra, x, y, w, h)
+	put(self.place, 10, 1, 90, math.floor(24 * k))
+	self.clock:each(function(l) put(l, w - 100, 1, 90, math.floor(24 * k)) end)
+	local thick = math.floor(9 * k)
+	put(self.way, 14, h - thick - math.floor(9 * k), w - 28, thick)
+	put(self.aviso, x, y + h + 6, w, math.floor(62 * k))
+	put(self.big, 8, 3, w - 16, math.floor(34 * k))
+	put(self.small, 8, math.floor(37 * k), w - 16, math.floor(22 * k))
+
+	local cw = math.min(w, 380)
+	local small = H < 330
+	local a = { title = 30, photo = small and 46 or 58, times = 19, pay = 22, tip = small and 0 or 17, button = 42 }
+	local cy, gap = 8, 5
+	local cx = 12
+	put(self.title, cx, cy, cw - 24, a.title) cy += a.title + gap
+	put(self.photo, cx, cy, cw - 24, a.photo) cy += a.photo + gap
+	put(self.times, cx, cy, cw - 24, a.times) cy += a.times + 2
+	put(self.pay, cx, cy, cw - 24, a.pay) cy += a.pay + 2
+	self.tip.Visible = a.tip > 0
+	put(self.tip, cx, cy, cw - 24, math.max(a.tip, 1)) cy += a.tip + (a.tip > 0 and gap or 2)
+	put(self.again, cx, cy, cw - 24 - 54, a.button)
+	put(self.shut, cw - 12 - 46, cy, 46, a.button)
+	cy += a.button + 9
+	put(self.timer, cx, cy - 5, cw - 24, 2)
+	put(self.tarjeta, math.floor(sky.x - cw / 2), y, cw, cy)
+	self.width, self.tall = cw - 24, a.photo
+	if self.result then self:develop() end
+end
+
+---------------------------------------------------------------------
+function Screen:bar(info)
+	self.barra.Visible = info ~= nil
+	if not info then return end
+	self.clock:set(string.format("%.1f", info.time))
+	local place = info.place and info.place .. "° de " .. info.of or ""
+	if self.place.Text ~= place then
+		self.place.Text = place
+		self.place.TextColor3 = info.place == 1 and GOLD or Ui.WHITE
+	end
+	for i, m in ipairs(info.marks) do
+		local d = self.marks[i]
+		if not d then
+			local f = Ui.frame(self.way, "Caballo", Ui.WHITE)
+			f.AnchorPoint = Vector2.new(0.5, 0.5)
+			Ui.corner(f, 20)
+			d = { frame = f, edge = Ui.stroke(f, Ui.INK, 0.2, 1.5), label = text(f, "Numero", BLACK, 11) }
+			d.label.Size = UDim2.fromScale(1, 1)
+			self.marks[i] = d
+		end
+		if d.lane ~= m.lane or d.me ~= m.me then
+			d.lane, d.me = m.lane, m.me
+			local cloth = Carril.CLOTH[m.lane]
+			d.frame.BackgroundColor3, d.label.TextColor3, d.label.Text = rgb(cloth[1]), rgb(cloth[2]), tostring(m.lane)
+			local s = m.me and 22 or 16
+			d.frame.Size, d.frame.ZIndex, d.label.ZIndex = UDim2.fromOffset(s, s), m.me and 5 or 4, m.me and 6 or 5
+			d.label.TextSize = m.me and 14 or 11
+			d.edge.Color, d.edge.Thickness = m.me and GOLD or Ui.INK, m.me and 2.5 or 1.5
+		end
+		d.frame.Visible = true
+		d.frame.Position = UDim2.fromScale(math.clamp(m.part, 0, 1), 0.5)
+	end
+	for i = #info.marks + 1, #self.marks do self.marks[i].frame.Visible = false end
+end
+
+local sayId = 0
+function Screen:say(big, sub, color, seconds)
+	sayId += 1
+	local my = sayId
+	self.aviso.Visible = big ~= nil
+	if not big then return end
+	self.big.Text, self.big.TextColor3 = big, color or GOLD
+	self.small.Text = sub or ""
+	if seconds then task.delay(seconds, function() if sayId == my then self.aviso.Visible = false end end) end
+end
+
+---------------------------------------------------------------------
+-- The card
+---------------------------------------------------------------------
+-- the photo at the line: the race goes to the left (the little horse of every phone looks that way), the first nose is on the
+-- line and the other one as far behind as it really was, one body = one horse
+function Screen:develop()
+	local r = self.result
+	local w, h = self.width, self.tall
+	local line = 26
+	put(self.wire, line, 0, 2, h)
+	local size = math.floor(h * 0.62)
+	local body = size * 0.95
+	local most = w - line - size - 4
+	for i, q in ipairs(self.runs) do
+		local run = r.runs and r.runs[i]
+		q.horse.Visible, q.name.Visible = run ~= nil, run ~= nil
+		if run then
+			local x = line + math.min(run.behind * body, most)
+			q.horse.TextSize = size
+			put(q.horse, x, (i - 1) * (h - size - 4) * 0.8 + 1, size + 8, size + 2)
+			q.name.Text = run.name
+			q.name.TextColor3 = run.me and GOLD or Ui.WHITE
+			-- next to the horse where there is room
+			local right = w - x - size - 14
+			if right > 70 then
+				q.name.TextXAlignment = Enum.TextXAlignment.Left
+				put(q.name, x + size + 10, (i - 1) * (h - size - 4) * 0.8 + size * 0.3, right, 14)
+			else
+				q.name.TextXAlignment = Enum.TextXAlignment.Right
+				put(q.name, line + 8, (i - 1) * (h - size - 4) * 0.8 + size * 0.3, x - line - 14, 14)
+			end
+		end
+	end
+end
+
+-- result = { title, color, runs = { { name, behind = bodies, me }, ... }, times, pay, tip, again, seconds }
+function Screen:card(result)
+	self.result = result
+	self.tarjeta.Visible = result ~= nil
+	if not result then return end
+	self.shown = os.clock()
+	self.title.Text, self.title.TextColor3, self.edge.Color = result.title, result.color or GOLD, result.color or GOLD
+	self.times.Text, self.pay.Text, self.tip.Text = result.times or "", result.pay or "", result.tip or ""
+	self.pay.TextColor3 = result.payColor or GREEN
+	self.again.Text = result.again or "REVANCHA"
+	self:develop()
+	local seconds = result.seconds or Carril.REVENGE
+	local w = self.width
+	self.timer.Size = UDim2.fromOffset(w, 2)
+	TweenService:Create(self.timer, TweenInfo.new(seconds, Enum.EasingStyle.Linear), { Size = UDim2.fromOffset(0, 2) }):Play()
+	local mine = result
+	task.delay(seconds, function()
+		if self.result == mine then
+			self:card(nil)
+			if self.on.close then self.on.close() end
+		end
+	end)
+end
+
+function Screen:curtain(word)
+	local on = word ~= nil
+	if on then
+		self.telon.Enabled = true
+		self.word.Text = word
+	end
+	self.dark = on
+	local info = TweenInfo.new(on and 0.18 or 0.35)
+	TweenService:Create(self.black, info, { BackgroundTransparency = on and 0 or 1 }):Play()
+	TweenService:Create(self.word, info, { TextTransparency = on and 0 or 1 }):Play()
+	if not on then task.delay(0.4, function() if not self.dark then self.telon.Enabled = false end end) end
+end
+
+return Screen

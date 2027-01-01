@@ -1,5 +1,5 @@
 --[[
-  DE CERO A STREAMER - Stream HUD (LocalScript) v2.7  -  LIVE CHAT THAT FEELS REAL
+  DE CERO A STREAMER - Stream HUD (LocalScript) v2.8  -  LIVE CHAT THAT FEELS REAL
   WHERE IT GOES: StarterPlayer > StarterPlayerScripts, replace the "StreamHUD" LocalScript with this.
   Talks to the Streaming server Script (ReplicatedStorage > StreamRemote).
 
@@ -14,6 +14,8 @@
    💬                   chat on/off
    —                    shrink the stream panel to a small pill
 
+  v2.8: the horse races at Carril Los Mochis (src/client/Carril): what the chat shouts in the gate, on the track and at the
+        line, and a clip that starts by itself when the gate closes.
   v2.7: the horse. The chat has its own words for somebody who shows up on one: getting on, running, jumping, standing up
         on its hind legs, falling. It asks about the truck only while you sit in one, and takes no chair for a motorcycle.
         One new follower is "1 seguidor".
@@ -414,12 +416,23 @@ local LINES = {
 	brinco = { "¡¡BRINCÓ!! 🐎", "qué salto tan limpio", "ese caballo tiene alas 😮", "OTRA OTRA", "W jump", "como en las olimpiadas jaja", "{me} brinca una patrulla", "horse go brrr 💀", "ni la tocó 👏" },
 	demanos = { "¡¡SE PARÓ DE MANOS!! 😱", "ESE SÍ es un caballito de verdad 😂", "puro charro 🤠🔥", "clip it!!", "{me} pareces estatua de general jaja", "qué chulada de caballo 😍", "relinchó y todo 🐴", "like in the movies 🎬", "foto foto foto 📸" },
 	tropezon = { "pobre caballo 😭", "el caballo: ¿y este quién es? 💀", "jajaja lo quiso tumbar", "F por el caballo", "{me} no le eches la culpa al caballo", "así no se frena compa", "ni el caballo te hace caso jaja", "is the horse ok?? 😭" },
+	-- the horse races
+	carrilcajon = { "¿¿VAS A CORRER?? 🐎🔥", "ya lo metieron al partidero 👀", "{me} agárrate bien", "shhh ya mero suena la campana 🔔", "qué nervios compa 😬", "doscientas varas y a volar", "{me} suelta el gas hasta que suene", "esto está mejor que la tele jaja", "LET'S GOOO 🐎", "ese caballo ya quiere salir" },
+	carrilva = { "¡¡VAS GANANDO!! 🔥", "NO LO SUELTES", "¡ARRE ARRE ARRE! 🐎💨", "ya casi la raya!!", "{me} VAMOS VAMOS VAMOS", "lo lleva atrás 😱", "GO GO GO", "métele todo compa!!" },
+	carrilatras = { "¡¡ALCÁNZALO!! 😱", "MÉTELE ESPUELAS COMPA", "se te está yendo 😭", "{me} todavía alcanzas!!", "¡ARRE ARRE ARRE! 🐎💨", "remátalo en la raya!!", "NOOO se nos va", "come on come on come on" },
+	carrilgana = { "¡¡GANÓ GANÓ GANÓ!! 🏆", "¡¡AJÚUUUA!! 🤠", "QUÉ CABALLAZO 🐎🔥", "{me} eres el rey del carril 👑", "ni lo vio pasar jaja", "W HORSE", "que toque la banda!! 🎺", "así se corre una parejera", "clip it!!", "eso fue HISTÓRICO" },
+	carrilpierde = { "casi casi 😭", "{me} LA REVANCHA!!", "ese caballo quería su siesta jaja", "le faltaron espuelas", "F por el caballo 🐴", "por poquito compa", "otra otra otra", "next time 💪", "dale una zanahoria y otra vez 🥕" },
+	carrilfoto = { "¿¿QUIÉN GANÓ?? 😱", "FOTO FOTO FOTO 📸", "yo vi que ganó {me}", "por una NARIZ 😭😭", "PHOTO FINISH!!", "no respiro compa", "los jueces andan sudando jaja" },
+	carrilfalso = { "jajaja se adelantó", "todavía no sonaba compa 😂", "SALIDA EN FALSO 🚩", "{me} espérate a la campana jaja", "se emocionó el caballo 😂" },
+	carrilrecord = { "¡¡TIEMPAZO!! 🔥", "RÉCORD RÉCORD RÉCORD", "NEW RECORD 🏆", "{me} ese caballo vuela", "ni El Fantasma corre así 👻", "apúntenlo en la pizarra!!" },
+	carril = { "¡las parejeras! 🐎🔥", "¿hoy hay carreras?", "{me} habla con Don Nacho", "qué ambientazo 🤠", "se oye la banda hasta acá 🎺", "yo quiero ver correr a La Chancla jaja", "saca tu caballo compa", "huele a elote 🌽" },
 	spam = { "W", "F", "L", "🔥", "🔥🔥🔥", "jajajaja", "xd", "KEKW", "gg", "😂😂😂", "💀", "o sea???", "uffff" },
 }
 -- where things are (rough boxes: x1, x2, z1, z2 in studs). Tune these if a comment fires in the wrong place.
 local PLACES = {
 	{ "aduana", 70, 170, -74, 74 },
 	{ "arrancones", 410, 1170, 428, 526 },
+	{ "carril", 80, 290, 440, 590 }, { "carril", 52, 902, 590, 760 },
 	{ "cancha", 300, 470, 253, 348 },
 	{ "iglesia", 550, 630, 139, 204 },
 	{ "taller", 705, 790, -164, -49 },
@@ -574,7 +587,7 @@ local function setClipButton()
 end
 local function clock(seconds) return string.format("%d:%02d", math.floor(seconds / 60), math.floor(seconds % 60)) end
 local drawClips -- (below)
-local WHY = { ["rampa"] = "RAMPA", ["burnout pit"] = "BURNOUT", ["arrancones"] = "ARRANCONES", ["misión"] = "MISIÓN" }
+local WHY = { ["carrera de caballos"] = "CARRERA", ["rampa"] = "RAMPA", ["burnout pit"] = "BURNOUT", ["arrancones"] = "ARRANCONES", ["misión"] = "MISIÓN" }
 
 local function markSaved(b, clip)
 	b.Text = clip.saved and "✓ GUARDADO" or "💾 GUARDAR"
@@ -895,12 +908,15 @@ remote.OnClientEvent:Connect(function(d)
 		say("antojo", math.random(3, 4))
 		more(d.seguidores, tostring(d.icono or "") .. " " .. tostring(d.nombre or ""))
 	elseif k == "juego" then
-		if d.juego == "billar" then say(d.gano and "billar" or "billarmal", 3)
+		if d.juego == "carrera" then
+			if d.record then say("carrilrecord", 2) end
+			say(d.gano and "carrilgana" or "carrilpierde", d.gano and math.random(3, 5) or math.random(2, 3))
+		elseif d.juego == "billar" then say(d.gano and "billar" or "billarmal", 3)
 		elseif d.record then say("juegorecord", 4)
 		elseif d.gano == false then say("juegomal", 2)
 		else say(d.juego == "alitas" and "picante" or "juego", math.random(2, 3)) end
 		if d.record and d.puntos then addChat("SISTEMA", "🏆 Tu récord de la semana: " .. comma(d.puntos) .. " puntos", GOLD, true) end
-		more(d.seguidores, "en vivo jugando")
+		more(d.seguidores, d.juego == "carrera" and "en las carreras" or "en vivo jugando")
 	elseif k == "prueba" then
 		for _, c in ipairs(chat:GetChildren()) do if c:IsA("TextLabel") then c:Destroy() end end
 	elseif k == "referido" then
@@ -911,7 +927,7 @@ remote.OnClientEvent:Connect(function(d)
 	elseif k == "grabar" then
 		if auto and not recording and os.clock() - lastAuto > 90 then
 			lastAuto = os.clock()
-			local why = ({ rampa = "rampa", burnout = "burnout pit", arrancones = "arrancones", mision = "misión" })[d.motivo or ""]
+			local why = ({ rampa = "rampa", burnout = "burnout pit", arrancones = "arrancones", mision = "misión", carrera = "carrera de caballos" })[d.motivo or ""]
 			startClip(why)
 		end
 	end

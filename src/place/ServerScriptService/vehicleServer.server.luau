@@ -15,7 +15,8 @@
   v7 THE HORSE: as fast and as strong as the motorcycle, and free like it. Each side of the map has its own (ServerStorage >
   Vehicles > Caballo_McAllen, Caballo_Mochis, made by map-edits/017_horse), with your name on the back of the saddle.
   Next to a hill the motorcycle and the horse no longer come out half inside the rock: they stand sideways to it, and on a
-  steep slope along it.
+  steep slope along it. The horse races (src/server/Carril) have somebody's horse brought into a stall of the starting gate
+  with ServerStorage.Caballos.
 
   v6 REAL MOTORCYCLE: an enduro bike drawn for this game (ServerStorage > Vehicles > Motoneta, made by
   map-edits/013_motorcycle) instead of a few blocks. It gets the colour of your city, your name on the plate and your
@@ -274,6 +275,62 @@ local NEEDS = {
 	moto = { up = 2.2, box = Vector3.new(2.4, 3, 5.2), long = 6.6, has = "HasMoped", full = "Aquí no cabe la moto. Busca un lugar abierto en el piso." },
 	caballo = { up = 3.5, box = Vector3.new(2.8, 5, 8.2), long = 8.2, has = "HasHorse", full = "Aquí no cabe el caballo. Busca un lugar abierto en el piso." },
 }
+-- puts it there (`base` = where its chassis goes), takes the old one away and sets its owner on it, who may be somewhere else
+-- (`far`). true = done
+local function handOut(player, need, base, far)
+	local char = player.Character
+	local humanoid = char and char:FindFirstChildOfClass("Humanoid")
+	if not humanoid or humanoid.Health <= 0 then return false end
+	local origin2 = player:GetAttribute("Origin") or ""
+	local color = COLORS[origin2] or COLORS[""]
+	local m, seat, chassis
+	if need == NEEDS.caballo then
+		m, seat, chassis = buildHorse(base, player, origin2)
+		if not m then
+			warn("[DeCero] no horse in ServerStorage > Vehicles (map-edits/017_horse)")
+			notify(player, "Tu caballo anda en el potrero. Mientras, usa la moto.")
+			return false
+		end
+	else
+		m, seat, chassis = buildMotorcycle(base, color, player, origin2)
+		if not m then m, seat, chassis = buildMoped(base, color, player.UserId) end
+	end
+	despawn(player)
+	m.Parent = workspace
+	Setup.prepare(m)
+	pcall(function() chassis:SetNetworkOwner(player) end)
+	mopeds[player] = m
+	player:SetAttribute(need.has, true)
+
+	-- clean up if it gets destroyed some other way (for example, when the truck spawns)
+	m.AncestryChanged:Connect(function(_, parent)
+		if parent == nil and mopeds[player] == m then
+			mopeds[player] = nil
+			if player.Parent then player:SetAttribute(need.has, false) end
+		end
+	end)
+
+	task.delay(0.15, function()
+		if seat.Parent and humanoid.Parent and humanoid.Health > 0 then
+			humanoid.Sit = false
+			local root = far and char:FindFirstChild("HumanoidRootPart")
+			if root then root.CFrame = seat.CFrame + Vector3.new(0, 3, 0) end
+			seat:Sit(humanoid)
+		end
+	end)
+	return true
+end
+
+-- the horse of a player brought to a certain place (the starting gate of the horse track, src/server/Carril):
+-- ServerStorage.Caballos:Invoke(player, CFrame of its chassis) -> true
+local bring = Instance.new("BindableFunction")
+bring.Name = "Caballos"
+bring.OnInvoke = function(player, at)
+	lastSpawn[player] = os.clock()
+	return handOut(player, NEEDS.caballo, at, true)
+end
+bring.Parent = ServerStorage
+
 local function spawnFor(player, what)
 	local need = NEEDS[what] or NEEDS.moto
 	local now = os.clock()
@@ -352,8 +409,6 @@ local function spawnFor(player, what)
 		return
 	end
 
-	local origin2 = player:GetAttribute("Origin") or ""
-	local color = COLORS[origin2] or COLORS[""]
 	local base = CFrame.new(hit.Position + Vector3.new(0, 1.6, 0)) * yawCF
 	if slope then
 		local function height(z)
@@ -367,39 +422,7 @@ local function spawnFor(player, what)
 			base = CFrame.new(hit.Position.X, middle, hit.Position.Z) * yawCF * CFrame.Angles(pitch, 0, 0)
 		end
 	end
-	local m, seat, chassis
-	if need == NEEDS.caballo then
-		m, seat, chassis = buildHorse(base, player, origin2)
-		if not m then
-			warn("[DeCero] no horse in ServerStorage > Vehicles (map-edits/017_horse)")
-			notify(player, "Tu caballo anda en el potrero. Mientras, usa la moto.")
-			return
-		end
-	else
-		m, seat, chassis = buildMotorcycle(base, color, player, origin2)
-		if not m then m, seat, chassis = buildMoped(base, color, player.UserId) end
-	end
-	despawn(player)
-	m.Parent = workspace
-	Setup.prepare(m)
-	pcall(function() chassis:SetNetworkOwner(player) end)
-	mopeds[player] = m
-	player:SetAttribute(need.has, true)
-
-	-- clean up if it gets destroyed some other way (for example, when the truck spawns)
-	m.AncestryChanged:Connect(function(_, parent)
-		if parent == nil and mopeds[player] == m then
-			mopeds[player] = nil
-			if player.Parent then player:SetAttribute(need.has, false) end
-		end
-	end)
-
-	task.delay(0.15, function()
-		if seat.Parent and humanoid.Parent and humanoid.Health > 0 then
-			humanoid.Sit = false
-			seat:Sit(humanoid)
-		end
-	end)
+	handOut(player, need, base)
 end
 
 ---------------------------------------------------------------------

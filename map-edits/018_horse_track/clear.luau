@@ -18,7 +18,7 @@ return function(K, roblox, B)
 		end
 	end
 	-- the bales in front of the stable stood in the way as well
-	for _, p in K.all(old, "Paca") do K.shift(p, 0, 0, 5) end
+	for _, p in K.all(old, "Paca") do K.shift(p, 0, 0, 8) end
 	for _, p in K.all(old, "Agua") do if p.CFrame.X > 150 then K.gone(p) end end
 	for _, p in K.all(old, "Bebedero") do if p.CFrame.X > 150 then K.gone(p) end end
 

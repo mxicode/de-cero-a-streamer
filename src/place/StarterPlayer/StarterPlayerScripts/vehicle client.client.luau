@@ -1,5 +1,5 @@
 --[[
-  DE CERO A STREAMER - Vehicle client v22 - real driving
+  DE CERO A STREAMER - Vehicle client v23 - real driving
 
   WHERE IT GOES: StarterPlayer > StarterPlayerScripts > "vehicle client" (LocalScript).
   The driving itself is in ReplicatedStorage > Shared > Vehicle:
@@ -11,6 +11,7 @@
       Engines   how each engine sounds                   Rider    how somebody sits on the motorcycle
       Horse     how a horse moves                        Hooves   how it sounds, its dust
       Nitro     the bottle and its button                Chute    the parachute behind the finish line of the drag strip
+      Lead      somebody holds the horse by its halter (the starting gate of the horse races)
       Others    everybody else's vehicles                                     Setup    server side
   This script puts them together: getting on and off, nitro, garage extras, messages, MOTO / CABALLO / TROCA buttons.
 
@@ -30,6 +31,7 @@
   - Gamepad: triggers and left stick, A handbrake, X nitro, Y get off, RB / LB shift (motorcycle and horse: LB = tricks),
         right stick look, R3 camera
 
+  v23: the horse races (src/client/Carril): in the starting gate somebody else holds the horse until the bell rings (Lead).
   v22: the horse: as fast and as strong as the motorcycle, with everything that one has got in the garage. It walks, trots
        and gallops, jumps, slides to a stop and stands up. One look for each side of the map. And when Chuy's nitro
        overheats an engine, only that vehicle is slow for a while, not the next one you get on.
@@ -81,6 +83,7 @@ local Rider = require(Vehicle:WaitForChild("Rider"))
 local Horse = require(Vehicle:WaitForChild("Horse"))
 local Nitro = require(Vehicle:WaitForChild("Nitro"))
 local Chute = require(Vehicle:WaitForChild("Chute"))
+local Lead = require(Vehicle:WaitForChild("Lead"))
 local Others = require(Vehicle:WaitForChild("Others"))
 local Ground = require(Vehicle:WaitForChild("Ground"))
 
@@ -300,7 +303,7 @@ local function extras(model, input, dt)
 		local opened, closed = bottle.opened, bottle.closed
 		input.nitro = bottle:update(dt, {
 			time = model:GetAttribute("NitroTime") or 3, recharge = model:GetAttribute("NitroRecharge") or 20,
-			held = input.nitro and not overheated(), gas = input.gas, brake = chute.open and 1 or input.brake, fun = showing(car.sim),
+			held = input.nitro and not overheated(), gas = input.gas, brake = (chute.open or Lead.holds) and 1 or input.brake, fun = showing(car.sim),
 		})
 		if input.nitro and input.gas < 0.05 then input.gas = 1 end -- after a tap the thumb is on its way back to the gas
 		if bottle.opened ~= opened then
@@ -523,6 +526,7 @@ end
 local function getDown()
 	local model = driving
 	driving = nil
+	Lead.off()
 	bottle:close()
 	bottle.left = os.clock()
 	controls:show(false)
@@ -601,7 +605,7 @@ local function run(dt, input)
 			how.side -= vector.dot(w.contactNormal, sim.right) / math.max(vector.dot(w.contactNormal, sim.up), 0.3) / 2
 		end
 	end
-	how.speed, how.steer, how.vy = sim.forward or 0, sim.wheels[1].angle, car.chassis.AssemblyLinearVelocity.Y
+	how.speed, how.steer, how.vy = driving and Lead.walk or sim.forward or 0, sim.wheels[1].angle, car.chassis.AssemblyLinearVelocity.Y
 	how.hand, how.nitro, how.ridden = input.hand or 0, sim.nitro, driving ~= nil
 	local rear = driving ~= nil and calm and input.trick == true and input.gas < 0.05 and input.brake < 0.05
 	if rear and not how.rear then player:SetAttribute("DeManos", (player:GetAttribute("DeManos") or 0) + 1) end -- (for the stream chat)
@@ -670,7 +674,7 @@ local function checkup(dt)
 	local sim, wheels = car.sim, {}
 	for i, w in ipairs(sim.wheels) do wheels[i] = w.contact and tostring(math.floor(w.s / w.travel * 100 + 0.5)) or "-" end
 	local heard, sounds = fx:loaded()
-	dash:report(string.format("v22 %s · %d fps · física %.1f ms · error %.2f %.2f máx %.1f · llantas %s · %s · %s · sonidos %d/%d",
+	dash:report(string.format("v23 %s · %d fps · física %.1f ms · error %.2f %.2f máx %.1f · llantas %s · %s · %s · sonidos %d/%d",
 		car.spec.name, math.floor(check.fps + 0.5), check.step * 1000, check.off, check.twist, check.worst, table.concat(wheels, " "),
 		sim.wheels[#sim.wheels].surfaceName, car.chassis.ReceiveAge == 0 and "propio" or "ajeno", heard, sounds))
 	check.worst = 0
@@ -696,6 +700,7 @@ RunService.PreSimulation:Connect(function(dt)
 					Corneta = model:GetAttribute("Corneta") == true, Estrobos = model:GetAttribute("Estrobos") == true, Bocinas = model:GetAttribute("Bocinas") == true,
 				} })
 				if chute.open then input.gas = 0 end -- the engine rests until the parachute lets go
+				if has.animal then Lead.hand(dt, car, input, bottle) end -- the starting gate of the horse races holds it
 				extras(model, input, dt)
 				lastInput = input
 				if chute.opened ~= opened then
@@ -722,7 +727,7 @@ RunService.PreSimulation:Connect(function(dt)
 						rider:hide(cam:inside())
 					end
 					helpClock += dt
-					if helpClock > 0.12 then
+					if Lead.holds then helpClock = 0 elseif helpClock > 0.12 then
 						local what = car:help(helpClock, input)
 						helpClock = 0
 						if what then toast(MESSAGES[what], 2.5) end
