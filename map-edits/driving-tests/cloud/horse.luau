@@ -254,12 +254,12 @@ if on("others") or on("parked") then
 		for _, d in { 20, 80, 150 } do
 			World.camera.CFrame = CFrame.lookAt(chassis.Position + Vector3.new(0, 3, d), chassis.Position)
 			local moves, last, from = 0, {}, {}
-			for i = 1, 60 * 6 do
+			for i = -29, 60 * 6 do -- (half a second to notice how far away it is)
 				MOCK.Run.PreSimulation:Fire(1 / 60) World.clock += 1 / 60
 				-- (the client's own camera would move away from here)
 				World.camera.CFrame = CFrame.lookAt(chassis.Position + Vector3.new(0, 3, d), chassis.Position)
 				local j = m.Huesos.head
-				if last[1] and (j.Transform.Position - last[1].Position).Magnitude + (j.Transform.LookVector - last[1].LookVector).Magnitude > 1e-5 then moves += 1 end
+				if last[1] and (j.Transform.Position - last[1].Position).Magnitude + (j.Transform.LookVector - last[1].LookVector).Magnitude > 1e-5 and i > 0 then moves += 1 end
 				last[1] = j.Transform
 			end
 			far[d] = moves
