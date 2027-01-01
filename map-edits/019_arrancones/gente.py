@@ -134,12 +134,24 @@ def crowd():
     def seller(): e=[(box(-1.15,1.15,3.02,3.22,-1.62,-.52,.04),rgb(250,206,40))]+[(box(-1.0+i*.42,-.68+i*.42,3.22,3.75+.1*(i%2),-1.35+.3*(i%2),-1.0+.3*(i%2),.04),[rgb(214,40,40),rgb(250,250,246),rgb(240,140,30),rgb(60,150,70),rgb(230,80,140)][i]) for i in range(5)]+[(rod((k*.95,3.2,-.6),(k*.42,4.08,.02),.05,5),NOIR) for k in(-1,1)]; return person(both_arms((1.06,3.05,-.30),(.98,3.05,-1.02),(-.1,.1,-1)),hatc=STRAW,skin=SKIN[3],beard=True,shirt=WHITE,pants=KHAKI,extra=e)
     W.update(Porra=towel,Botanas=seller); return W
 
-def light(f,cell=1.55,share=.30):
-    """the same people with a third of the triangles, for the back rows"""
+def light(f,cell=1.7,share=.26):
+    """the same people for the crowd: bigger triangles, and without what nobody sees in a crowd (belt, soles, collar, eyebrows), because every
+    small piece that cuts through another one costs as much again when they are joined"""
     mesh,rg=clay.mesh,P.ring
     clay.mesh=lambda g,lo,hi,c,n,**k: mesh(g,lo,hi,c*cell,max(20,int(n*share)),**{**k,'relax':1}); P.ring=lambda rows,n=20,shape=None: rg(rows,max(7,int(n*.45)),shape)
     try: s=f()
     finally: clay.mesh,P.ring=mesh,rg
+    a,r=s[0],s[1]; a.bodies=a.bodies[:1]                                                      # the shirt without its collar
+    k=a.bodies[0]['P'][:,1].min()/2.6; keep=[]                                                # (children are smaller)
+    for b in r.bodies:
+        lo,hi=b['P'].min(0)/k,b['P'].max(0)/k; q,y=hi-lo,(lo[1]+hi[1])/2
+        if abs(y-2.7)<.16 and q[1]<.34: continue                                              # belt, buckle
+        if len(b['F'])<=12 and (y<.2 or max(q)<.36): continue                                 # soles, eyebrows
+        if len(b['F'])>40 and y>4.9 and q[1]<.24 and q[0]<1: continue                         # the band of a hat
+        if max(q)<.2 and y>4.4:                                                               # an eye: a small box does
+            m=box(*[v for p,q_ in zip(b['P'].min(0),b['P'].max(0)) for v in(p,q_)]).to_mesh(); P_,F=weld(np.array(m.vert_properties)[:,:3].astype(float),np.array(m.tri_verts).astype(int)); b={**b,'P':P_,'F':F}
+        keep.append(b)
+    r.bodies=keep
     for o in s: o.smooth=70
     return s
 CLAP2=both_arms((1.00,3.62,-.40),(.22,4.10,-.92),(-.25,.75,-.5))
