@@ -102,9 +102,10 @@ return function(K, roblox, B)
 	big.Name = "LetreroPits"
 	local between = { 330.2, 361.2, 392.4, 411.2, 431.6 } -- posts only where one pit ends and the next begins
 	for i, x in between do
-		K.round(yard, "PosteFoco", x, 0, 542.6, 11.2, 0.34, C.steel, Metal, NOCOL)
+		local y = i == 1 and 7.6 or 11 -- (the first one no higher than the fence: it can't be seen from the street)
+		K.round(yard, "PosteFoco", x, 0, 542.6, y + 0.2, 0.34, C.steel, Metal, NOCOL)
 		local b = between[i + 1]
-		if b then B.bulbs(yard, V3(x, 11.0, 542.6), V3(b, 11.0, 542.6), 0.03 * (b - x), math.floor((b - x) / 3.3), { rgb(255, 210, 90), rgb(255, 90, 80), rgb(90, 200, 255), rgb(120, 255, 130) }) end
+		if b then B.bulbs(yard, V3(x, y, 542.6), V3(b, 11.0, 542.6), 0.03 * (b - x), math.floor((b - x) / 3.3), { rgb(255, 210, 90), rgb(255, 90, 80), rgb(90, 200, 255), rgb(120, 255, 130) }) end
 	end
 	-- light under the tents, at night
 	for _, q in { { 345.6, 552, 30 }, { 376.8, 552, 30 }, { 400.2, 552, 26 }, { 421.4, 552, 26 }, { sx, 556, 34 } } do

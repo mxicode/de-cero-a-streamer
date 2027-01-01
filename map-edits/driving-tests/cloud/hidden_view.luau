@@ -36,6 +36,10 @@ params.IgnoreWater = true
 local clear = {}
 for _, p in workspace:GetDescendants() do if p:IsA("BasePart") and p ~= workspace.Terrain and p.Transparency > 0.4 then table.insert(clear, p) end end
 params.FilterDescendantsInstances = clear
+-- a place inside the rock is none (the Arena road ends at its foot)
+local only = RaycastParams.new()
+only.FilterType, only.FilterDescendantsInstances, only.IgnoreWater = Enum.RaycastFilterType.Include, { workspace.Terrain }, true
+local function buried(eye) return workspace:Raycast(eye + Vector3.new(0, 200, 0), Vector3.new(0, -200, 0), only) ~= nil end
 local places, any, share, rays = 0, 0, 0, 0
 for _, s in STREETS do
 	local n, some, sum = 0, 0, 0
@@ -46,6 +50,7 @@ for _, s in STREETS do
 			local x, z = alongX and t or s[2] + w * (s[3] - s[2]), alongX and s[4] + w * (s[5] - s[4]) or t
 			for _, h in { 7, 14 } do
 				local eye, hit = Vector3.new(x, h, z), 0
+				if buried(eye) then continue end
 				for _, q in points do
 					local d = q.p - eye
 					local len = d.Magnitude

@@ -14,6 +14,7 @@
                  stands.luau    benches, steps and people in the stands
                  crowd.luau     people behind the barriers, pickups, sonidero, food
                  finish.luau    flag, cameras, ambulance and tow truck behind the line
+                 rock.luau      a shoulder of the ridge and a mound, so the pits can't be seen from the street (terrain)
                  rival.luau     what the phones copy: the rivals' cars, La Chispa's moves (ReplicatedStorage.ArranconesCarrera)
                  build.sh       cars, people and things, shaped with python and joined in Roblox's cloud -> build/*.rbxm (first!)
   Trucks, chairs, tires and some of the people come from 018_horse_track/build (its build.sh makes them).
@@ -83,14 +84,16 @@ function B.chance() seed = (seed * 16807) % 2147483647 return seed / 2147483647 
 function B.pick(list) return list[1 + math.floor(B.chance() * #list * 0.99999)] end
 
 require("./019_arrancones/helpers")(K, roblox, B)
-for _, name in { "clear", "strip", "tower", "pits", "stands", "crowd", "finish", "rival" } do
+local ground = Terrain.read(game)
+for _, name in { "clear", "strip", "tower", "pits", "stands", "crowd", "finish", "rock", "rival" } do
 	if fs.isFile("map-edits/019_arrancones/" .. name .. ".luau") then
 		local n, parts = #K.changes, 0
-		require("./019_arrancones/" .. name)(K, roblox, B)
+		require("./019_arrancones/" .. name)(K, roblox, B, ground)
 		for i = n + 1, #K.changes do if K.changes[i].what == "new" and K.changes[i].part:IsA("BasePart") then parts += 1 end end
 		print(string.format("%-8s %4d things changed, removed or new (%d new parts)", name, #K.changes - n, parts))
 	end
 end
+ground:write(game)
 map:SetAttribute("ArranconesVivos", 1)
 
 -- the list for verify.py: what | full name | place before | size before | place now | size now

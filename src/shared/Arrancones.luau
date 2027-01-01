@@ -116,15 +116,16 @@ end
 function Arrancones.again(n) return 20 + 10 * n end
 
 -- their models: where the axles are (z, minus = in front), how big the wheels, how far out; where the driver sits; how long in front and behind
--- (the middle of a car is between its axles on the ground; map-edits/019_arrancones/cars.py, WHEELS)
+-- (the middle of a car is between its axles on the ground; map-edits/019_arrancones/cars.py, WHEELS). sound, idle, redline = its engine
+-- (Vehicle/Engines)
 Arrancones.CARS = {
-	Pulga = { zf = -4.35, zr = 4.15, rf = 1.15, rr = 1.45, xf = 2.62, xr = 2.62, seat = { -1.05, 1.2, 0.95 }, front = 7.1, back = 7.4, pipes = { { 1.0, 1.35, 7.3 }, { -1.0, 1.35, 7.3 } }, sound = "AIRE" },
-	Cafetera = { zf = -5.0, zr = 4.7, rf = 1.2, rr = 1.25, xf = 2.78, xr = 2.75, seat = { -1.3, 1.35, 0.55 }, front = 8.6, back = 8.8, pipes = { { 1.9, 0.9, 8.8 } }, sound = "VIEJO" },
-	Bala = { zf = -4.75, zr = 4.25, rf = 1.25, rr = 1.25, xf = 3.0, xr = 3.0, seat = { -1.2, 1.05, 0.7 }, front = 8.2, back = 7.2, pipes = { { 1.9, 1.1, 7.3 } }, sound = "TURBO4" },
-	Consentida = { zf = -5.9, zr = 5.3, rf = 1.15, rr = 1.62, xf = 3.05, xr = 2.4, seat = { -1.25, 1.15, 0.35 }, front = 9.4, back = 9.0, pipes = { { -2.9, 1.0, 2.4 }, { 2.9, 1.0, 2.4 } }, sound = "V8OPEN" },
-	Caprichito = { zf = -5.1, zr = 4.7, rf = 1.28, rr = 1.38, xf = 3.05, xr = 3.05, seat = { -1.2, 0.72, 0.2 }, front = 8.8, back = 8.2, pipes = { { 1.0, 1.3, 8.1 }, { -1.0, 1.3, 8.1 } }, sound = "V12" },
-	Alacran = { zf = -5.5, zr = 5.1, rf = 1.22, rr = 1.55, xf = 3.0, xr = 2.95, seat = { -1.25, 1.15, 0.95 }, front = 9.2, back = 8.7, pipes = { { 1.95, 1.0, 8.8 }, { -1.95, 1.0, 8.8 } }, sound = "V8OPEN" },
-	Dragster = { zf = -15.2, zr = 5.6, rf = 0.95, rr = 2.15, xf = 1.6, xr = 2.75, seat = { 0, 1.0, -1.5 }, front = 17.0, back = 12.0, pipes = { { 2.35, 3.15, 2.0 }, { -2.35, 3.15, 2.0 }, { 2.35, 3.15, 3.6 }, { -2.35, 3.15, 3.6 } }, sound = "V8OPEN" },
+	Pulga = { zf = -4.35, zr = 4.15, rf = 1.15, rr = 1.45, xf = 2.62, xr = 2.62, seat = { -1.05, 1.2, 0.95 }, front = 7.1, back = 7.4, pipes = { { 1.0, 1.35, 7.3 }, { -1.0, 1.35, 7.3 } }, sound = "AIRE", idle = 850, redline = 4700 },
+	Cafetera = { zf = -5.0, zr = 4.7, rf = 1.2, rr = 1.25, xf = 2.78, xr = 2.75, seat = { -1.3, 1.35, 0.55 }, front = 8.6, back = 8.8, pipes = { { 1.9, 0.9, 8.8 } }, sound = "VIEJO", idle = 780, redline = 5400 },
+	Bala = { zf = -4.75, zr = 4.25, rf = 1.25, rr = 1.25, xf = 3.0, xr = 3.0, seat = { -1.2, 1.05, 0.7 }, front = 8.2, back = 7.2, pipes = { { 1.9, 1.1, 7.3 } }, sound = "TURBO4", idle = 900, redline = 7000 },
+	Consentida = { zf = -5.9, zr = 5.3, rf = 1.15, rr = 1.62, xf = 3.05, xr = 2.4, seat = { -1.25, 1.15, 0.35 }, front = 9.4, back = 9.0, pipes = { { -2.9, 1.0, 2.4 }, { 2.9, 1.0, 2.4 } }, sound = "V8OPEN", idle = 820, redline = 6000 },
+	Caprichito = { zf = -5.1, zr = 4.7, rf = 1.28, rr = 1.38, xf = 3.05, xr = 3.05, seat = { -1.2, 0.72, 0.2 }, front = 8.8, back = 8.2, pipes = { { 1.0, 1.3, 8.1 }, { -1.0, 1.3, 8.1 } }, sound = "V12", idle = 1000, redline = 8600 },
+	Alacran = { zf = -5.5, zr = 5.1, rf = 1.22, rr = 1.55, xf = 3.0, xr = 2.95, seat = { -1.25, 1.15, 0.95 }, front = 9.2, back = 8.7, pipes = { { 1.95, 1.0, 8.8 }, { -1.95, 1.0, 8.8 } }, sound = "V8OPEN", idle = 900, redline = 6600 },
+	Dragster = { zf = -15.2, zr = 5.6, rf = 0.95, rr = 2.15, xf = 1.6, xr = 2.75, seat = { 0, 1.0, -1.5 }, front = 17.0, back = 12.0, pipes = { { 2.35, 3.15, 2.0 }, { -2.35, 3.15, 2.0 }, { 2.35, 3.15, 3.6 }, { -2.35, 3.15, 3.6 } }, sound = "V8OPEN", idle = 1050, redline = 7400 },
 }
 
 ---------------------------------------------------------------------

@@ -134,6 +134,6 @@ return function(K, roblox, B)
 	B.thing(f, "Trofeo", B.at(418.6, pz, 0, 3.0))
 	B.person(f, "Foto", B.at(430.4, q2 + 2.6, 32), rgb(120, 116, 92)) B.person(f, "Selfie", B.at(425.6, q2 + 4.4, 10), nil, 0.5) B.person(f, "Porra", B.at(428.6, q2 + 7.2, 24), C.green, 0.9)
 	B.person(f, "Ella1", B.at(414.4, q2 + 9.6, 6), nil, 0.9) B.person(f, "Hombros", B.at(422.2, q2 + 10.4, -6), nil, 0.35)
-	local say = B.board(f, 424, 445.6, -90, 2.0, 4.6, 7.2, C.yellow, "¿GANASTE? ¡FOTO AQUÍ!", C.black, { far = 130, font = Font.LuckiestGuy, over = 0 })
+	local say = B.board(f, 413.0, 445.4, -90, 2.4, 5.2, 5.6, C.yellow, "¿GANASTE? ¡FOTO AQUÍ!", C.black, { far = 130, font = Font.LuckiestGuy, over = 0 })
 	say.Name = "LetreroFoto"
 end

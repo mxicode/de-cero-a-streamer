@@ -117,6 +117,19 @@ local KINDS = {
 		start = shot(9125556839, 2.86, 5.0, 1.5), catch = 0.95, volume = 1.15, idle = 0.36, hunt = 0.02,
 		pops = 0.75, pop = POPS.V12, popSpeed = 1.2, dull = 9, far = { 1, 2 },
 	},
+	-- only rivals of the drag strip (Arrancones.CARS) have the next two.
+	-- Doña Chelo's: a small boxer engine in the back. Idles like the real Beetle it was recorded from, and blats when it has to hurry
+	AIRE = {
+		row = { rec(9125349932, 14.45, 15.7939, 804, 2.94, 0.15, 4.52), rec(9114819130, 15.488, 15.8439, 2155, 0.32, 0.20, 0.66) },
+		start = shot(125314997970165, 6.37, 6.88, 0.8, 0.9), catch = 0.45, volume = 0.9, idle = 0.42, hunt = 0.05,
+		pops = 0.85, pop = POPS.SMALL, popSpeed = 0.75, dull = 7,
+	},
+	-- Don Toño's taxi: an old engine where everything rattles (a real one from 1934, at idle)
+	VIEJO = {
+		row = { rec(9112919271, 19.56, 21.142, 474, 0.86, 0.09, 2.08), rec(125314997970165, 3.3714, 5.9896, 2200, 0.47, 0.39, 0.77), rec(81468793872029, 0.05, 2.66, 4000, 0.41, 0.34, 0.69) },
+		start = shot(125314997970165, 6.37, 6.88, 0.8, 0.8), catch = 0.6, volume = 0.92, idle = 0.46, hunt = 0.09,
+		pops = 0.6, pop = POPS.SMALL, popSpeed = 0.62, dull = 10,
+	},
 }
 Engines.Kinds, Engines.Whistle, Engines.Blow, Engines.Nitro = KINDS, WHISTLE, BLOW, NITRO
 
