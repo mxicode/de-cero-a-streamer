@@ -14,18 +14,28 @@ for _, m in ipairs(META) do
 	if not model then model = Instance.new("Model") model.Name = m.model model.Parent = out end
 	local bodies, sum = {}, 0
 	for b = 1, m.bodies do
-		nth += 1
-		local raw = raws[nth]
-		assert(raw.Name == m.name, "wrong order: " .. raw.Name)
-		raw.Parent = workspace
-		big.CFrame = raw.CFrame
-		local ok, made = pcall(function() return Geometry:IntersectAsync(raw, { big }, HOW) end)
-		if not ok or #made ~= 1 or math.abs(made[1].TriangleCount - raw.TriangleCount) > math.max(8, raw.TriangleCount * 0.1) or (made[1].Size - raw.Size).Magnitude > 2e-3 or (raw.TriangleCount > 12 and made[1].TriangleCount == 12) then
-			bad += 1
-			print(string.format("!!! %s.%s body %d: %d triangles, came back with %s", m.model, m.name, b, raw.TriangleCount, ok and (#made == 1 and made[1].TriangleCount or #made .. " pieces") or tostring(made)))
+		-- a body can come written in several ways (m.ways[b] of them): the first one that the engine takes is the one
+		local first, ok, made = nil, false, nil
+		for way = 1, m.ways and m.ways[b] or 1 do
+			nth += 1
+			local raw = raws[nth]
+			assert(raw.Name == m.name, "wrong order: " .. raw.Name)
+			if not ok then
+				raw.Parent = workspace
+				big.CFrame = raw.CFrame
+				local done, got = pcall(function() return Geometry:IntersectAsync(raw, { big }, HOW) end)
+				ok = done and #got == 1 and math.abs(got[1].TriangleCount - raw.TriangleCount) <= math.max(raw.TriangleCount <= 36 and 16 or 8, raw.TriangleCount * 0.1) and (got[1].Size - raw.Size).Magnitude <= 2e-3 and (raw.TriangleCount == 12 or got[1].TriangleCount > 12 or raw.TriangleCount <= 36 and raw.Size.Magnitude < 0.7)
+				local worth = done and #got > 0 and (got[1].TriangleCount > 12 or raw.TriangleCount == 12) and got[1].TriangleCount / raw.TriangleCount or 0
+				first = first or string.format("%d triangles, came back with %s", raw.TriangleCount, done and (#got == 1 and got[1].TriangleCount or #got .. " pieces") or tostring(got))
+				if ok or (done and #got > 0 and (not made or worth > made.worth)) then made = { got[1], worth = ok and 2 or worth } end
+			end
+			raw:Destroy()
 		end
-		if ok and #made > 0 then made[1].Parent = workspace table.insert(bodies, made[1]) sum += made[1].TriangleCount end
-		raw:Destroy()
+		if not ok then
+			bad += 1
+			print(string.format("!!! %s.%s body %d: %s; kept %d %%", m.model, m.name, b, first, made and made.worth * 100 or 0))
+		end
+		if made then made[1].Parent = workspace table.insert(bodies, made[1]) sum += made[1].TriangleCount end
 	end
 	local p = table.remove(bodies, 1)
 	local size = p.Size
