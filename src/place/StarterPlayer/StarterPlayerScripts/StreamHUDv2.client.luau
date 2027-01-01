@@ -508,7 +508,7 @@ local LINES = {
 -- where things are (rough boxes: x1, x2, z1, z2 in studs). Tune these if a comment fires in the wrong place.
 local PLACES = {
 	{ "aduana", 70, 170, -74, 74 },
-	{ "arrancones", 410, 1170, 428, 526 }, { "arrancones", 326, 470, 526, 580 }, -- (the strip, and where the cars of the house stand)
+	{ "arrancones", 410, 1486, 428, 526 }, { "arrancones", 326, 470, 526, 580 }, -- (the strip, and where the cars of the house stand)
 	{ "carril", 80, 290, 440, 590 }, { "carril", 52, 902, 590, 760 },
 	{ "cancha", 300, 470, 253, 348 },
 	{ "iglesia", 550, 630, 139, 204 },

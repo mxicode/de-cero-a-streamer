@@ -139,6 +139,10 @@ Test place for dry runs: `78689508614588` (same universe). Full commands: `map-e
 - After a change run `screen/check.sh` (`guardar`, `clips`, `places`, `stores`, `carril`, `arrancones`), `cloud/screens.luau TOUCH=1` and `cloud/phone.luau TOUCH=1 CAR=Pony`.
 - The last version without this is 203; going back = 203 with the `src/` of commit `282a696`. The map is the same in both.
 
+## A longer drag strip (edit 021, PLANNED, branch `longer-arrancones`, not live)
+- Eze, 2027-01-01: the arrancones race "feels like a short race", no room to use the espuelas or the nitro. Plan: 800 studs instead of 524 (FINISH x 980 -> 1256, 40 more run-off), the start stays. Numbers, why 800 (clips stop at 30 s), what the map edit has to do and the checks: `map-edits/021_longer_strip/README.md`.
+- The branch has only the scripts' half (`Arrancones.luau`, `Chute`, `StreamHUDv2`). **Never publish it on the old map**; the map edit is still to be built, and publishing needs Eze's yes.
+
 ## Open points
 - Limits on some properties in headless execution.
 
