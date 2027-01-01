@@ -76,5 +76,5 @@ Into the place: `lune run map-edits/017_horse.luau <place.rbxl> <out.rbxl> build
 What only a phone can tell: how it feels, whether the hoofbeats sound right, whether the camera is pleasant for a long ride.
 
 ## Ideas, nothing decided
-The horse track of Los Mochis (`Map.LosMochis_v4.15_Carril_Caballos`: stable, corral, stands, 16 simple block horses) has no use yet: races of
-two horses there (no bets), the stable as the place where one gets the horse, saddles at Botas El Charro, the new model for the 16 horses.
+The horse track of Los Mochis had no use when this was written; it has races now (`018_horse_track/README.md`), and the new model stands where its 16
+simple block horses were. Still open: the stable as the place where one gets the horse, saddles at Botas El Charro.

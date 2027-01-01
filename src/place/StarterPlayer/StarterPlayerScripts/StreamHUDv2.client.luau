@@ -418,7 +418,8 @@ local LINES = {
 	brinco = { "¡¡BRINCÓ!! 🐎", "qué salto tan limpio", "ese caballo tiene alas 😮", "OTRA OTRA", "W jump", "como en las olimpiadas jaja", "{me} brinca una patrulla", "horse go brrr 💀", "ni la tocó 👏" },
 	demanos = { "¡¡SE PARÓ DE MANOS!! 😱", "ESE SÍ es un caballito de verdad 😂", "puro charro 🤠🔥", "clip it!!", "{me} pareces estatua de general jaja", "qué chulada de caballo 😍", "relinchó y todo 🐴", "like in the movies 🎬", "foto foto foto 📸" },
 	tropezon = { "pobre caballo 😭", "el caballo: ¿y este quién es? 💀", "jajaja lo quiso tumbar", "F por el caballo", "{me} no le eches la culpa al caballo", "así no se frena compa", "ni el caballo te hace caso jaja", "is the horse ok?? 😭" },
-	-- the horse races
+	-- the horse races: no sign in the city shows the way, people only talk about it
+	rumor = { "dicen que en Los Mochis corren parejeras 👀", "{me} llévalo al carril de Los Mochis 🐎", "mi primo ganó una carrera allá por las caballerizas 🤫", "andan buscando quién le corra a La Chancla", "yo no dije nada, pero hay carreras en Los Mochis 🤐", "ese caballo es pa' las 200 varas 🔥", "there's a secret horse track in Los Mochis 👀" },
 	carrilcajon = { "¿¿VAS A CORRER?? 🐎🔥", "ya lo metieron al partidero 👀", "{me} agárrate bien", "shhh ya mero suena la campana 🔔", "qué nervios compa 😬", "doscientas varas y a volar", "{me} suelta el gas hasta que suene", "esto está mejor que la tele jaja", "LET'S GOOO 🐎", "ese caballo ya quiere salir" },
 	carrilva = { "¡¡VAS GANANDO!! 🔥", "NO LO SUELTES", "¡ARRE ARRE ARRE! 🐎💨", "ya casi la raya!!", "{me} VAMOS VAMOS VAMOS", "lo lleva atrás 😱", "GO GO GO", "métele todo compa!!" },
 	carrilatras = { "¡¡ALCÁNZALO!! 😱", "MÉTELE ESPUELAS COMPA", "se te está yendo 😭", "{me} todavía alcanzas!!", "¡ARRE ARRE ARRE! 🐎💨", "remátalo en la raya!!", "NOOO se nos va", "come on come on come on" },
@@ -1048,7 +1049,8 @@ while true do
 				task.delay(i * (0.2 + math.random() * 0.3), function() viewerSays(piece) end)
 			end
 		else
-			say(ride == "troca" and math.random() < 0.08 and "tutroca" or "general")
+			local raced = player:GetAttribute("CarrilMejor") ~= nil
+			say(ride == "troca" and math.random() < 0.08 and "tutroca" or ride == "caballo" and not raced and place ~= "carril" and math.random() < 0.1 and "rumor" or "general")
 		end
 		lastPlace = place
 		lastRide = seat

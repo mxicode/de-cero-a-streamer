@@ -13,7 +13,7 @@ Stage.standIn.Grounds = function(self)
 	self.grounds = {}
 	return { new = function() return setmetatable({}, { __index = function(_, k) return function(_, ...) table.insert(self.grounds, k) end end }) end }
 end
-Stage.standIn.Rival = function() return { new = function() return nil end } end
+Stage.standIn.Rival = function() return { new = function() return { move = nothing, destroy = nothing } end } end -- (no body, but the bar has to count it)
 
 -- s = a Stage with the stream panel; the horse stands behind the gate
 function Races.start(s, opt)
@@ -37,8 +37,8 @@ function Races.start(s, opt)
 	return s
 end
 -- what the server says: c = who stands where
-function Races.say(s, state, t, rival)
-	s.said = { s = state, t = t, n = 1, c = { 0, 0, state ~= "libre" and 777 or 0, 0, 0, 0 }, r = rival and { id = rival, lado = "McAllen", t = s.Carril.RIVALS[rival].time, c = 4 } or nil }
+function Races.say(s, state, t, rival, c)
+	s.said = { s = state, t = t, n = 1, c = c or { 0, 0, state ~= "libre" and 777 or 0, 0, 0, 0 }, r = rival and { id = rival, lado = "McAllen", t = s.Carril.RIVALS[rival].time, c = 4 } or nil }
 	s.estado:SetAttribute("Estado", serde.encode("json", s.said))
 	Gui.run(0.05)
 end
@@ -93,6 +93,7 @@ function Races.till(s, moment)
 	gas(s)
 	Races.gallop(s, 0.5, 20)
 	if moment == "sale" then return end
+	if moment == "atras" then Races.gallop(s, 1, 24) Races.gallop(s, 1.5, 36) return end -- (three seconds gone, La Chancla is ahead)
 	Races.gallop(s, 7, 46)
 	if moment == "corre" then return end
 	while s.run.mode == "corre" do Races.gallop(s, 0.1, 47) end
@@ -188,6 +189,29 @@ function Races.check(t)
 			Races.gallop(s, 1, 40)
 			mine = clean(s, "racing", "Barra")
 			local was = mine.Barra and mine.Barra.y
+			-- it counts everybody, with a circle for each that stays inside the bar
+			local function bar(n, moment)
+				local b, seen = rect(s.playerGui.CarrilHUD.Barra), 0
+				for _, m in s.show.marks do
+					if m.frame.Visible then
+						seen += 1
+						local r = rect(m.frame)
+						ok(r.x >= b.x and r.y >= b.y and r.x + r.w <= b.x + b.w and r.y + r.h <= b.y + b.h, string.format("%s: the circle of stall %d leaves the bar", moment, m.lane))
+					end
+				end
+				ok(seen == n and string.match(s.show.place.Text, "^%d° de (%d)$") == tostring(n), string.format("%s: %d circles and \"%s\" for %d horses", moment, seen, s.show.place.Text, n))
+				return tonumber(string.match(s.show.place.Text, "^%d"))
+			end
+			bar(2, "racing")
+			-- six riders, two of them ahead
+			local here, where = s.car.chassis.CFrame.Position, { [801] = 9, [802] = -4, [803] = 30, [804] = -12, [805] = 55 }
+			s.services.Players.GetPlayerByUserId = function(_, id)
+				if not where[id] then return id == s.player.UserId and s.player or nil end
+				return { Character = { FindFirstChildOfClass = function() return { SeatPart = { Position = here + Vector3.new(where[id], 0, 0) } } end } }
+			end
+			Races.say(s, "corre", s.said.t, nil, { 801, 802, 777, 803, 804, 805 })
+			ok(bar(6, "six riders") == 3, "six riders, two ahead: " .. s.show.place.Text)
+			Races.say(s, "corre", s.said.t, 1)
 			-- a mission says something at the same time: the race goes underneath
 			s.missionEvent.OnClientEvent:Fire("status", "Lleva la mercancía al Auto Center del Valle (2/3)") s.missionEvent.OnClientEvent:Fire("timer", 95)
 			Gui.run(0.1)

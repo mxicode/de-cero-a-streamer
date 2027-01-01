@@ -28,6 +28,11 @@ Roblox needed, and uses the real physics module, so a change can be checked in s
     lune run jump.luau                  # its jump: how high, how far, over which walls, on every ground, and never by itself
     lune run mounted.luau               # somebody on it, of any size: hands on the reins, feet in the stirrups, nobody in its neck
     (cd sounds; lune run hooves.luau)   # its hoofbeats: which hoof is heard when, on which ground
+    lune run carril.luau                # the horse races: does every rival arrive in the time it promises, whom does the horse beat?
+    lune run race.luau                  # a race of one's own horse: led into the gate, bell, line, out, started too early, at 24 to
+                                        # 240 pictures a second. RESULT: OK
+    lune run race_server.luau           # the server of the races with made-up riders: alone, six at once, slow connections, people who
+                                        # leave or cheat, a broken store; `crowd 120 3` = two hours of riders who do anything
     lune run pool.luau 12               # the billar without a screen: do the balls behave, does the line one aims with tell the
                                         # truth, how good is the house (12 games per level). Last line: checks, 0 problems
 
@@ -56,7 +61,8 @@ stand-in) and works out where everything lands, so it can be checked and seen wi
 | `flames` | while the nitro burns, the game's real camera shows the fire of every vehicle above the gauges, on every device, at any speed and level, with the car's own pipes and the garage's; and behind the drag strip most of the parachute, never too close |
 | `shops` | the garage and the car menu, with the server's own code: the right speeds, nitro levels, lights and prices for every vehicle in both shops, buying a level, and no text without room |
 | `stores` | the stores with the game's own servers (`stores.luau`): somebody new without a phone, first job, first phone, EN VIVO; who played before keeps everything; prices, menus, every little game played by a bot (`games.luau`), the limit of a day, cheated scores; every window on every device |
-| `chat` | ten minutes of chat on the horse, the motorcycle, a truck, a rental, a chair and on foot: the chat talks about what you ride and about nothing else |
+| `carril` | the horse races (`races.luau`): bar, big letters and card on every device with every option, also while a mission says something: never on the chat, the buttons or the gauges; REVANCHA, closing, the curtain; hints, donations and a new level wait or make room |
+| `chat` | ten minutes of chat on the horse, the motorcycle, a truck, a rental, a chair, on foot and at the horse track: the chat talks about what you ride and where you are, and about nothing else |
 | `billar` | the pool tables (`billar.luau`): whole games by touch against the house and between two players, leaving in the middle, a shot that was made up, what the others around see, every screen on every device |
 | `sizes` | the plan alone on thousands of screen sizes, held either way, with every option: no overlaps, nothing squeezed |
 
@@ -102,6 +108,7 @@ cars push each other, how it feels) has to be tried in the game.
 | `rewards.luau` | which jumps and donuts the stream pays for (donuts begun standing and rolling have to pay in every vehicle; `ONLY=donuts` leaves the drives out) |
 | `tricks.luau` | the motorcycle's tricks: on the back wheel down a road, how the rider holds on, the view over the handlebars (`WHAT=wheelie`); turning over off the ramps (`WHAT=flips ROUTES=Jump,BigRamp,Motocross`, `PRESS=always` = button held all the way); the button held over the dunes, the sierra and the Cerro (`WHAT=wild`). It prints what the stream said and paid |
 | `horse.luau` | the horse (`WHAT=looks,legs,rear,jump,chat,others,parked,garage,spurs`): which one you get on each side, bones and hooves over real streets, CABALLITO, over walls, what the stream makes of its jumps, what the player next to you sees and hears, a horse nobody rides, and **that it has the motorcycle's numbers at every upgrade** (`garage`) and is as fast with every level (`spurs`) |
+| `races.luau` | the horse races with the real horse, the real server and the real phone script (`WHAT=ride,times,spurs,nacho,wheels,walls,pose`): a whole race and REVANCHA, the times with and without upgrades (`KIND=1` to 5), Don Nacho, what happens to somebody with wheels, whether a lane is blocked, and where every piece of the horses is, for a picture |
 | `spawn.luau` | calls the motorcycle and the horse 1,300 times next to hills, rocks, stores and in the streets, and counts how often one comes out inside something (`WHAT=moto`, `SAY=1` = where; `OLD=1` = as it was until version 193: 25 to 30 times half inside the rock) |
 | `walls.luau` | into a wall, low walls, a slanted wall and a pole at full speed (`CARS=Caballo,Moto`): how far it is thrown back and how soon it stands again. Shows a model with its weight too high |
 | `garage.luau` | puts garage upgrades on a vehicle with the garage's own code and returns the vehicle as a file, to look at it outside Roblox (how to: top of the file) |
@@ -321,6 +328,11 @@ nothing else within a tenth of a second. Every hit of the simulation plays its o
 The horse (`Hooves`): every step is one knock of a real hoof, on packed dirt or on a street, cut out of a recording at the moments
 listed in `KNOCKS`; no knock comes twice in a row, and all of them are as loud as the motorcycle's engine on a phone. `Horse` says when
 each hoof comes down, so the beat is the one of the legs one sees.
+
+The horse track (`Carrera/Noise`) has the same library (Pro Sound Effects; bugle and band from APM). Of each recording only the stretch
+that counts is played (`PlaybackRegion`), chosen by looking at how loud it is from one hundredth of a second to the next: the bell
+from its first stroke, the doors without the steps before them, one shout out of a minute of them. The bugle is a lively call, not the "Call to the
+Post" of American race tracks: that one is not in the library. Every one has a volume that makes it as loud as it should be next to a horse.
 
     cd sounds;  lune run hooves.luau table > hooves.json;  python3 hooves.py even hooves.json        # evens the knocks out
     lune run hooves.luau ride asphalt > ride.json;  python3 hooves.py mix ride.json horse.wav        # hear a ride, as on a phone

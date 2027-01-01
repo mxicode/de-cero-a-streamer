@@ -129,7 +129,7 @@ local function newWorld(o)
 		DataStoreService = { GetDataStore = function(_, n) return store(n) end, GetOrderedDataStore = ordered },
 	}
 	local env = {
-		game = { GetService = function(_, n) return assert(services[n], n) end }, workspace = { GetServerTimeNow = function() return W.clock end }, task = task, Vector3 = V3, CFrame = CFrameX,
+		game = { GetService = function(_, n) return assert(services[n], n) end }, workspace = { GetServerTimeNow = function() return W.clock end, FindFirstChild = function(_, n) return n == "Map" and { GetAttribute = function(_, a) return a == "CarrilLargo" and not o.oldMap and 1 or nil end } or nil end }, task = task, Vector3 = V3, CFrame = CFrameX,
 		require = function() return Carril end, warn = function(...) table.insert(W.warns, table.concat({ ... }, " ")) end, print = function() end,
 		os = { clock = function() return W.clock end, time = function() return 1798761600 + math.floor(W.clock) end },
 		Random = { new = function() return { NextNumber = function(_, a, b) return (a or 0) + ((b or 1) - (a or 0)) * W.random() end, NextInteger = function(_, a, b) return a + math.floor(W.random() * (b - a + 0.999999)) end } end },
@@ -496,6 +496,13 @@ if only ~= "crowd" then
 		d:ride(3)
 		check(c.till(function() return #d.results == 1 end, 60) ~= nil and d.results[1].tiempo == nil, "alone and asleep: over after the limit")
 		check(c.till(c.free, 8) ~= nil, "and the gate is free")
+	end
+
+	print("a map from before the long track")
+	do
+		local W = newWorld({ oldMap = true })
+		W.pass(3)
+		check(W.state == nil and W.nacho == nil and #W.sent == 0 and #W.warns == 0, "no gate, no races, no warnings")
 	end
 
 	print("people who cheat")

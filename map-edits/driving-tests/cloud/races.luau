@@ -156,7 +156,7 @@ if on("ride") then
 	ride(850, 663)
 	for _ = 1, 6 do step(1 / 60) end
 	-- the camera in the stall, to draw what one sees
-	local said = {}
+	local said, places, wrong = {}, {}, 0
 	local seen
 	local r = one(3, function(t) return t and (t > 0.25 and 1 or 0) or race.mode == "libre" and race.cool <= 0 and not results[1] and 0.5 or 0, t and t > 0.25 end, function(t)
 		local text = screen.aviso.Visible and screen.big.Text .. " / " .. screen.small.Text or "-"
@@ -179,9 +179,17 @@ if on("ride") then
 			local d = doors()
 			check(not d["3izq"] and not d["3der"] and not d["5izq"], "after 0.2 s the front doors don't stop anybody")
 		end
+		-- who is ahead says the bar too
+		if race.mode == "corre" and race.time > 2 and race.time < 13 then
+			local h, place = mine.house(), screen.place.Text
+			local far = Carril.START - (h.x - Carril.NOSE)
+			if place ~= (race.far >= far and "1° de 2" or "2° de 2") and math.abs(race.far - far) > 1.5 then wrong += 1 end
+			if places[#places] ~= place then table.insert(places, place) end
+		end
 	end)
 	report("no upgrades, spurs held", r)
 	check(r.result and r.result.tiempo and near(r.result.tiempo, r.took or 0, 0.02), "the time is the real one")
+	check(wrong == 0 and #places > 0, "the bar says who is ahead: " .. table.concat(places, ", ") .. (wrong > 0 and " (wrong in " .. wrong .. " pictures)" or ""))
 	check(r.held < 0.25, "stands still in the stall (" .. f(r.held, 3) .. ")")
 	check(r.result and r.result.gano and r.result.contra == "La Chancla" and feria == 100 and clips == 1, "beats La Chancla, $100, one clip")
 	check((r.x or 0) > Carril.WEST + 20, "slow again with " .. f((r.x or 0) - Carril.WEST, 0) .. " studs of dirt left")
@@ -326,9 +334,28 @@ if on("pose") then
 	local function write(name, out)
 		print("POSE " .. name .. " " .. Http:JSONEncode({ camera = { cam.CFrame:GetComponents() }, fov = cam.FieldOfView, parts = out }))
 	end
+	-- whoever sits on it, part by part through the joints that Rider moves
+	local BODY = { { "Root", "HumanoidRootPart", "LowerTorso" }, { "Waist", "LowerTorso", "UpperTorso" }, { "Neck", "UpperTorso", "Head" } }
+	for _, side in { "Left", "Right" } do
+		for _, j in { { "Shoulder", "UpperTorso", "UpperArm" }, { "Elbow", "UpperArm", "LowerArm" }, { "Wrist", "LowerArm", "Hand" }, { "Hip", "LowerTorso", "UpperLeg" }, { "Knee", "UpperLeg", "LowerLeg" }, { "Ankle", "LowerLeg", "Foot" } } do
+			table.insert(BODY, { side .. j[1], (string.find(j[2], "Torso") and "" or side) .. j[2], side .. j[3] })
+		end
+	end
+	local function rider(out)
+		local char = me.Character
+		local list, at = {}, { HumanoidRootPart = char.HumanoidRootPart.CFrame }
+		for _, d in char:GetDescendants() do if d:IsA("AnimationConstraint") or d:IsA("Motor6D") then list[d.Name] = d end end
+		for _, j in BODY do
+			local k = list[j[1]]
+			at[j[3]] = at[j[2]] * k.C0 * k.Transform * k.C1:Inverse()
+			local s = char[j[3]].Size
+			table.insert(out, { kind = "rider", name = j[3], cf = { at[j[3]]:GetComponents() }, color = "ffffff", size = { s.X, s.Y, s.Z } })
+		end
+	end
 	local function everything()
 		local out = {}
 		joints(out, model, "own")
+		rider(out)
 		local h = mine.house()
 		if h and h.horse then joints(out, h.horse.model, "rival") end
 		for _, m in game:GetService("CollectionService"):GetTagged("CarrilPuerta") do

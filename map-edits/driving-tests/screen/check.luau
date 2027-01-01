@@ -605,7 +605,7 @@ local function chat()
 	-- (viewers type sloppily, see `messy` there: only the plain letters count, and no laughing)
 	local function plain(t) return (string.gsub(string.gsub(string.gsub(string.lower(t), "<[^>]+>", ""), "[^%a]", ""), "jaja[ja]*", "")) end
 	local LINES = {}
-	for _, kind in { "caballo", "galope", "moto", "troca", "tutroca", "rapido", "carril", "carrilcajon" } do
+	for _, kind in { "caballo", "galope", "moto", "troca", "tutroca", "rapido", "carril", "carrilcajon", "rumor" } do
 		LINES[kind] = {}
 		for text in string.gmatch(string.match(source, "\n\t" .. kind .. " = (%b{})"), '"([^"]+)"') do
 			local best = ""
@@ -615,20 +615,23 @@ local function chat()
 		ok(#LINES[kind] > 1, "no lines of " .. kind)
 	end
 	local WANT = { -- what the chat has to talk about and what never
-		{ "Caballo", { VehicleKey = "Caballo" }, 44, { "caballo", "galope" }, { "moto", "troca", "tutroca", "rapido" } },
-		{ "Motoneta", {}, 47, { "moto", "rapido" }, { "caballo", "galope", "troca", "tutroca" } },
-		{ "Raptor", { VehicleKey = "Raptor" }, 50, { "troca", "tutroca", "rapido" }, { "caballo", "galope", "moto" } },
-		{ "Renta", { RentalKind = "Razer" }, 50, { "troca", "tutroca", "rapido" }, { "caballo", "galope", "moto" } },
-		{ "silla", nil, 0, {}, { "caballo", "galope", "moto", "troca", "tutroca", "rapido" } },
-		{ "a pie", false, 0, {}, { "caballo", "galope", "moto", "troca", "tutroca", "rapido", "carril", "carrilcajon" } },
-		{ "en el carril", false, 0, { "carril" }, { "moto", "troca", "tutroca", "rapido", "carrilcajon" }, Vector3.new(850, 3, 663) },
-		{ "en el corral", false, 0, { "carril" }, { "moto", "troca", "tutroca", "rapido", "carrilcajon" }, Vector3.new(150, 3, 520) },
+		{ "Caballo", { VehicleKey = "Caballo" }, 44, { "caballo", "galope", "rumor" }, { "moto", "troca", "tutroca", "rapido" } },
+		{ "Caballo que ya corrió", { VehicleKey = "Caballo" }, 44, { "caballo", "galope" }, { "moto", "troca", "tutroca", "rapido", "rumor" }, nil, 14.2 },
+		{ "Motoneta", {}, 47, { "moto", "rapido" }, { "caballo", "galope", "troca", "tutroca", "rumor" } },
+		{ "Raptor", { VehicleKey = "Raptor" }, 50, { "troca", "tutroca", "rapido" }, { "caballo", "galope", "moto", "rumor" } },
+		{ "Renta", { RentalKind = "Razer" }, 50, { "troca", "tutroca", "rapido" }, { "caballo", "galope", "moto", "rumor" } },
+		{ "silla", nil, 0, {}, { "caballo", "galope", "moto", "troca", "tutroca", "rapido", "rumor" } },
+		{ "a pie", false, 0, {}, { "caballo", "galope", "moto", "troca", "tutroca", "rapido", "carril", "carrilcajon", "rumor" } },
+		{ "en el carril", false, 0, { "carril" }, { "moto", "troca", "tutroca", "rapido", "carrilcajon", "rumor" }, Vector3.new(850, 3, 663) },
+		{ "en el corral", false, 0, { "carril" }, { "moto", "troca", "tutroca", "rapido", "carrilcajon", "rumor" }, Vector3.new(150, 3, 520) },
+		{ "a caballo en el corral", { VehicleKey = "Caballo" }, 0, { "carril" }, { "moto", "troca", "tutroca", "rapido", "rumor" }, Vector3.new(150, 3, 520) },
 	}
 	for _, w in WANT do
 		where = "chat " .. w[1]
 		local s = Stage.new(ROOT, Stage.device("iphone16pro"))
 		s:hud("StreamHUDv2")
 		s:drive({ ride = false })
+		s.player:SetAttribute("CarrilMejor", w[7])
 		if w[6] then
 			local root = Gui.make("Part", "HumanoidRootPart")
 			root.Position, root.AssemblyLinearVelocity, root.Parent = w[6], Vector3.zero, s.player.Character

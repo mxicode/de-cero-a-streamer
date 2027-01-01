@@ -43,7 +43,6 @@ return function(K, roblox, B)
 		end
 	end
 	K.write(old.LonaSponsor, "CARRIL LOS MOCHIS · 200 VARAS")
-	K.write(old.LonaSponsor2, "CARRERAS EN LA RAYA")
 
 	-- 5. cactus, mesquites and rocks of the land move onto the hills around the track
 	local a = M.AREA

@@ -25,6 +25,8 @@ local CollectionService = game:GetService("CollectionService")
 local DataStoreService = game:GetService("DataStoreService")
 local HttpService = game:GetService("HttpService")
 local Carril = require(ReplicatedStorage:WaitForChild("Shared"):WaitForChild("Carril"))
+local map = workspace:FindFirstChild("Map")
+if not (map and map:GetAttribute("CarrilLargo")) then return end -- a map from before the long track (map edit 018): no gate, no races
 
 local STORE = "DeCeroAStreamer_Carril_v1"
 local RESULTS = 4        -- seconds the result stands before the next riders can come in
