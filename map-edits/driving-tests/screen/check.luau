@@ -1,4 +1,4 @@
--- Tests of the driving screen, the clips and the shops, on made-up phones:   lune run check.luau <repo> [places|fingers|clips|sizes|letters|flames|numbers|shops|stores|billar|carril|arrancones] [1/4]
+-- Tests of the driving screen, the clips and the shops, on made-up phones:   lune run check.luau <repo> [places|fingers|clips|guardar|sizes|letters|flames|numbers|shops|stores|billar|carril|arrancones] [1/4]
 -- Runs the game's real scripts (see stage.luau). Prints every problem; the last line says how many. `places`, `fingers` and
 -- `flames` are slow: "1/4" does only the first of four parts, so they can run side by side.
 local process, fs, roblox = require("@lune/process"), require("@lune/fs"), require("@lune/roblox")
@@ -738,6 +738,155 @@ local function chat()
 end
 
 ---------------------------------------------------------------------
+-- guardar: after a clip the phone's window comes by itself, for whoever said yes once, and only when nothing else is going on
+---------------------------------------------------------------------
+-- a phone whose player chose `how` on an earlier visit ("nada" = was never asked, nil = the server has not said it yet)
+local function phone(name, how, sure)
+	local s = Stage.new(ROOT, Stage.device((string.gsub(name, " on foot", ""))))
+	if how then s.player:SetAttribute("StreamClips", how) s.player:SetAttribute("StreamFotos", sure == true) end
+	s:hud("StreamHUDv2")
+	s:drive({ ride = string.find(name, " on foot") == nil and "Raptor" })
+	s:moves(0) Gui.run(1)
+	s.stream, s.win, s.list = s.playerGui.StreamHUD, s.playerGui.StreamHUDGuardar.GuardarClip, s.playerGui.StreamHUDClips.MisClips
+	s.offer = s.stream:FindFirstChild("ClipListo", true)
+	function s.get(n) return s.stream:FindFirstChild(n, true) end
+	function s.clip() -- taps CLIP. On foot it is in the panel, and there only after the card of the clip before is gone
+		for _ = 1, 100 do if Gui.shown((s:clipButton())) then break end Gui.run(0.2) end
+		s:tapClip()
+	end
+	function s.record() -- a clip of two seconds; it is ready half a second before this is over
+		if name == "pc" then
+			for _ = 1, 2 do s.UIS.InputBegan:Fire({ KeyCode = Enum.KeyCode.C, UserInputType = Enum.UserInputType.Keyboard }, false) Gui.run(_ == 1 and 2 or 0.8) end
+		else s.clip() Gui.run(2) s:tapClip() Gui.run(0.8) end
+	end
+	function s.said(text) for _, l in chatOf(s.stream):GetChildren() do if l:IsA("TextLabel") and string.find(l.Text, text, 1, true) then return true end end return false end
+	function s.told() -- what the server heard: the last one, and how many
+		local last, n = "", 0
+		for _, m in s.sent do if m[1] == "clips" then last, n = tostring(m[2]) .. " " .. tostring(m[3]), n + 1 end end
+		return last, n
+	end
+	function s.last() return s.prompts[#s.prompts] or {} end
+	return s
+end
+local function saves()
+	for _, name in { "iphone16pro", "iphone16pro-portrait", "iphone-se", "iphone16pro on foot" } do
+		if not mine() then continue end
+		where = "guardar " .. name
+		-- never asked: the first clip asks, as soon as one stands still
+		local s = phone(name, "nada")
+		local win, list = s.win, s.list
+		s:moves(40) s.record() ok(s.offer.Visible and s.said("Quien entre con tu link"), "the clip is not there") Gui.run(20)
+		ok(not win.Visible and #s.prompts == 0, "it asks while one drives")
+		s:moves(0) Gui.run(0.6) ok(not win.Visible, "it asks at the first moment of standing still") Gui.run(0.7)
+		ok(win.Visible and win.Permiso.Visible and not win.Telefono.Visible and not win.Roblox.Visible and #s.prompts == 0, "the first clip does not ask") ok(win.Titulo.Text == "TUS CLIPS EN TU TELÉFONO" and win.Permiso.Renglon.Texto.Text == "Guardar video", "what it says")
+		ok(s.services.CollectionService:HasTag(win, "SobreManejo"), "fingers on it press the pedals") Gui.run(0.3) ok(s.stream:GetAttribute("Guardando") == true, "the card of a race does not wait")
+		-- whoever drives off has no time for it: it goes, and comes back with the next clip
+		s:moves(30) Gui.run(0.6) ok(win.Visible, "it runs away at once") Gui.run(1) ok(not win.Visible and select(2, s.told()) == 0, "it stays over the driving") Gui.run(0.3) ok(s.stream:GetAttribute("Guardando") == nil, "the card of a race waits for nothing")
+		s:moves(0) Gui.run(20) ok(not win.Visible and #s.prompts == 0, "the same clip asks twice")
+		s.record() Gui.run(0.8) ok(win.Visible and win.Permiso.Visible, "the second clip does not ask")
+		-- yes: this clip right away. The question whether it got there comes once
+		s:tapOn(win.Permiso.Solo) ok(#s.prompts == 1 and s.last().kind == "share" and s.last().content.object ~= nil and string.find(s.last().launch, "777") ~= nil, "SÍ does not open the phone's window")
+		ok(win.Visible and win.Telefono.Visible and not win.Permiso.Visible, "the question whether it got there") ok(s.told() == "solo false" and s.said("al terminar cada clip se abre la ventana"), "the server hears " .. s.told())
+		s.player:SetAttribute("StreamClips", "solo") ok(win.Visible and win.Telefono.Visible, "the server's answer closes it")
+		s:tapOn(win.Telefono.Si) ok(not win.Visible and s.told() == "solo true", "after SÍ, YA QUEDÓ the server hears " .. s.told()) s.player:SetAttribute("StreamFotos", true)
+		-- from then on: one tap, in the phone's window
+		s:moves(40) s.record() ok(s.said("En cuanto estés parado se abre la ventana: toca «Guardar video»"), "nobody says what comes") Gui.run(12) ok(#s.prompts == 1, "the phone's window comes up while one drives")
+		s:moves(0) Gui.run(1.3) ok(#s.prompts == 2 and s.last().kind == "share" and not win.Visible, "the phone's window does not come by itself") Gui.run(0.3) ok(s.stream:GetAttribute("Guardando") == true, "the card of a race does not wait for the phone's window")
+		s.last().yes() Gui.run(0.3) s:tapOn(s.get("Clips")) ok(list.List.Clip1.Guardar.Text == "✓ GUARDADO", "a clip saved that way does not say so") s:tapOn(list.Cerrar)
+		Gui.run(40) ok(#s.prompts == 2, "it comes up twice for the same clip")
+
+		-- not now: a game, a mission, Roblox's menu, the garage, a window of the game, the photo finish, and most of all a race
+		local function gui(n, k, v) local g = s.playerGui:FindFirstChild(n) if not g then g = Gui.make("ScreenGui", n) g.Parent = s.playerGui end if k == "Enabled" then g.Enabled = v else g:SetAttribute(k, v) end end
+		gui("GarageShop", "Enabled", false)
+		for what, set in {
+			["a game"] = function(on) s.player:SetAttribute("Jugando", on and "billar" or nil) end,
+			["a mission"] = function(on) s.player:SetAttribute("StreamEnMision", on or nil) end,
+			["Roblox's menu"] = function(on) s.services.GuiService.MenuIsOpen = on end,
+			["the garage"] = function(on) gui("GarageShop", "Enabled", on) end,
+			["the list of clips"] = function(on) list.Visible = on end,
+			["the start of a race"] = function(on) gui("ArranconesHUD", "Ocupado", on and "letras" or nil) end,
+			["a race"] = function(on) gui("CarrilHUD", "Ocupado", on and "pulso" or nil) end,
+			["the photo finish"] = function(on) gui("ArranconesHUD", "Foto", on or nil) end,
+			["driving slowly"] = function(on) s:moves(on and 4 or 0) end,
+			["a finger on the gas"] = string.find(name, "on foot") == nil and function(on)
+				if on then local r = Gui.rect(s.controls.buttons.Gas.button) s.thumb = s:finger(r.x + r.w / 2, r.y + r.h / 2) else s:lift(s.thumb) end
+			end or nil,
+			["a starting gate"] = function(on) s.screen:SetAttribute("Manos", on and "otro" or nil) s.held = on end,
+			["typing"] = function(on) s.UIS.GetFocusedTextBox = function() return on and true or nil end end,
+			["the black curtain"] = function(on) gui("ArranconesHUD", "Ocupado", on and "letras" or nil) end,
+		} do
+			local n = #s.prompts
+			s:moves(40) s.record() set(true) if what ~= "driving slowly" then s:moves(0) end Gui.run(6) ok(#s.prompts == n and not win.Visible, "it comes up over " .. what)
+			set(false) Gui.run(1.4) ok(#s.prompts == n + 1, "after " .. what .. " it does not come") s.last().no() Gui.run(0.3) ok(s.get("Guardar").Look.Text == "GUARDAR", "closed is not saved")
+		end
+		-- the result of a race: one sees it first, but the window does not wait until the card is gone
+		local n = #s.prompts
+		s:moves(40) s.record() gui("ArranconesHUD", "Ocupado", "tarjeta") s:moves(0) Gui.run(2.2) ok(#s.prompts == n, "it covers the result of the race at once") Gui.run(0.7) ok(#s.prompts == n + 1, "over the result of a race it does not come") s.last().no() gui("ArranconesHUD", "Ocupado", nil)
+		-- while the next one is being recorded nothing comes up, and then only the new one
+		s:moves(40) s.record() Gui.run(1) s.clip() s:moves(0) Gui.run(6) ok(#s.prompts == n + 1 and s.capture ~= nil, "it is in the picture of the next clip") s:tapClip() Gui.run(1.9) ok(#s.prompts == n + 2, "after that clip") s.last().no() Gui.run(5) ok(#s.prompts == n + 2, "one window after the other")
+		-- not for this one: its X; what one has shared or saved by hand; what is too old
+		s.record() s:tapOn(s.get("Cerrar")) Gui.run(5) ok(#s.prompts == n + 2, "the X of the clip, and its window comes all the same")
+		s.record() s:tapOn(s.get("Compartir")) s.last().yes() Gui.run(5) ok(#s.prompts == n + 3, "shared by hand, and it comes once more")
+		s.record() s:tapOn(s.get("Guardar")) s.last().no() Gui.run(5) ok(#s.prompts == n + 4 and not win.Visible, "saved by hand, and it comes once more")
+		s:moves(40) s.record() Gui.run(91) s:moves(0) Gui.run(5) ok(#s.prompts == n + 4, "it comes long after the clip")
+
+		-- the switch in 🎬
+		s:tapOn(s.get("Clips")) ok(Gui.shown(list.AutoGuardar) and string.find(list.Nota.Text, "se abre la ventana") ~= nil, "the switch") local lamp = list.AutoGuardar.Look.Lamp.BackgroundColor3
+		s:tapOn(list.AutoGuardar) ok(s.told() == "yo true" and list.AutoGuardar.Look.Lamp.BackgroundColor3 ~= lamp and string.find(list.Nota.Text, "se abre la ventana") == nil and not win.Visible, "switched off the server hears " .. s.told()) s.player:SetAttribute("StreamClips", "yo")
+		s:tapOn(list.Cerrar) s.record() Gui.run(5) ok(#s.prompts == n + 4 and not win.Visible, "switched off it still comes") s:tapOn(s.get("Guardar")) ok(#s.prompts == n + 5 and not win.Visible, "switched off GUARDAR opens the phone's window") s.last().yes() Gui.run(0.2)
+		s:tapOn(s.get("Cerrar")) s:tapOn(s.get("Clips")) s:tapOn(list.AutoGuardar) ok(s.told() == "solo true" and list.AutoGuardar.Look.Lamp.BackgroundColor3 == lamp, "switched on again the server hears " .. s.told()) s.player:SetAttribute("StreamClips", "solo") s:tapOn(list.Cerrar)
+		s.record() Gui.run(0.8) ok(#s.prompts == n + 6, "switched on again it does not come") s.last().no()
+
+		-- Roblox refuses to open it: nothing of ours comes up by itself, one line in the chat says where the clip is. After two times in a
+		-- row it is not tried any more, and the lamp of the switch says so. GUARDAR finds the other way
+		local Capture, note = s.services.CaptureService, s.playerGui.StreamHUDGuardar
+		local real, calls = Capture.PromptShareCapture, 0
+		ok(string.find(note:GetAttribute("Nota"), "^sola no %d") ~= nil, "what became of the last window: " .. tostring(note:GetAttribute("Nota")))
+		Capture.PromptShareCapture = function() calls += 1 error("not allowed") end
+		for i = 1, 3 do s.record() Gui.run(3) ok(calls == math.min(i, 2) and #s.prompts == n + 6 and not win.Visible, "refused " .. calls .. " times") end
+		ok(list.AutoGuardar.Look.Lamp.BackgroundColor3 ~= lamp and string.find(note:GetAttribute("Nota"), "^sola error") ~= nil, "refused, and the lamp is still on: " .. tostring(note:GetAttribute("Nota")))
+		s:tapOn(s.get("Guardar")) ok(calls == 3 and win.Roblox.Visible and s.last().kind == "save", "refused, and GUARDAR does not find the other way") s:tapOn(win.Roblox.Listo) Capture.PromptShareCapture = real
+		ok(s.told() == "yo true", "this phone's window is of no use, and it still wants to come by itself: " .. s.told())
+		-- once more on: then it is tried again
+		s:tapOn(s.get("Cerrar")) s:tapOn(s.get("Clips")) s:tapOn(list.AutoGuardar) s:tapOn(list.Cerrar) ok(list.AutoGuardar.Look.Lamp.BackgroundColor3 == lamp and s.told() == "solo true", "the switch after that") n = #s.prompts s.record() Gui.run(1) ok(#s.prompts == n + 1, "switched on, and it is not tried again")
+		scriptErrors()
+
+		-- a "no" that no finger gave: maybe the window never opened. One line says where the clip is, once; nothing else changes
+		s = phone(name, "solo", true) for i = 1, 2 do s.record() Gui.run(0.8) ok(#s.prompts == i, "by itself") s.last().no() Gui.run(0.3) ok(s.said("¿No se abrió la ventana de tu teléfono?"), "nobody says where the clip is") Gui.run(20) end
+		local lines = 0 for _, l in chatOf(s.stream):GetChildren() do if l:IsA("TextLabel") and string.find(l.Text, "¿No se abrió", 1, true) then lines += 1 end end ok(lines == 1, lines .. " lines about it")
+		s = phone(name, "solo", true) s.record() Gui.run(2.5) s.last().no() Gui.run(0.3) ok(#s.prompts == 1 and not s.said("¿No se abrió la ventana"), "closed by a finger, and it asks whether it opened")
+
+		-- who chose on an earlier visit is not asked; and as long as the server has not said anything, nobody is
+		for _, c in { { "solo", 1 }, { "yo", 0 }, { nil, 0 } } do
+			s = phone(name, c[1], true) s.record() Gui.run(4) ok(#s.prompts == c[2] and not s.win.Visible, tostring(c[1]) .. " from an earlier visit: " .. #s.prompts .. " windows") ok(select(2, s.told()) == 0, "it tells the server what the server said")
+		end
+		-- no: the X and NO, YO DECIDO. Nobody is asked again, and the clip is still there
+		for _, b in { "Cerrar", "Yo" } do
+			s = phone(name, "nada") s.record() Gui.run(0.8) s:tapOn(b == "Yo" and s.win.Permiso.Yo or s.win.Cerrar) ok(not s.win.Visible and s.offer.Visible and #s.prompts == 0 and s.told() == "yo false", b .. " and the server hears " .. s.told())
+			Gui.run(1) s.record() Gui.run(4) ok(not s.win.Visible and #s.prompts == 0, "after " .. b .. " it asks again")
+		end
+		-- the line that looks like the one in the phone's window means yes
+		s = phone(name, "nada") s.record() Gui.run(0.8) s:tapOn(s.win.Permiso.Renglon) ok(#s.prompts == 1 and s.told() == "solo false", "a tap on the line")
+		-- no answer: twice in one visit, not more. A race begins: the question is not in its clip
+		s = phone(name, "nada") s.record() Gui.run(0.8) ok(s.win.Visible, "the question") s.streamRemote.OnClientEvent:Fire({ tipo = "grabar", motivo = "arrancon" }) Gui.run(0.3) ok(s.capture ~= nil and not s.win.Visible and select(2, s.told()) == 0, "the question is in the clip of the race")
+		s.stream.Corta:Fire() Gui.run(2) ok(s.win.Visible and s.win.Permiso.Visible, "the clip of the race does not ask") s:moves(40) Gui.run(1.5) s:moves(0) s.record() Gui.run(4) ok(not s.win.Visible and #s.prompts == 0, "it asks a third time")
+		-- GUARDAR by hand first: the phone's window, did it get there, and then the question for the next ones
+		s = phone(name, "nada") s:moves(40) s.record() s:tapOn(s.get("Guardar")) ok(#s.prompts == 1 and s.win.Telefono.Visible, "GUARDAR while driving")
+		s:tapOn(s.win.Telefono.Si) ok(s.win.Visible and s.win.Permiso.Visible and s.told() == "nada true" and s.get("Guardar").Look.Text == "✓ GUARDADO", "after the first one it does not ask for the next ones: " .. s.told())
+		Gui.run(3) ok(s.win.Visible, "(one tapped it, so it does not go away by itself)") s:tapOn(s.win.Permiso.Solo) ok(not s.win.Visible and #s.prompts == 1 and s.told() == "solo true", "yes, and the same clip once more: " .. #s.prompts)
+		scriptErrors()
+	end
+	if mine() then -- a computer has no photos: no question, no switch, nothing by itself, and its yes does not count for the phone
+		for _, how in { "nada", "solo" } do
+			where = "guardar pc " .. how
+			local s = phone("pc", how) s.record() Gui.run(4) ok(#s.prompts == 0 and not s.win.Visible and s.said("Quien entre con tu link"), "something comes by itself") ok(not s.list.AutoGuardar.Visible, "the switch")
+			s:tapOn(s.get("Guardar")) ok(#s.prompts == 1 and s.win.Telefono.Visible, "GUARDAR") s:tapOn(s.win.Telefono.Si) ok(not s.win.Visible and select(2, s.told()) == 0, "the server hears " .. s.told())
+			scriptErrors()
+		end
+	end
+end
+
+---------------------------------------------------------------------
 -- clips
 ---------------------------------------------------------------------
 local function clips()
@@ -749,7 +898,8 @@ local function clips()
 		local hud, win = s.playerGui.StreamHUD, s.playerGui.StreamHUDGuardar.GuardarClip
 		local function clip() if q[1] == "pc" then s.UIS.InputBegan:Fire({ KeyCode = Enum.KeyCode.C, UserInputType = Enum.UserInputType.Keyboard }, false) else s:tapClip() end end
 		clip() Gui.run(2) clip() Gui.run(1)
-		s:tapOn(hud:FindFirstChild("Guardar", true)) Gui.run(2.4)
+		ok(s.playerGui.StreamHUDClips.MisClips.AutoGuardar.Visible == (q[1] ~= "pc"), "the switch AUTO-GUARDAR on " .. q[1])
+		s:tapOn(hud:FindFirstChild("Guardar", true))
 		ok(win.Visible and #s.prompts == 1 and s.prompts[1].kind == "share", "GUARDAR does not open the window")
 		local words = {}
 		for _, o in win:GetDescendants() do if (o:IsA("TextLabel") or o:IsA("TextButton")) and o.Text ~= "" and Gui.shown(o) then table.insert(words, o.Text) end end
@@ -828,22 +978,23 @@ local function clips()
 		for _, o in list.List.Clip1:GetChildren() do if o:IsA("TextLabel") and string.find(o.Text, "compartido") then note = true end end
 		ok(note, "a shared clip does not say so")
 
-		-- GUARDAR, the first time: what to tap there, time to read it, the phone's own window, and the question whether it got there
+		-- GUARDAR does at the tap exactly what COMPARTIR does (that one put a clip into the photos of Eze's iPhone). Behind the phone's
+		-- window, the first time, is the question whether it got there
 		local win = s.playerGui.StreamHUDGuardar.GuardarClip
 		local n = #s.prompts
 		s:tapOn(list.List.Clip1.Guardar)
-		ok(win.Visible and win.Telefono.Visible and not win.Roblox.Visible and win.Telefono.Renglon.Texto.Text == "Guardar video", "GUARDAR does not say what to tap on the phone")
-		ok(#s.prompts == n and not win.Telefono.Si.Visible and not win.Telefono.No.Visible, "the phone's window covers that before anybody read it, or it asks too early")
-		Gui.run(2.4) p = s.prompts[#s.prompts]
-		ok(#s.prompts == n + 1 and p.kind == "share" and p.content.object ~= nil and string.find(p.launch, "777") ~= nil, "the phone's window does not open")
+		local shared = p
+		p = s.prompts[#s.prompts]
+		ok(#s.prompts == n + 1 and p.kind == "share" and p.content.object == shared.content.object and p.launch == shared.launch, "GUARDAR does not open the phone's window at the tap, as COMPARTIR does")
+		ok(win.Visible and win.Telefono.Visible and not win.Roblox.Visible and not win.Permiso.Visible and win.Telefono.Renglon.Texto.Text == "Guardar video", "it does not say what to tap on the phone")
 		ok(win.Telefono.Si.Visible and win.Telefono.No.Visible and win.Telefono.Pregunta.Text == "¿Ya está en tus fotos?", "it does not ask whether the video got there")
 		p.yes() Gui.run(1) ok(win.Visible and list.List.Clip1.Guardar.Text == "GUARDAR", "it believes Roblox and does not wait for the player")
 		-- closed by mistake: the line opens it once more
 		s:tapOn(win.Telefono.Renglon) ok(#s.prompts == n + 2 and s.prompts[#s.prompts].kind == "share", "the phone's window does not open once more")
 		s:tapOn(win.Telefono.Si) Gui.run(0.1)
-		ok(not win.Visible and list.List.Clip1.Guardar.Text == "✓ GUARDADO", "a saved clip does not say so")
+		ok(not win.Visible and list.List.Clip1.Guardar.Text == "✓ GUARDADO", "a saved clip does not say so") -- (nobody is asked about the next ones: the server has not said yet what this player chose)
 		-- once more: it did not get there after all. The question comes back, and with it the other way
-		s:tapOn(list.List.Clip1.Guardar) ok(win.Visible and win.Telefono.Visible, "saving it once more") Gui.run(2.4) ok(#s.prompts == n + 3, "once more without the phone's window")
+		s:tapOn(list.List.Clip1.Guardar) ok(win.Visible and win.Telefono.Visible and #s.prompts == n + 3 and s.prompts[#s.prompts].kind == "share", "saving it once more")
 		s:tapOn(win.Telefono.No) p = s.prompts[#s.prompts]
 		ok(win.Roblox.Visible and not win.Telefono.Visible and #s.prompts == n + 4 and p.kind == "save" and #p.list == 1 and p.list[1] ~= nil, "the other way does not open Roblox's gallery")
 		ok(string.find(win.Roblox.Paso3.Text, "«Capturas»", 1, true) ~= nil and win.Roblox.Numero1.Texto.Text == "1", "the steps of the other way")
@@ -856,19 +1007,22 @@ local function clips()
 		ok(get("Clips").Look.Text == "🎬 2", "the clip is lost when the box closes by itself")
 		record(3) s:tapOn(get("Compartir")) Gui.run(25) ok(card.Visible, "it closes while sharing")
 		s.prompts[#s.prompts].no() Gui.run(6) ok(card.Visible, "it closes too early after not sharing") Gui.run(7) ok(not card.Visible, "it stays open after not sharing")
-		-- from then on GUARDAR goes the way that worked, right away: here the one through Roblox's gallery
+		-- the phone's window worked once: from then on nothing of ours in front of it, and no question. And whoever once went through
+		-- Roblox's gallery does not end there again without asking for it
 		record(3) n = #s.prompts
-		s:tapOn(get("Guardar")) p = s.prompts[#s.prompts] ok(win.Roblox.Visible and #s.prompts == n + 1 and p.kind == "save", "GUARDAR does not remember the way")
+		s:tapOn(get("Guardar")) p = s.prompts[#s.prompts] ok(#s.prompts == n + 1 and p.kind == "share" and not win.Visible, "GUARDAR does not open just the phone's window")
+		Gui.run(2) p.no() Gui.run(0.1) ok(get("Guardar").Look.Text == "GUARDAR" and card.Visible, "it says saved when the phone's window was closed")
+		s:tapOn(get("Guardar")) ok(win.Visible and win.Telefono.Visible and #s.prompts == n + 2 and s.prompts[#s.prompts].kind == "share", "the same clip once more: no question, no other way")
+		-- the other way, told no; and back
+		s:tapOn(win.Telefono.No) p = s.prompts[#s.prompts] ok(win.Roblox.Visible and #s.prompts == n + 3 and p.kind == "save", "the other way")
 		p.done({ [p.list[1]] = false }) Gui.run(20) ok(win.Visible and card.Visible and win.Roblox.Numero1.Texto.Text == "1", "it says saved when it is not, or the clip goes away while one reads") -- (Roblox was told no)
-		-- or back to the phone's window, and that one works
-		s:tapOn(win.Roblox.Volver) ok(win.Telefono.Visible and not win.Roblox.Visible, "LA OTRA FORMA") Gui.run(2.4) ok(#s.prompts == n + 2 and s.prompts[#s.prompts].kind == "share", "and then the phone's window")
+		s:tapOn(win.Roblox.Volver) ok(win.Telefono.Visible and not win.Roblox.Visible and #s.prompts == n + 4 and s.prompts[#s.prompts].kind == "share", "LA OTRA FORMA does not open the phone's window")
 		s:tapOn(win.Telefono.Si) ok(not win.Visible and card.Visible and get("Guardar").Look.Text == "✓ GUARDADO", "after saving")
 		s:tapOn(get("Compartir")) ok(s.prompts[#s.prompts].kind == "share" and not win.Visible, "sharing after saving") Gui.run(1) s.prompts[#s.prompts].yes() Gui.run(5) ok(not card.Visible, "it stays after sharing")
-		-- now it knows that the phone's window works: nothing of ours in front of it, and no question
+		-- a "no" that no finger gave (a phone may say it although its window is open): GUARDAR stays where it is, nobody hears that sharing is not allowed
 		record(3) n = #s.prompts
-		s:tapOn(get("Guardar")) ok(#s.prompts == n + 1 and s.prompts[#s.prompts].kind == "share" and not win.Visible, "it asks again although it works")
-		Gui.run(2) s.prompts[#s.prompts].no() Gui.run(0.1) ok(get("Guardar").Look.Text == "GUARDAR" and card.Visible, "it says saved when the phone's window was closed")
-		s:tapOn(get("Guardar")) ok(win.Visible and win.Telefono.Visible and #s.prompts == n + 1, "the same clip once more: no question, no other way") Gui.run(2.4) s:tapOn(win.Telefono.Si) ok(get("Guardar").Look.Text == "✓ GUARDADO", "the second try is not saved") Gui.run(8) ok(not card.Visible, "the box stays after saving")
+		s:tapOn(get("Guardar")) s.prompts[#s.prompts].no() Gui.run(1) ok(#s.prompts == n + 1 and not win.Visible and card.Visible, "a quick no sends GUARDAR to Roblox's gallery")
+		s:tapOn(get("Compartir")) s.prompts[#s.prompts].no() Gui.run(0.1) ok(#s.prompts == n + 2 and not said("Aquí Roblox no deja compartir"), "a quick no: it says that sharing is not allowed") s:tapOn(get("Cerrar"))
 		record(3) s:tapOn(get("Guardar")) s:tapOn(get("Cerrar")) Gui.run(3) s.prompts[#s.prompts].yes() Gui.run(0.1) s:tapOn(get("Clips")) ok(list.List.Clip1.Guardar.Text == "✓ GUARDADO", "it does not say saved") s:tapOn(list.Cerrar)
 		-- no answer at all: the buttons still work, and the X
 		record(3) s:tapOn(get("Guardar")) n = #s.prompts Gui.run(3) s:tapOn(get("Compartir")) ok(#s.prompts == n + 1, "without an answer from Roblox the buttons are dead")
@@ -877,29 +1031,25 @@ local function clips()
 		record(2) Gui.run(14) record(2) Gui.run(14) ok(get("Clips").Look.Text == "🎬 5", "how many are kept: " .. get("Clips").Look.Text)
 		s:tapOn(get("Clips")) ok(#list.List:GetChildren() == 5, "the list has " .. #list.List:GetChildren()) s:tapOn(list.Cerrar)
 
-		-- Roblox does not let this player share (it says so with an error, or with a no faster than any finger): the clip stays, and
-		-- GUARDAR goes the other way by itself
+		-- Roblox refuses to open the phone's window (an error): the clip stays, and only then GUARDAR goes the other way by itself
 		local Capture = s.services.CaptureService
 		local realShare, realSave, realStop = Capture.PromptShareCapture, Capture.PromptSaveCapturesToGallery, Capture.StopVideoCapture
-		for _, how in { "error", "no" } do
-			Gui.run(30)
-			Capture.PromptShareCapture = how == "error" and function() error("sharing is not allowed") end or function(_, _, _, _, no) Gui.task.delay(0.1, no) end
-			record(2) s:tapOn(get("Compartir")) Gui.run(0.3)
-			ok(card.Visible and get("Clips").Look.Text == "🎬 5", "a clip that may not be shared (" .. how .. ") is thrown away") ok(said("Aquí Roblox no deja compartir"), "nobody says that sharing is not allowed")
-			n = #s.prompts
-			s:tapOn(get("Guardar")) Gui.run(0.3) ok(#s.prompts == n + 1 and s.prompts[#s.prompts].kind == "save" and win.Roblox.Visible, "GUARDAR does not find the other way by itself (" .. how .. ")")
-			s:tapOn(win.Roblox.Listo) s:tapOn(get("Cerrar"))
-			-- the other way first, as if nothing was known
-			Gui.run(1) record(2) s:tapOn(get("Guardar")) s:tapOn(win.Roblox.Volver) Gui.run(2.8) ok(win.Roblox.Visible and s.prompts[#s.prompts].kind == "save", "from the phone's window that does not open to the steps (" .. how .. ")")
-			s:tapOn(win.Cerrar) s:tapOn(get("Cerrar"))
-		end
+		Gui.run(30)
+		Capture.PromptShareCapture = function() error("sharing is not allowed") end
+		record(2) s:tapOn(get("Compartir")) Gui.run(0.3)
+		ok(card.Visible and get("Clips").Look.Text == "🎬 5", "a clip that may not be shared is thrown away") ok(said("Aquí Roblox no deja compartir"), "nobody says that sharing is not allowed")
+		n = #s.prompts
+		s:tapOn(get("Guardar")) Gui.run(0.3) ok(#s.prompts == n + 1 and s.prompts[#s.prompts].kind == "save" and win.Roblox.Visible, "GUARDAR does not find the other way by itself")
+		s:tapOn(win.Roblox.Volver) Gui.run(0.3) ok(win.Roblox.Visible and #s.prompts == n + 2 and s.prompts[#s.prompts].kind == "save", "from the phone's window that does not open to the steps")
+		s:tapOn(win.Roblox.Listo) ok(get("Guardar").Look.Text == "✓ GUARDADO", "LISTO after the steps") s:tapOn(get("Cerrar"))
 		-- a clip that Roblox has thrown away: neither way knows it
 		record(2)
-		Capture.PromptShareCapture, Capture.PromptSaveCapturesToGallery = function() error("capture not found") end, function() error("capture not found") end
-		s:tapOn(get("Guardar")) Gui.run(2.6) ok(not win.Visible and not card.Visible and get("Clips").Look.Text == "🎬 4" and said("Ese clip ya no está disponible"), "a clip that is gone stays in the list: " .. get("Clips").Look.Text)
+		Capture.PromptSaveCapturesToGallery = function() error("capture not found") end
+		s:tapOn(get("Guardar")) Gui.run(0.3) ok(not win.Visible and not card.Visible and get("Clips").Look.Text == "🎬 4" and said("Ese clip ya no está disponible"), "a clip that is gone stays in the list: " .. get("Clips").Look.Text)
 		Capture.PromptShareCapture, Capture.PromptSaveCapturesToGallery = realShare, realSave
-		-- the X of the window before the phone's opened: nothing opens afterwards
-		record(2) s:tapOn(get("Guardar")) s:tapOn(win.Roblox.Volver) n = #s.prompts Gui.run(1) s:tapOn(win.Cerrar) ok(not win.Visible, "the X of the window") Gui.run(3) ok(#s.prompts == n and not win.Visible, "the phone's window opens after the X")
+		-- the X of the window: what Roblox says afterwards changes nothing
+		record(2) s:tapOn(get("Guardar")) Gui.run(1.2) s:tapOn(get("Guardar")) n = #s.prompts ok(win.Visible and win.Telefono.Visible, "the second time without the question") s:tapOn(win.Cerrar) ok(not win.Visible, "the X of the window")
+		s.prompts[n].yes() Gui.run(3) ok(#s.prompts == n and not win.Visible and get("Guardar").Look.Text == "GUARDAR", "something happens after the X")
 		Gui.run(13) ok(not card.Visible, "the box stays after the X of the window")
 
 		-- Roblox never says that the recording is over (this happens): CLIP is not stuck. What comes late is kept, and stops nothing
@@ -1262,7 +1412,7 @@ local function billar()
 	require("./billar").check({ root = ROOT, Stage = Stage, ok = ok, where = function(name) where = name end, errors = scriptErrors })
 end
 
-local PARTS = { chat = chat, stores = stores, billar = billar, carril = carril, arrancones = arrancones, letters = letters, places = places, sizes = sizes, fingers = fingers, clips = clips, flames = flames, numbers = numbers, shops = shops }
-for _, name in { "letters", "places", "sizes", "fingers", "clips", "flames", "numbers", "shops", "stores", "billar", "carril", "arrancones", "chat" } do if not ONLY or ONLY == name then PARTS[name]() end end
+local PARTS = { guardar = saves, chat = chat, stores = stores, billar = billar, carril = carril, arrancones = arrancones, letters = letters, places = places, sizes = sizes, fingers = fingers, clips = clips, flames = flames, numbers = numbers, shops = shops }
+for _, name in { "letters", "places", "sizes", "fingers", "clips", "guardar", "flames", "numbers", "shops", "stores", "billar", "carril", "arrancones", "chat" } do if not ONLY or ONLY == name then PARTS[name]() end end
 print(string.format("%d checks, %d problems", done, bad))
 if bad > 0 then process.exit(1) end

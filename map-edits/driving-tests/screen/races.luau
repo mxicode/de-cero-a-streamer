@@ -156,6 +156,30 @@ function Races.till(s, moment)
 	Races.sky(s)
 	Gui.run(1.3)
 end
+-- AUTO-GUARDAR and a race: the phone's window comes by itself when its clip is ready, never before the card with the result is there.
+-- And whoever looks at that window for a while still finds the card. till = Races.till or Strips.till, why = what the server calls the race
+function Races.saved(t, s, till, why, revenge)
+	local ok, card = t.ok, s.show.tarjeta
+	s.player:SetAttribute("StreamClips", "solo") s.player:SetAttribute("StreamFotos", true)
+	s:moves(0) -- (standing all the time: then only the race itself can hold it back)
+	local Capture, after = s.services.CaptureService, nil -- (how long the card had been there when the window came)
+	local real = Capture.PromptShareCapture
+	Capture.PromptShareCapture = function(...) after = after or card.Visible and Gui.clock - s.show.shown or -1 return real(...) end
+	s.streamRemote.OnClientEvent:Fire({ tipo = "grabar", motivo = why })
+	Gui.run(0.1)
+	ok(s.capture ~= nil, "no clip of the race")
+	till(s, "pierde")
+	for _ = 1, 80 do if #s.prompts > 0 then break end Gui.run(0.05) end
+	ok(#s.prompts == 1 and s.prompts[1].kind == "share", "the clip of the race does not open it")
+	if #s.prompts ~= 1 then return end
+	ok(after > 2.3 and after < 3.5, string.format("the phone's window came when the result had been there for %.1f s", after))
+	Gui.run(0.3) ok(s.playerGui.StreamHUD:GetAttribute("Guardando") == true, "the card does not know about it")
+	Gui.run(revenge) ok(card.Visible, "the card went by behind the phone's window")
+	s.prompts[1].yes()
+	Gui.run(revenge - 5) ok(card.Visible, "after the phone's window one hardly sees the card")
+	Gui.run(5) ok(not card.Visible and #s.prompts == 1, "the card stays for good")
+	t.errors()
+end
 -- pictures: carril = racing, carrilcajon, carrillisto, carrilsale, carrilfalso, carrilmeta, carrilgana, carrilpierde, ...
 function Races.look(s, state)
 	s.player:SetAttribute("CarrilVencidos", "")
@@ -485,6 +509,9 @@ function Races.check(t)
 	Gui.run(s.Carril.REVENGE)
 	ok(not s.show.tarjeta.Visible and Races.count(s, "otra") == 1, "the card does not close by itself")
 	t.errors()
+
+	t.where("carril, the clip opens the phone's window")
+	Races.saved(t, fresh("Mochis"), Races.till, "carrera", s.Carril.REVENGE)
 
 	-- getting off: hints for the horse are no longer of use
 	t.where("carril, getting off")

@@ -332,6 +332,49 @@ function Stores.check(t)
 		t.errors()
 	end
 
+	-- how somebody wants clips saved (AUTO-GUARDAR): the phone asks, the real server keeps it for the next visit
+	t.where("the choice about the clips")
+	do
+		local function visit(saved, opt)
+			local s = Stage.new(t.root, Stage.device("iphone16pro"))
+			s:hud("StreamHUDv2", "mission hud")
+			opt = opt or {}
+			opt.saved = saved
+			return s, Stores.start(s, opt), s.player, s.playerGui.StreamHUDGuardar.GuardarClip
+		end
+		local function clip(s) s:tapClip() Gui.run(2) s:tapClip() Gui.run(2) end -- (and it is quiet for a second)
+		local s, shop, p, win = visit(had({ seguidores = 960, tel = 2 }))
+		local remote = s.streamRemote
+		ok(p:GetAttribute("StreamClips") == "nada" and p:GetAttribute("StreamFotos") == false, "played before, was never asked: " .. tostring(p:GetAttribute("StreamClips")))
+		for _, q in { { "clips", "todo" }, { "clips" }, { "feria", "solo" }, { "clips", { "solo" } }, {}, { "clips", 5, true }, { nil, "solo", true } } do remote:FireServer(table.unpack(q, 1, 3)) end
+		ok(p:GetAttribute("StreamClips") == "nada" and p:GetAttribute("StreamFotos") == false and p.leaderstats.Feria.Value == 0, "the server believes nonsense")
+		-- during a mission nothing comes up; when it is over (also when it went wrong) it does
+		shop:api("enMision", p, true) ok(p:GetAttribute("StreamEnMision") == true, "a mission: the phone does not know")
+		ok(s.capture ~= nil, "a mission does not begin a clip by itself") Gui.run(3) s:tapClip() Gui.run(4)
+		ok(not win.Visible, "it asks during a mission")
+		shop:api("mision", p, 0, false, "x") ok(p:GetAttribute("StreamEnMision") == nil, "after the mission") Gui.run(1.5)
+		ok(win.Visible and win.Permiso.Visible, "the first clip does not ask when the mission is over")
+		s:tapOn(win.Permiso.Solo) Gui.run(0.2) ok(#s.prompts == 1 and p:GetAttribute("StreamClips") == "solo" and p:GetAttribute("StreamFotos") == false, "yes: " .. tostring(p:GetAttribute("StreamClips")))
+		s:tapOn(win.Telefono.Si) Gui.run(0.2) ok(p:GetAttribute("StreamFotos") == true and not win.Visible, "it got there, and the server does not know")
+		Gui.run(125) -- (it saves every two minutes, and when somebody leaves)
+		local keep = shop.saved[GOODS]["u_777"]
+		ok(keep.clips == "solo" and keep.fotos == true and keep.tel == 2 and keep.seguidores >= 960, "saved: " .. tostring(keep.clips) .. " " .. tostring(keep.fotos))
+		t.errors()
+		-- the next visit: nobody asks, the phone's window comes by itself. Off is kept as well
+		s, shop, p, win = visit(shop.saved)
+		ok(p:GetAttribute("StreamClips") == "solo" and p:GetAttribute("StreamFotos") == true, "the next visit: " .. tostring(p:GetAttribute("StreamClips")))
+		clip(s) ok(#s.prompts == 1 and s.prompts[1].kind == "share" and not win.Visible, "the next visit: it does not come by itself") s.prompts[1].yes() Gui.run(0.2)
+		local hud, list = s.playerGui.StreamHUD, s.playerGui.StreamHUDClips.MisClips
+		s:tapOn(hud:FindFirstChild("Cerrar", true)) s:tapOn(hud:FindFirstChild("Clips", true)) s:tapOn(list.AutoGuardar) Gui.run(125)
+		ok(p:GetAttribute("StreamClips") == "yo" and shop.saved[GOODS]["u_777"].clips == "yo" and shop.saved[GOODS]["u_777"].fotos == true, "off: " .. tostring(shop.saved[GOODS]["u_777"].clips))
+		t.errors()
+		-- somebody new has nothing in the save about it; a save that does not load: nobody is asked, and nothing is written over what was there
+		s, shop, p, win = visit(nil) ok(p:GetAttribute("StreamClips") == "nada", "somebody new: " .. tostring(p:GetAttribute("StreamClips")))
+		s, shop, p, win = visit(nil, { broken = true }) ok(p:GetAttribute("StreamClips") == nil, "a save that does not load: " .. tostring(p:GetAttribute("StreamClips")))
+		clip(s) Gui.run(3) ok(not win.Visible and #s.prompts == 0, "a save that does not load: it asks somebody who maybe chose long ago")
+		t.errors()
+	end
+
 	-- somebody who played before, somebody with a phone already, a save that does not load, a map without the store
 	local old = had({ seguidores = 960, referidos = 0 })
 	for _, case in {

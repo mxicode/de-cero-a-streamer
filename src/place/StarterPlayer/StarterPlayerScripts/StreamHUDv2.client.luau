@@ -1,5 +1,5 @@
 --[[
-  DE CERO A STREAMER - Stream HUD (LocalScript) v2.11  -  LIVE CHAT THAT FEELS REAL
+  DE CERO A STREAMER - Stream HUD (LocalScript) v2.12  -  LIVE CHAT THAT FEELS REAL
   WHERE IT GOES: StarterPlayer > StarterPlayerScripts, replace the "StreamHUD" LocalScript with this.
   Talks to the Streaming server Script (ReplicatedStorage > StreamRemote).
 
@@ -10,13 +10,18 @@
    📹 CLIP  (or key C)  record up to 30 s, tap again to stop. Then the panel is the clip: COMPARTIR, GUARDAR and an X.
                         Nobody has to do either: the X or CARD_SECONDS bring the usual panel back.
                         While one drives on a phone it is the big round button above the gas instead (Shared/Stream/ClipButton).
-   GUARDAR              onto the phone, into its photos (Shared/Stream/ClipSaver).
+   GUARDAR              onto the phone, into its photos: the phone's own window opens, one taps "Guardar video" (Shared/Stream/ClipSaver).
    🎬                   the last clips of this visit, to share or save them later (it appears with the first clip).
+   AUTO-GUARDAR (in 🎬) the phone's window opens by itself after every clip, as soon as one stands still. The first clip asks for it.
    AUTO                 starts a clip by itself at hype spots (ramps, burnout pit, missions), at most one every 90 seconds, and in
                         every race: from the start lights to the photo finish.
    💬                   chat on/off
    —                    shrink the stream panel to a small pill
 
+  v2.12: GUARDAR opens the phone's own window at the tap, exactly like COMPARTIR, and never turns to Roblox's gallery by
+        itself any more. AUTO-GUARDAR: who says yes once gets that window by itself after every clip, never while driving,
+        in a race, a mission or a game. The server remembers the choice (attributes StreamClips, StreamFotos). The card with
+        the result of a race waits meanwhile (attribute Guardando).
   v2.11: GUARDAR brings the clip into the photos of the phone. (Until now it put it in Roblox's own gallery, where nobody
         found it.) CLIP is a big button next to the thumb while one drives: it beats when something is going on and is hardly
         there while it records. A race's clip can't be cut short by a tap, an error while sharing does not throw the clip
@@ -258,8 +263,15 @@ local clipsClose = new("TextButton", { Name = "Cerrar", AnchorPoint = Vector2.ne
 local clipsCloseLook = new("Frame", { AnchorPoint = Vector2.new(0.5, 0.5), Position = UDim2.new(0.5, 0, 0.5, 0), Size = UDim2.fromOffset(34, 34), BackgroundColor3 = Color3.fromRGB(70, 72, 84), BorderSizePixel = 0 }, clipsClose)
 corner(clipsCloseLook, 17)
 Icons.new(clipsCloseLook, "close", 15, WHITE)
+-- AUTO-GUARDAR, for phones: the lamp says whether their window comes by itself after every clip
+local keep = { button = new("TextButton", { Name = "AutoGuardar", Position = UDim2.fromOffset(154, 0), Size = UDim2.fromOffset(192, 47), BackgroundTransparency = 1, Text = "", Visible = UserInputService.TouchEnabled }, clipsPanel) }
+keep.look = new("TextLabel", { Name = "Look", Position = UDim2.fromOffset(4, 7), Size = UDim2.new(1, -8, 0, 33), BackgroundColor3 = DARK, BorderSizePixel = 0, Font = Enum.Font.GothamBlack, TextSize = 14, TextColor3 = WHITE, TextXAlignment = Enum.TextXAlignment.Left, Text = "AUTO-GUARDAR" }, keep.button)
+corner(keep.look, 8)
+new("UIPadding", { PaddingLeft = UDim.new(0, 12) }, keep.look)
+keep.lamp = new("Frame", { Name = "Lamp", AnchorPoint = Vector2.new(0.5, 0.5), Position = UDim2.new(1, -16, 0.5, 0), Size = UDim2.fromOffset(12, 12), BackgroundColor3 = GREY, BorderSizePixel = 0 }, keep.look)
+corner(keep.lamp, 6)
 local clipsList = new("Frame", { Name = "List", Position = UDim2.fromOffset(12, 46), Size = UDim2.new(1, -24, 1, -72), BackgroundTransparency = 1 }, clipsPanel)
-new("TextLabel", { AnchorPoint = Vector2.new(0, 1), Position = UDim2.new(0, 14, 1, -7), Size = UDim2.new(1, -28, 0, 16), BackgroundTransparency = 1, Font = Enum.Font.GothamBold, TextSize = 11, TextColor3 = GREY, TextXAlignment = Enum.TextXAlignment.Left, Text = "Guarda los que te gusten antes de salir del juego." }, clipsPanel)
+keep.note = new("TextLabel", { Name = "Nota", AnchorPoint = Vector2.new(0, 1), Position = UDim2.new(0, 14, 1, -7), Size = UDim2.new(1, -28, 0, 16), BackgroundTransparency = 1, Font = Enum.Font.GothamBold, TextSize = 12, TextColor3 = GREY, TextXAlignment = Enum.TextXAlignment.Left, Text = "" }, clipsPanel)
 
 -- smaller on phones (the EN VIVO panel stays bigger: see Ui.stream)
 local scaled = { mark, panel, pill, chat, don, big, clipsPanel, steps }
@@ -715,7 +727,7 @@ local function openCard(clip)
 	timerFill.Size = UDim2.new(1, 0, 1, 0)
 	usual.Visible, offer.Visible = false, true
 	arrange()
-	addChat("SISTEMA", "¡Clip listo! Quien entre con tu link es TU referido.", GOLD, true)
+	addChat("SISTEMA", saver:auto() and "¡Clip listo! En cuanto estés parado se abre la ventana: toca «" .. saver.word .. "»." or "¡Clip listo! Quien entre con tu link es TU referido.", GOLD, true)
 end
 
 local function lost(clip)
@@ -726,10 +738,12 @@ local function lost(clip)
 	drawClips()
 end
 local LAUNCH = HttpService:JSONEncode({ ref = player.UserId }) -- (whoever comes with the link is this player's referral)
+local mayShare -- what Roblox says about this account (its age, its country). nil = nothing yet
+task.spawn(function() pcall(function() mayShare = game:GetService("PolicyService"):GetPolicyInfoForPlayerAsync(player).IsContentSharingAllowed end) end)
 local function shareClip(clip)
 	if asked(2) or not CaptureService then return end
 	asking = os.clock()
-	-- (Roblox says no by itself when this account or this phone may not share. The clip is still there)
+	-- (who may not share gets a "no" from Roblox that no finger gave. The clip is still there)
 	local from, heardNo = os.clock(), false
 	local function cannot()
 		asking = nil
@@ -737,21 +751,35 @@ local function shareClip(clip)
 		heardNo = true
 		addChat("SISTEMA", "Aquí Roblox no deja compartir. Toca GUARDAR y compártelo desde tus fotos.", GREY, true)
 	end
-	local ok = pcall(function()
-		CaptureService:PromptShareCapture(Content.fromObject(clip.capture), LAUNCH, function()
-			asking, clip.shared = nil, true
-			cardLeft = math.min(cardLeft, 4)
-			drawClips()
-			addChat("SISTEMA", "¡Gracias por compartir! Cada jugador nuevo que entre con tu link es tu referido.", GREEN, true)
-		end, function()
-			if os.clock() - from < 0.7 then cannot() else asking = nil end
-		end)
+	local ok = saver:window(clip, LAUNCH, function()
+		asking, clip.shared = nil, true
+		cardLeft = math.min(cardLeft, 4)
+		drawClips()
+		addChat("SISTEMA", "¡Gracias por compartir! Cada jugador nuevo que entre con tu link es tu referido.", GREEN, true)
+	end, function()
+		-- (a phone may say it although its window is open)
+		if os.clock() - from < 0.7 and mayShare == false then cannot() else asking = nil end
 	end)
 	if not ok then cannot() end
 end
+function keep.draw()
+	local on = saver:auto()
+	keep.lamp.BackgroundColor3 = on and GREEN or Color3.fromRGB(95, 97, 106)
+	keep.look.BackgroundColor3, keep.look.TextColor3 = on and Color3.fromRGB(30, 92, 60) or DARK, on and WHITE or GREY
+	keep.note.Text = on and "Al terminar cada clip se abre la ventana de tu teléfono." or "Guarda los que te gusten antes de salir del juego."
+end
 saver = ClipSaver.new(playerGui, {
 	capture = CaptureService,
+	opens = function() asking = os.clock() end,
 	closed = function() asking = nil end,
+	choose = function(how, sure)
+		remote:FireServer("clips", how, sure)
+		keep.draw()
+		if how == keep.told then return end
+		keep.told = how
+		if how == "solo" then addChat("SISTEMA", "Listo: al terminar cada clip se abre la ventana de tu teléfono. Lo apagas en 🎬.", GREEN, true)
+		elseif how == "yo" then addChat("SISTEMA", "Va, tú decides cuáles guardar. Si cambias de idea: AUTO-GUARDAR en 🎬.", GREY, true) end
+	end,
 	saved = function(clip)
 		asking, clip.saved = nil, true
 		cardLeft = math.min(cardLeft, 6) -- a moment to share it too
@@ -759,11 +787,27 @@ saver = ClipSaver.new(playerGui, {
 		drawClips()
 	end,
 	gone = lost,
+	missed = function() -- (nobody knows for sure: some phones may say no although their window is there)
+		keep.draw()
+		if keep.missed then return end
+		keep.missed = true
+		addChat("SISTEMA", "¿No se abrió la ventana de tu teléfono? Tu clip está en 🎬: toca GUARDAR.", GREY, true)
+	end,
 })
 rescale()
+-- what the player chose on an earlier visit (the server keeps it; nil = it has not said anything yet, then nobody is asked)
+do
+	local function recall()
+		saver.how, saver.sure = player:GetAttribute("StreamClips"), saver.sure or player:GetAttribute("StreamFotos") == true
+		keep.told = saver.how
+		keep.draw()
+	end
+	for _, a in ipairs({ "StreamClips", "StreamFotos" }) do player:GetAttributeChangedSignal(a):Connect(recall) end
+	recall()
+	keep.button.Activated:Connect(function() saver:pick(saver:auto() and "yo" or "solo") end)
+end
 local function saveClip(clip)
 	if asked(1) or not CaptureService then return end
-	asking = os.clock()
 	saver:save(clip, LAUNCH)
 end
 
@@ -819,6 +863,7 @@ local function onCaptureReady(mine, from, why, result, capture)
 	if not recording then bigClip:show("hecho") end
 	drawClips()
 	openCard(clip)
+	saver:ready(clip, LAUNCH)
 end
 -- Roblox sometimes never says that a recording is over (it happens to others too: https://devforum.roblox.com/t/4978781).
 -- Then CLIP would be stuck for the rest of the visit
@@ -843,6 +888,7 @@ startClip = function(why, tries)
 	recording = true
 	recStart, recWhy = os.clock(), why
 	take += 1
+	saver:close() -- (its window would be in the picture)
 	setClipButton()
 	local mine, from = take, recStart
 	task.spawn(function()
@@ -882,7 +928,6 @@ local function toggleClip()
 	end
 	if recording then return stopClip() end
 	closeCard()
-	saver:close() -- (its window would be in the picture)
 	startClip(nil)
 end
 bigClip = ClipButton.new(playerGui, toggleClip)
@@ -890,11 +935,33 @@ placeClip()
 -- something worth a clip is going on: the big button says so. (Not in a race, that one records itself)
 local SPARKS = { aguanta = true, caballito = true, mortal = true, nitro = true } -- (and a jump that is no hop: see `heard`)
 local function spark() if not recording and racing() == nil then bigClip:hot() end end
+-- May a window come up by itself now? Never over driving, a race, a mission, a game or something one reads.
+-- -> for how many seconds it has to be this quiet before (nil = not now), and whether somebody is driving off
+function keep.quiet()
+	local root = player.Character and player.Character:FindFirstChild("HumanoidRootPart")
+	local speed = root and root.AssemblyLinearVelocity.Magnitude or 3
+	local full, garage, wheel = racing(), playerGui:FindFirstChild("GarageShop"), playerGui:FindFirstChild("DriveControls")
+	local hands = wheel and wheel:GetAttribute("Manos") -- (a burnout hardly moves)
+	if speed > 2 or hands == "pedal" or recording or asked(30) or secret() or (full and full ~= "tarjeta") or (hands and not full) or (garage and garage.Enabled)
+		or player:GetAttribute("Jugando") or player:GetAttribute("StreamEnMision") or game:GetService("GuiService").MenuIsOpen or UserInputService:GetFocusedTextBox() then return nil, speed > 12 end
+	for _, o in ipairs(CollectionService:GetTagged("SobreManejo")) do -- the windows and menus of the game. (The buttons are smaller)
+		if o.Name ~= "Tarjeta" and o.AbsoluteSize.X > 150 then
+			local up = o
+			while up and up:IsA("GuiObject") and up.Visible do up = up.Parent end
+			if up and up:IsA("LayerCollector") and up.Enabled then return nil, false end
+		end
+	end
+	return full and 2.5 or 1, false -- (the result of a race: one wants to see it first)
+end
 -- every quarter of a second, from the loop at the end
 local function clipTimer(dt)
 	if recording then setClipButton() end
 	bigClip:tick()
-	if not offer.Visible or asked(60) then return end
+	if saver.next or saver.byItself then saver:tick(dt, keep.quiet()) end
+	-- (as long as one is busy with a clip the card with the result of a race waits: Shared/Carrera/Screen)
+	local busy = saver:isOpen() or clipsPanel.Visible or asked(20)
+	if (gui:GetAttribute("Guardando") == true) ~= busy then gui:SetAttribute("Guardando", busy or nil) end
+	if not offer.Visible or asked(30) or saver:isOpen() then return end
 	cardLeft -= dt
 	TweenService:Create(timerFill, TweenInfo.new(dt, Enum.EasingStyle.Linear), { Size = UDim2.new(math.clamp(cardLeft / CARD_SECONDS, 0, 1), 0, 1, 0) }):Play()
 	if cardLeft <= 0 then closeCard() end
@@ -926,7 +993,10 @@ local function onOffer(b, action)
 end
 onOffer(shareBtn, shareClip)
 onOffer(saveBtn, saveClip)
-onOffer(closeBtn, closeCard)
+onOffer(closeBtn, function(clip)
+	saver:skip(clip) -- (not this one: then its window does not come by itself either)
+	closeCard()
+end)
 UserInputService.InputBegan:Connect(function(input, gp)
 	if gp then return end
 	if input.KeyCode == Enum.KeyCode.C then toggleClip() end

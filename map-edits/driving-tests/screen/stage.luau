@@ -100,7 +100,8 @@ function Stage.new(root, device, opt)
 		RunService = { PreSimulation = Gui.frame, PostSimulation = Gui.frame, Heartbeat = Gui.frame, RenderStepped = Gui.frame,
 			BindToRenderStep = function(_, name, _, f) drawn[name] = Gui.frame:Connect(f) end, UnbindFromRenderStep = function(_, name) drawn[name].Disconnect() drawn[name] = nil end },
 		Lighting = { ClockTime = 14 },
-		GuiService = { TouchControlsEnabled = true, GetGuiInset = function() return Vector2.new(0, device.top), Vector2.zero end },
+		PolicyService = { GetPolicyInfoForPlayerAsync = function() return { IsContentSharingAllowed = self.mayShare ~= false } end },
+		GuiService = { TouchControlsEnabled = true, MenuIsOpen = false, GetGuiInset = function() return Vector2.new(0, device.top), Vector2.zero end },
 		ContextActionService = { BindActionAtPriority = function() end, UnbindAction = function() end },
 		LocalizationService = { SystemLocaleId = opt.language or "es-mx", RobloxLocaleId = opt.language or "es-es" },
 		HttpService = { JSONEncode = function(_, v) return serde.encode("json", v) end, JSONDecode = function(_, v) return serde.decode("json", v) end },
@@ -236,6 +237,16 @@ function Stage:getOn(kind, mods)
 	Gui.run(0.05)
 end
 function Stage:getOff() self.humanoid.SeatPart = nil Gui.run(0.05) end
+-- where the player is and how fast: what comes up by itself waits until one stands still
+function Stage:moves(speed)
+	local root = self.player.Character:FindFirstChild("HumanoidRootPart")
+	if not root then
+		root = Gui.make("Part", "HumanoidRootPart")
+		root.Position = Vector3.new(0, 500, 4000) -- (no place the chat knows)
+		root.Parent = self.player.Character
+	end
+	root.AssemblyLinearVelocity = Vector3.new(speed or 0, 0, 0)
+end
 -- the other interface scripts of the game
 function Stage:hud(...)
 	for _, name in { ... } do self.script(CLIENT .. name .. ".client.luau") end

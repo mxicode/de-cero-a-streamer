@@ -401,6 +401,9 @@ function Strips.check(t)
 	ok(not s.show.tarjeta.Visible and Strips.count(s, "otra") == 1, "the card does not close by itself")
 	t.errors()
 
+	t.where("arrancones, the clip opens the phone's window")
+	Races.saved(t, fresh("Mochis"), Strips.till, "arrancon", s.A.REVENGE)
+
 	t.where("arrancones, slow at the light")
 	s = fresh()
 	Strips.till(s, "dormido")
