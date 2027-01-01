@@ -104,7 +104,7 @@ The horse of the house is `ReplicatedStorage.CaballoCarrera`; every phone moves 
 - Sounds: `cloud/recordings.luau`.
 - The drag strip stays hidden, everything else drives as before: the same tests as for 196.
 
-Results (2027-01-01): live 196 -> Saved 197 (map only) -> Saved 198 (with the scripts). 198 against 196 in the game: 2,626 things new, 707 gone, 304
+Results (2027-01-01): live 196 -> Saved 197 (map only) -> Saved 198 (with the scripts), published the same day. 198 against 196 in the game: 2,626 things new, 707 gone, 304
 changed, all on the list. 51 tests in the cloud on the test place, the eight of the races included: no problem, and routes, climbs, tricks and
 rewards of every vehicle give the same text as in 196, line for line. 61 of 61 recordings load. The drag strip can be seen from the streets as little
 as before (0.13 %). The races' own part of a frame: 0.15 ms.

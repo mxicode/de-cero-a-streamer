@@ -95,7 +95,7 @@ Test place for dry runs: `78689508614588` (same universe). Full commands: `map-e
 - **Map and scripts belong together**: 194 is the map with the horses and the old scripts, 195 lacks the last fix: publish neither. The last version without the horse is 193; going back = 193 with the `src/` of commit `62cfcf0`.
 - Ideas to offer, nothing decided: the stable as the place where one gets the horse, saddles at Botas El Charro.
 
-## The horse track and its races (edit 018, saved as version 198, not published yet)
+## The horse track and its races (edit 018, live since version 198, 2027-01-01)
 - Eze, 2026-12-31: "Starting from version 196, make the horse track longer so it can host horse races like the arrancones. Use the side land for the longer track. Make it as close to a professional horse track as possible, but with a Mexican, callejera, clandestine mix." What stands where, the rules, the rivals, measured times, checks: `map-edits/018_horse_track/README.md`.
 - **Carril Los Mochis**, south of the drag strip: 200 varas (603 studs), six stalls, from the gate (x 817) west to the line (x 214). One comes in through the gate of the old horse compound at the street (x 190) and under the arch. All measures, rivals and times: `src/shared/Carril.luau`; the map edit, the server (`src/server/Carril`) and the phones (`src/client/Carril`, `src/shared/Carrera/`) read them there. The line of numbers starts with v23.
 - Alone one runs against seven horses of the house, one after the other; several players run against each other. **No bets, no odds, no alcohol.** First win over each rival pays once, more only a little (with the games of the stores at most $600 a day).
