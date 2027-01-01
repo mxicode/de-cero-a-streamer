@@ -7,7 +7,7 @@ actually have to try? For the horse races also I'd like for the race to be fair 
 
 The map edit is only the people. Everything else is scripts, and described here because it came in the same version.
 
-Versions (2027-01-01): live 200 -> Saved 201 (the new people with the old scripts: never publish that one) -> Saved 202 (with the scripts), not published yet. Going back: 200 with the
+Versions (2027-01-01): live 200 -> Saved 201 (the new people with the old scripts: never publish that one) -> 202 (with the scripts), published. Going back: 200 with the
 `src/` of commit `245718c`.
 
 ## Everybody moves
