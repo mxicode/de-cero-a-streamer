@@ -139,7 +139,7 @@ Test place for dry runs: `78689508614588` (same universe). Full commands: `map-e
 - After a change run `screen/check.sh` (`guardar`, `clips`, `places`, `stores`, `carril`, `arrancones`), `cloud/screens.luau TOUCH=1` and `cloud/phone.luau TOUCH=1 CAR=Pony`.
 - The last version without this is 203; going back = 203 with the `src/` of commit `282a696`. The map is the same in both.
 
-## The drag strip is 800 studs long (edit 021, SAVED but NOT LIVE yet: waits for Eze's yes)
+## The drag strip is 800 studs long (edit 021, live since version 208, 2027-01-02)
 - Eze, 2027-01-01: "I've played while racing it feels like a short race / It's very hard for the espuelas to be utilized on a race since the goal is to hit target while riding / Same for the nitro", then "Build 800 studs". Measures, what stands where, every vehicle's times, checks: `map-edits/021_longer_strip/README.md`.
 - START stays at x 456, FINISH moves from 980 to 1256. 800 because a clip ends after 30 seconds and the slowest race just fits (`Photo.before`).
 - **One thumb for two buttons**: on both race tracks the marks where the nitro is worth all it can be are blue, and NITRO / ESPUELAS pressed there counts for both (`Carrera/Mine`, `Pace.changes`; test `pace.luau blue`). More length alone did not make the nitro easier. The phone explains them until one has pressed it on a blue one once (`azul` in both DataStores).

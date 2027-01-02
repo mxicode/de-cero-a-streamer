@@ -87,7 +87,7 @@ stretch. The same "chance" every time, so the same map every time.
 ## Versions
 Test place: 66 the map, 67 with the scripts, 69 with the word of a blue mark and the explanation for everybody (nothing is blue without a
 bottle), 70 with the last fix (NITRO opened anywhere but on a blue mark doesn't count as known). Real place: **205 is the map with the old
-scripts, 206 and 207 lack those fixes: publish none of them.** 208 has everything.
+scripts, 206 and 207 lack those fixes: publish none of them.** 208 has everything and is live since 2027-01-02.
 
 ## Going back
 Version 204 with the `src/` of commit `71da1c7`.
