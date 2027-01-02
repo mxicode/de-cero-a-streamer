@@ -184,7 +184,7 @@ Stage.standIn = {
 	} end } end,
 	Effects = function() return { fetch = nothing, new = function() return { update = nothing, crash = nothing, land = nothing, destroy = nothing, loaded = function() return 12, 12 end } end } end,
 	Others = function() return { new = function() return { listen = nothing, update = nothing, adopt = nothing, horseOf = nothing, send = nothing } end } end,
-	Ground = function() return { ray = function() return nil end } end,
+	Ground = function() return { ray = function() return nil end, riding = nothing } end,
 	Rider = function() return { new = function() return nil end } end,
 	Cabin = function() return { new = function() return nil end } end,
 	-- (the photo finish is the real one, only nobody in it has a body)

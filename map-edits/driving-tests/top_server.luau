@@ -175,7 +175,7 @@ do
 	W:run(600)
 	check(a.attributes.Semana_horas - before <= 70, "who stops moving gets one more minute at most (+" .. a.attributes.Semana_horas - before .. " s)")
 	check(names(V:list("horas")):find("Ana=") ~= nil, "the board: " .. names(V:list("horas")))
-	check(Plaza.show("horas", 7325) == "2 h 02 min", "two hours and two minutes are written \"" .. Plaza.show("horas", 7325) .. "\"")
+	check(Plaza.show("horas", 7325) == "2 h 02 m", "two hours and two minutes are written \"" .. Plaza.show("horas", 7325) .. "\"")
 	check(#W.warns == 0, "no errors " .. (W.warns[1] or ""))
 end
 

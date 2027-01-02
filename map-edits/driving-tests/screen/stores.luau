@@ -35,6 +35,17 @@ function Stores.start(s, opt)
 	services.ServerScriptService = Gui.make("Folder", "ServerScriptService")
 	services.MarketplaceService.PromptGamePassPurchaseFinished = Signal()
 	services.MarketplaceService.UserOwnsGamePassAsync = function() return false end
+	-- the four products of the cooperacha (opt.gifts = false: nobody has made them yet)
+	services.MarketplaceService.GetDeveloperProductsAsync = function()
+		local list = {}
+		for i, n in opt.gifts == false and {} or { 10, 50, 100, 500 } do list[i] = { Name = "Cooperacha " .. n, ProductId = 500 + i, DeveloperProductId = 9000 + i, PriceInRobux = n } end
+		return { IsFinished = true, GetCurrentPage = function() return list end }
+	end
+	services.UserService = { GetUserInfosByUserIdsAsync = function(_, ids)
+		local list = {}
+		for _, id in ids do table.insert(list, { Id = id, DisplayName = opt.names and opt.names[id] or "Jugador" .. id, Username = "u" .. id }) end
+		return list
+	end }
 	services.DataStoreService = {
 		GetDataStore = function(_, name)
 			shop.saved[name] = shop.saved[name] or {}

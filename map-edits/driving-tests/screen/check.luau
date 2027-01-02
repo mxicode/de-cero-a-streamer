@@ -1,4 +1,4 @@
--- Tests of the driving screen, the clips and the shops, on made-up phones:   lune run check.luau <repo> [places|fingers|clips|guardar|sizes|letters|flames|numbers|shops|stores|billar|carril|arrancones] [1/4]
+-- Tests of the driving screen, the clips and the shops, on made-up phones:   lune run check.luau <repo> [places|fingers|clips|guardar|sizes|letters|flames|numbers|shops|stores|plaza|billar|carril|arrancones] [1/4]
 -- Runs the game's real scripts (see stage.luau). Prints every problem; the last line says how many. `places`, `fingers` and
 -- `flames` are slow: "1/4" does only the first of four parts, so they can run side by side.
 local process, fs, roblox = require("@lune/process"), require("@lune/fs"), require("@lune/roblox")
@@ -1425,11 +1425,15 @@ end
 local function arrancones()
 	require("./strip").check({ root = ROOT, ok = ok, where = function(name) where = name end, errors = scriptErrors, mine = mine, chat = chatOf, rect = rectOf, overlap = overlap })
 end
+-- plaza: TOP in the MENÚ and the boards of the plaza (see plaza.luau)
+local function plaza()
+	require("./plaza").check({ root = ROOT, Stage = Stage, ok = ok, where = function(name) where = name end, errors = scriptErrors, mine = mine })
+end
 local function billar()
 	require("./billar").check({ root = ROOT, Stage = Stage, ok = ok, where = function(name) where = name end, errors = scriptErrors })
 end
 
-local PARTS = { guardar = saves, chat = chat, stores = stores, billar = billar, carril = carril, arrancones = arrancones, letters = letters, places = places, sizes = sizes, fingers = fingers, clips = clips, flames = flames, numbers = numbers, shops = shops }
-for _, name in { "letters", "places", "sizes", "fingers", "clips", "guardar", "flames", "numbers", "shops", "stores", "billar", "carril", "arrancones", "chat" } do if not ONLY or ONLY == name then PARTS[name]() end end
+local PARTS = { guardar = saves, chat = chat, stores = stores, plaza = plaza, billar = billar, carril = carril, arrancones = arrancones, letters = letters, places = places, sizes = sizes, fingers = fingers, clips = clips, flames = flames, numbers = numbers, shops = shops }
+for _, name in { "letters", "places", "sizes", "fingers", "clips", "guardar", "flames", "numbers", "shops", "stores", "plaza", "billar", "carril", "arrancones", "chat" } do if not ONLY or ONLY == name then PARTS[name]() end end
 print(string.format("%d checks, %d problems", done, bad))
 if bad > 0 then process.exit(1) end

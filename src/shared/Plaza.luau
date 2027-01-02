@@ -130,7 +130,7 @@ function Plaza.show(list, v)
 	v = math.max(0, math.floor(tonumber(v) or 0))
 	if list ~= "horas" then return tostring(v) end
 	local m = math.floor(v / 60)
-	return m >= 60 and string.format("%d h %02d min", math.floor(m / 60), m % 60) or m .. " min"
+	return m >= 60 and string.format("%d h %02d m", math.floor(m / 60), m % 60) or m .. " min"
 end
 -- who stands on the podium: 1st in a list = 10 points, 10th = 1. lists = { [id] = { { i = user, ... }, ... the best first } }
 function Plaza.best(lists)

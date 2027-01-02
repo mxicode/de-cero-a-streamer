@@ -105,15 +105,27 @@ end
 ---------------------------------------------------------------------
 local all = {}
 local HEAD, FOOT = 52, 44
--- opt.foot = with a line at the bottom, opt.feria = with the money at the top, opt.beside = next to the chat (the games)
+-- opt.foot = with a line at the bottom, opt.feria = with the money at the top, opt.beside = next to the chat (the games),
+-- opt.riding = one can also open it while one sits on something (then it stays off the steering button)
 function Window.new(opt)
-	local self = setmetatable({ isOpen = false, onClose = nil }, Window)
+	local self = setmetatable({ isOpen = false, onClose = nil, riding = opt.riding }, Window)
 	local w, h = opt.w or 760, opt.h or 480
 	local gui = make("ScreenGui", { Name = opt.name, ResetOnSpawn = false, DisplayOrder = 30, Enabled = false, IgnoreGuiInset = true, ZIndexBehavior = Enum.ZIndexBehavior.Sibling }, player:WaitForChild("PlayerGui"))
 	local dim = make("TextButton", { Name = "Fondo", Text = "", AutoButtonColor = false, BackgroundColor3 = Color3.new(0, 0, 0), BackgroundTransparency = 0.4, BorderSizePixel = 0, Size = UDim2.fromScale(1, 1) }, gui) -- (a button: taps beside the window stay here)
 	CollectionService:AddTag(dim, "SobreManejo")
+	-- where the steering button answers, when somebody drives with the thumbs: from x to x, and where it starts
+	local function steering()
+		local drive = opt.riding and Window.seated() and player.PlayerGui:FindFirstChild("DriveControls")
+		local pad = drive and drive:FindFirstChild("Steer", true)
+		local up = pad
+		while up and up:IsA("GuiObject") and up.Visible do up = up.Parent end
+		if not (up and up:IsA("LayerCollector") and up.Enabled and pad.AbsoluteSize.X > 1) then return nil end
+		local p, s, o = pad.AbsolutePosition, pad.AbsoluteSize, gui.AbsolutePosition
+		return p.X - o.X - s.X * 0.25, p.X - o.X + s.X * 1.25, p.Y - o.Y - s.Y
+	end
 	local panel = make("Frame", { Name = "Panel", AnchorPoint = Vector2.new(0.5, 0.5), Position = UDim2.fromScale(0.5, 0.5), Size = UDim2.fromOffset(w, h), BackgroundColor3 = Window.BG, BorderSizePixel = 0, Active = true }, gui)
 	Window.round(panel, 14)
+	if opt.riding then CollectionService:AddTag(panel, "SobreManejo") end
 	local edge = make("UIStroke", { Color = opt.color, Thickness = 2 }, panel)
 	local scale = make("UIScale", {}, panel)
 	-- upright a game is under the chat, which then ends above it (see arrange in StreamHUDv2)
@@ -143,7 +155,24 @@ function Window.new(opt)
 			dim.Visible = false -- (the buttons of the stream go on working)
 			return
 		end
+		local left, right, top = steering()
+		dim.Visible = left == nil
+		if left then -- (who drives goes on steering)
+			local room = gui.AbsoluteSize
+			local W, H = room.X > 50 and room.X or v.X, room.Y > 50 and room.Y or v.Y
+			if W > H then
+				local a, b = 8, W - 8
+				if left + right < W then a = math.max(a, right) else b = math.min(b, left) end
+				scale.Scale = math.clamp(math.min((b - a) / w, (H - 12) / h), 0.4, 1.4)
+				panel.Position = UDim2.new(0, (a + b) / 2, 0.5, 0)
+			else
+				scale.Scale = math.clamp(math.min((W - 16) / w, (top - 16) / h), 0.4, 1.4)
+				panel.Position = UDim2.new(0.5, 0, 0, math.min(H / 2, top - 8 - h * scale.Scale / 2))
+			end
+			return
+		end
 		scale.Scale = math.clamp(math.min((v.X - 16) / w, (v.Y - 12) / h), 0.4, 1.4)
+		panel.Position = UDim2.fromScale(0.5, 0.5)
 	end
 	fit()
 	if workspace.CurrentCamera then workspace.CurrentCamera:GetPropertyChangedSignal("ViewportSize"):Connect(fit) end
@@ -174,7 +203,7 @@ function Window.new(opt)
 	return self
 end
 function Window:open()
-	if self.isOpen or Window.seated() then return false end
+	if self.isOpen or (Window.seated() and not self.riding) then return false end
 	for _, other in ipairs(all) do other:close() end
 	self.isOpen, self.gui.Enabled = true, true
 	self.fit()
