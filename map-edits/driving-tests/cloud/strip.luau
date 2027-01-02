@@ -1,5 +1,5 @@
 -- The drag races in Roblox's own engine, on the real strip, with the complete client and the race's own server and client scripts:
--- down the way in and onto the line, the lights, the rival of the house in the lane next to it, 524 studs, the photo finish from the
+-- down the way in and onto the line, the lights, the rival of the house in the lane next to it, 800 studs, the photo finish from the
 -- sky, the slip, El Bujías, REVANCHA. (The server alone, with many drivers, runs without the game: ../strip_server.luau.)
 --   pack.py strip.luau [WHAT=ride,photo,enter,bujias,horse,walls,people,times,fast,pose] [KIND=Moto+Toro+...] [LANE=2] [AT=line,3 for pose]
 local WHAT = string.split(OPT.WHAT or "ride,bujias,walls,people", ",")
@@ -32,9 +32,10 @@ end
 function remote:FireAllClients(...) self:FireClient(me, ...) end
 MOCK.arrancones = remote
 local paid, clips, feria = {}, 0, 0
+local clipAt, skyAt = 0, 0 -- when the clip began, and when the picture from the sky was last there
 MOCK.functions = {
 	Economia = { Invoke = function(_, _, _, n) feria += n table.insert(paid, n) return true end },
-	Streaming = { Invoke = function(_, what, _, a) if what == "grabar" then clips += 1 return true end if what == "juego" then feria += a return { pagado = a, queda = 600 } end return true end },
+	Streaming = { Invoke = function(_, what, _, a) if what == "grabar" then clips += 1 clipAt = World.clock return true end if what == "juego" then feria += a return { pagado = a, queda = 600 } end return true end },
 	Motos = { Invoke = function(_, p, at) return MOCK.server.hand(p, at) end },
 }
 function MOCK.Store:GetOrderedDataStore() local t = { UpdateAsync = function() end, GetSortedAsync = function() return { GetCurrentPage = function() return {} end } end } return t end
@@ -53,7 +54,7 @@ local function swap(path, from, to)
 end
 local SERVER, CLIENT = "src/place/ServerScriptService/ArranconesCarrera.server.luau", "src/client/Arrancones.client.luau"
 for _, path in { SERVER, CLIENT } do swap(path, "workspace:GetServerTimeNow%(%)", "MOCK.now()") end
-swap(CLIENT, "task%.delay%(", "MOCK.delay(")
+for _, path in { SERVER, CLIENT } do swap(path, "task%.delay%(", "MOCK.delay(") end
 swap(SERVER, 'Instance%.new%("RemoteEvent"%)\nremote%.Name = "ArranconesRemote"\nremote%.Parent = ReplicatedStorage', "MOCK.arrancones")
 swap(SERVER, "ServerStorage:FindFirstChild%(name%)", "MOCK.functions[name]")
 swap(SERVER, 'told:SetAttribute%("Estado", text%)', 'told:SetAttribute("Estado", text) MOCK.delay(0, function() if MOCK.readState then MOCK.readState() end end)')
@@ -84,6 +85,7 @@ local plainStep = World.step
 function World.step(dt) -- (World.follow steps with it too)
 	plainStep(dt)
 	MOCK.Run.Heartbeat:Fire(dt)
+	if MOCK.mine.finish.showing then skyAt = World.clock end
 	local due = {}
 	for i = #later, 1, -1 do if later[i].at <= World.clock then table.insert(due, 1, table.remove(later, i)) end end
 	for _, q in due do task.spawn(q.fn, table.unpack(q.a, 1, q.a.n)) end
@@ -229,8 +231,8 @@ if on("ride") then
 	local kind, lane = OPT.KIND or "Moto", tonumber(OPT.LANE) or 2
 	print("== " .. kind .. " onto the line of lane " .. lane)
 	line(kind, lane, {})
-	local said, lamps, poses, wrong, places, glows, before = {}, {}, {}, 0, {}, 0, nil
-	local r = one(lane, racer({ react = 0.12, off = 0.03 }), function()
+	local said, lamps, poses, wrong, places, glows, before, read = {}, {}, {}, 0, {}, 0, nil, 0
+	local r = one(lane, racer({ react = 0.12, off = 0.03, blue = true }), function()
 		local text = screen.aviso.Visible and screen.big.Text .. " / " .. screen.small.Text or "-"
 		if said[#said] ~= text then table.insert(said, text) end
 		local now = lit(lane)
@@ -238,6 +240,7 @@ if on("ride") then
 		local p = mine.strip.mood.pose
 		if poses[#poses] ~= p then table.insert(poses, p) end
 		if run.race and run.race.glow > 0.9 and before ~= run.race.shifts then before = run.race.shifts glows += 1 end
+		if run.race and run.race.blue and screen.word2.Visible and screen.word2.Text == "NITRO" then read += 1 / 60 end
 		if run.mode == "corre" and run.time > 1 and house.far then
 			local place = screen.place.Text
 			if place ~= "" and place ~= (run.far >= house.far and "1° de 2" or "2° de 2") and math.abs(run.far - house.far) > 1.5 then wrong += 1 end
@@ -251,6 +254,8 @@ if on("ride") then
 	check(string.find(table.concat(lamps, " | "), "PreStage Stage | PreStage Stage Amber1 | PreStage Stage Amber1 Amber2 | PreStage Stage Amber1 Amber2 Amber3 | PreStage Stage Green", 1, true) ~= nil, "the lights of my lane: " .. table.concat(lamps, " | "))
 	check(string.find(table.concat(poses, " "), "1 2 3 4 5", 1, true) ~= nil, "La Chispa: " .. table.concat(poses, " "))
 	check(glows >= 3, "the pedal lit up " .. glows .. " times")
+	check(read > 0.3, string.format("one can read NITRO under the blue mark for %.2f s", read))
+	check(me:GetAttribute("ArranconesAzul") == true, "the server knows now that it has used a blue mark: no more explaining")
 	check(wrong == 0 and #places > 0, "the bar says who is ahead: " .. table.concat(places, ", ") .. (wrong > 0 and " (wrong in " .. wrong .. " pictures)" or ""))
 	local q = r.result or {}
 	check(q.contra and q.contra.nombre == (OPT.WON and A.rival(#string.split(OPT.WON, "+") + 1, "Mochis").name or "La Pulga"), "against " .. tostring(q.contra and q.contra.nombre))
@@ -259,7 +264,7 @@ if on("ride") then
 		check((ahead > 0) == (q.gano == true), string.format("what one sees is what counts: its nose %s studs from the line when mine is there, the server says %s by %s", f(ahead, 1), q.gano and "won" or "lost", tostring(q.carros)))
 	end
 	check((r.x or 9999) < A.SAND and r.slow < 3, "stands at x = " .. f(r.x or 0, 0) .. " when it is mine again, before the sand")
-	check(clips == 1, clips .. " clip")
+	check(clips == 1 and skyAt > clipAt and skyAt - clipAt < 29.5, string.format("%d clip, %.1f s from its start to the end of the photo finish (Roblox stops at 30)", clips, skyAt - clipAt))
 	for _ = 1, 110 do World.pad(0, 0, 1) step(1 / 60) end
 	check(screen.tarjeta.Visible, "the card is up: " .. screen.title.Text .. " | " .. screen.pay.Text .. " | " .. screen.again.Text .. " | " .. screen.tip.Text)
 	print("   what stood on the screen: " .. table.concat(said, "  >  "))
@@ -284,6 +289,7 @@ if on("ride") then
 		if run.mode == "linea" then tires = math.max(tires, client.fx() and 1 or 0) end
 	end)
 	report("gas all the time", r2)
+	check(clips == 2 and skyAt - clipAt < 29.5, string.format("the longest clip there is: %.1f s", skyAt - clipAt))
 	check(smoke > 0.99 and r2.result and r2.result.yo.roja == true and r2.held < 0.25, "the tires burn on the spot, then the red light")
 end
 

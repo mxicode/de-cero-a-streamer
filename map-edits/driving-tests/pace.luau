@@ -74,7 +74,7 @@ if wanted("blue") then
 		local mine = Mine.new(Pace[track.RULES], s, track.LONG, "CAMBIO")
 		local bottle, left = { on = false, charge = 1 }, s[4]
 		local dt, t, busy, was, blue, opened, pressed = 1 / 60, 0, -1, -1, 0, nil, nil
-		local good, all = 0, 0
+		local good, all, hit = 0, 0, nil -- hit = the run says that the nitro was on a blue mark
 		local next, color -- (a mark has its color from the moment it is the next one: nobody can answer to one that comes at the last moment)
 		while t < 90 do
 			local call, far = mine.call, mine.pace.far
@@ -91,8 +91,8 @@ if wanted("blue") then
 			bottle.on = bottle.on or q.nitro == true -- (the game opens it after the race has seen the button)
 			if bottle.on then left -= dt bottle.charge, bottle.on = math.max(0, left / s[4]), left > 0 end
 			local n = mine.news
-			if n then mine.news = nil all += 1 if n[1] == "perfecto" or n[1] == "bien" or n[1] == "nitro" then good += 1 end end
-			if mine.pace.far >= track.LONG then return t + dt * (track.LONG - far) / (mine.pace.far - far), opened, good, all, mine end
+			if n then mine.news = nil all += 1 if n[1] == "perfecto" or n[1] == "bien" or n[1] == "nitro" then good += 1 end if n[1] == "nitro" then hit = n[4] end end
+			if mine.pace.far >= track.LONG then return t + dt * (track.LONG - far) / (mine.pace.far - far), opened, good, all, mine, hit end
 			t += dt
 		end
 		return 99
@@ -108,19 +108,42 @@ if wanted("blue") then
 				local lost = {}
 				for i, how in { { 1, 0 }, { 1, -0.3 }, { 1, 0.1 }, { 2, 0 } } do
 					Mine.Lag = 0
-					local time, opened, good, all, mine = thumb(track, s, how[1], how[2])
+					local time, opened, good, all, mine, hit = thumb(track, s, how[1], how[2])
 					lost[i] = opened and time - best or nil
 					if i <= 3 then check(opened ~= nil, key .. ": no mark is blue") end
 					if opened then
 						check(good == all, string.format("%s: NITRO on blue mark %d (%.1f s off): %d of %d presses were bad", key, how[1], how[2], all - good, all))
+						check(hit == true, string.format("%s: NITRO on blue mark %d (%.1f s off) does not count as one", key, how[1], how[2]))
 						check(mine.pace.streak == mine.pace.shifts, string.format("%s: the series broke (%d of %d)", key, mine.pace.streak, mine.pace.shifts))
 					end
 				end
 				check(lost[1] < 0.12, string.format("%s: NITRO on the first blue mark costs %.2f", key, lost[1]))
+				-- opened right after the start, where nothing is blue: that is not it, whoever does that still has to hear of the blue marks
+				local early = Mine.new(Pace[track.RULES], s, track.LONG, "CAMBIO")
+				local b, said = { on = false, charge = 1 }, nil
+				for i = 1, 40 do
+					early:frame(1 / 60, early.pace.far, early.pace.speed, { gas = 1, brake = 0, hand = 0, steer = 0, nitro = i == 24 }, b)
+					local n = early.news
+					if n and n[1] == "nitro" then said = n[4] early.news = nil b.on = true end
+				end
+				check(said == false, string.format("%s: NITRO right after the start counts as a blue mark (%s)", key, tostring(said)))
 				row ..= "   |  " .. string.format("%.2f  %.2f  %.2f  %s", lost[1], lost[2], lost[3], lost[4] and string.format("%.2f", lost[4]) or " -- ")
 			end
 			print(string.format("%-14s", key) .. row)
 		end
+		-- something without a bottle: nothing is blue, and it runs all the same
+		local s = { 48, 26, 1, 0, 0 }
+		local mine = Mine.new(Pace[track.RULES], s, track.LONG, "CAMBIO")
+		local bottle, t, blue, pressed = { on = false, charge = 1 }, 0, 0, -1
+		while mine.pace.far < track.LONG and t < 90 do
+			local call = mine.call
+			if call.blue or call.nitro then blue += 1 end
+			local q = { gas = 1, brake = 0, hand = 0, steer = 0 }
+			if call.due and call.due <= 1 / 120 and pressed ~= call.shifts then q.press, pressed = true, call.shifts end
+			mine:frame(1 / 60, mine.pace.far, mine.pace.speed, q, bottle)
+			t += 1 / 60
+		end
+		check(blue == 0 and mine.zone == nil and math.abs(t - mine.best) < 0.1, string.format("without a bottle: %d blue pictures, %.2f s (perfect %.2f)", blue, t, mine.best))
 	end
 end
 
@@ -177,7 +200,6 @@ end
 
 ---------------------------------------------------------------------
 if wanted("people") then
-	math.randomseed(7)
 	local function gauss(m, s) return m + s * math.sqrt(-2 * math.log(1 - math.random())) * math.cos(6.2831853 * math.random()) end
 	-- react = seconds to the gas; off = how far their presses are off (cars, horses); forgets = how many; nitro = who uses it, late = when
 	local PEOPLE = {
@@ -207,6 +229,7 @@ if wanted("people") then
 		{ Arrancones, "Moto", SETUPS[1] }, { Arrancones, "RazerXP", SETUPS[2] }, { Arrancones, "Pony", SETUPS[1] }, { Arrancones, "Toro", SETUPS[4] },
 		{ Carril, "Caballo", SETUPS[1] }, { Carril, "Caballo", SETUPS[3] }, { Carril, "Caballo", SETUPS[4] },
 	} do
+		math.randomseed(7) -- (everybody with the same dice: a change to one track must not change the numbers of the other)
 		local track, s = q[1], strength(q[2], q[3])
 		local rules = Pace[track.RULES]
 		local best = Pace.best(rules, s, track.LONG)
@@ -217,7 +240,7 @@ if wanted("people") then
 		end
 		print(string.format("   %s %d%d%d, perfect %.2f", q[2], q[3][1], q[3][2], q[3][3], best))
 		for i, p in PEOPLE do
-			local wins, behind, N = table.create(#plans, 0), 0, 150
+			local wins, behind, N = table.create(#plans, 0), 0, 900 -- (with 150 the same driver beat the star 37 or 47 times)
 			for k = 1, N do
 				local t = drive(rules, s, track.LONG, p)
 				behind += (t - best) / N

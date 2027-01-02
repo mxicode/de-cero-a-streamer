@@ -345,7 +345,13 @@ local lastTalk = -99
 local touch = UserInputService.TouchEnabled
 local BEAT = touch and "ARRE cada que se junten las marcas" or "W cada que se junten las marcas"
 local BLUE = touch and "Toca ESPUELAS en vez de ARRE: vale por los dos" or "Shift o N en vez de W: vale por los dos"
-local raced, fresh, shownSpurs = 0, 0, false -- races since I came here; how often the spurs had been used when I stood in the gate
+-- the same while one waits for the bell, short enough for one line: for somebody new, for whoever raced before there were blue marks
+local HOW = touch and "Marcas → ARRE · marcas azules → ESPUELAS" or "Marcas → W · marcas azules → Shift o N"
+local TIP = touch and "Marcas azules → ESPUELAS en vez de ARRE" or "Marcas azules → Shift o N en vez de W"
+local raced, fresh = 0, 0 -- races since I came here; how often the spurs had been used when I stood in the gate
+local blueNow, blueBefore, learnt = false, 0, false -- the hint for the blue marks: in this race, in how many races, and whether the spurs hit one of them
+-- who has done it once knows it for good (the server keeps it), whoever raced here before there were any has to hear of them too
+local function knows() return learnt or player:GetAttribute("CarrilAzul") == true end
 local hinted = -99 -- when the first hint of this race came: the next one waits until one could read it
 local WORDS = {                 -- what the last ARRE was worth
 	perfecto = { "¡PERFECTO!", Screen.GOLD }, bien = { "BIEN", Screen.GREEN }, temprano = { "TEMPRANO", Screen.RED }, tarde = { "TARDE", Screen.RED }, nada = { "¡ARRE!", Screen.RED },
@@ -366,7 +372,7 @@ local function happened()
 					chat("carrilcajon", 3)
 				end
 			end
-			early, mid, shownSpurs = false, false, false
+			early, mid, blueNow = false, false, false
 		elseif what == "abre" then
 			grounds:bell()
 			if house then house.mine = nil end
@@ -385,6 +391,7 @@ local function happened()
 		elseif what == "arre" then
 			local w = WORDS[e[2]] or WORDS.bien
 			local many = e[4] or 0
+			if e[2] == "nitro" and e[5] then learnt = true end -- (used anywhere else: the explanation comes again in the next race)
 			screen:verdict(many >= 3 and e[2] ~= "nitro" and w[1] .. " ×" .. many or w[1], w[2])
 			if many == 5 and e[2] ~= "nitro" then chat("carrilritmo", 2) end
 			lame = (e[2] == "perfecto" or e[2] == "bien" or e[2] == "nitro") and 0 or lame + 1
@@ -396,7 +403,7 @@ local function happened()
 		elseif what == "meta" then
 			took = e[2]
 			if house then house.mine, house.at = took, os.clock() end -- (its clock goes on from mine)
-			remote:FireServer("meta", took, e[3], early, { race.react, e[4][1], e[4][2] })
+			remote:FireServer("meta", took, e[3], early, { race.react, e[4][1], e[4][2], learnt })
 			grounds:cheer()
 			screen:bar(nil)
 			screen:say("¡META!  " .. Carril.clock(took), "", Screen.GOLD, 6)
@@ -438,9 +445,12 @@ local function waiting(dt)
 		screen:say("¡LISTOS!", touch and "Suelta ARRE… y písale cuando suene la campana" or "Espera la campana… ¡y dale gas!", Screen.RED)
 	else
 		local left = math.ceil(gate.t - now())
-		local lines = { who, next(beaten()) == nil and "Campana → ARRE, ARRE al paso · marcas azules → ESPUELAS" or "FRENO = salirte" }
-		table.insert(lines, 2, "CARRERA PAREJA: todos los caballos con la misma fuerza")
-		if against then table.insert(lines, 3, "👀 " .. against.weak) end
+		-- whoever races alone waits 4 seconds here and reads two of these lines: what one still has to learn is the second
+		local lines = { who }
+		if next(beaten()) == nil then table.insert(lines, HOW) elseif not knows() then table.insert(lines, TIP) end
+		table.insert(lines, "CARRERA PAREJA: todos los caballos con la misma fuerza")
+		if against then table.insert(lines, "👀 " .. against.weak) end
+		table.insert(lines, "FRENO = salirte")
 		screen:say(gate.s == "espera" and left > 0 and left < 20 and "SALIMOS EN " .. left or "CAJÓN " .. (race.lane or ""), lines[math.floor(stood / 2.2) % #lines + 1], Screen.GOLD)
 	end
 end
@@ -558,8 +568,8 @@ RunService.PreSimulation:Connect(function(dt)
 		screen:bar(near and race.mode == "libre" and t > 0 and { time = t, marks = marks, of = #marks } or nil)
 	else screen:bar(nil) end
 	screen:pulse(race.mode == "corre" and race.race or nil)
-	if race.mode == "corre" and race.race and race.race.blue and not shownSpurs and os.clock() - hinted > 1.6 and raced <= 3 and next(beaten()) == nil then
-		shownSpurs = true
+	if race.mode == "corre" and race.race and race.race.blue and not (blueNow or knows()) and os.clock() - hinted > 1.6 and blueBefore < 3 then
+		blueNow, blueBefore = true, blueBefore + 1
 		screen:say("¡MARCAS AZULES!", BLUE, Screen.BLUE, 2)
 	end
 	if running and lead and lead >= Carril.LONG and not grounds.cheered then grounds:cheer() end

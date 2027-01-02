@@ -236,7 +236,7 @@ local function newWorld(o)
 				p.last = what
 				if what == "listo" then p:say("listo", e[2])
 				elseif what == "rojo" then p:say("rojo")
-				elseif what == "meta" then p.real = e[2] p:say("meta", e[2], e[3], { p.run.react, e[4][1], e[4][2] })
+				elseif what == "meta" then p.real = e[2] p:say("meta", e[2], e[3], { p.run.react, e[4][1], e[4][2], p.azul })
 				elseif what == "fuera" then p:say("fuera")
 				elseif what == "sale" or (what == "suelto" and e[2]) then p:say("sale")
 				elseif what == "verde" then p.opened = W.clock end
@@ -343,6 +343,7 @@ if only ~= "crowd" then
 		W.pass(0.3)
 		check(string.find(W.says(0), "RÉCORD DE LA SEMANA: Eze · 1", 1, true) ~= nil, "and who has the record of the week now: " .. (string.match(W.says(0), "RÉCORD.*") or "-"))
 		check(W.saved.DeCeroAStreamer_Arrancones_v1["u_" .. p.UserId] ~= nil, "it is kept")
+		check(p.attributes.ArranconesAzul == nil, "has not used the nitro on a blue mark yet: its phone goes on explaining them")
 		check(W.till(W.free, 8) ~= nil, "and the line is free again")
 		check(W.state.r == nil and W.state.c[2] == 0, "nobody on it")
 		-- the winner's photo
@@ -406,7 +407,7 @@ if only ~= "crowd" then
 
 	print("somebody from McAllen meets the other star")
 	do
-		local W = newWorld({ saved = { DeCeroAStreamer_Arrancones_v1 = { u_500 = serde.encode("json", { won = { pulga = true }, duelo = { pulga = true, cafetera = true, bala = true, consentida = true, caprichito = true, alacran = true }, best = 50, races = 9, wins = 6 }) } }, slow = 2, first = 499 })
+		local W = newWorld({ saved = { DeCeroAStreamer_Arrancones_v1 = { u_500 = serde.encode("json", { won = { pulga = true }, duelo = { pulga = true, cafetera = true, bala = true, consentida = true, caprichito = true, alacran = true }, times = { ["800"] = 50 }, races = 9, wins = 6 }) } }, slow = 2, first = 499 })
 		local p = W.player({ origin = "McAllen", behind = 0.12 })
 		W.pass(3)
 		p:ride(4)
@@ -420,27 +421,35 @@ if only ~= "crowd" then
 
 	print("somebody who had beaten them all before the races were fair")
 	do
-		local W = newWorld({ saved = { DeCeroAStreamer_Arrancones_v1 = { u_600 = serde.encode("json", { won = { pulga = true, cafetera = true, bala = true, consentida = true, caprichito = true, alacran = true, estrella = true }, best = 4.1, races = 30, wins = 20 }) } }, first = 599 })
+		local W = newWorld({ saved = { DeCeroAStreamer_Arrancones_v1 = { u_600 = serde.encode("json", { won = { pulga = true, cafetera = true, bala = true, consentida = true, caprichito = true, alacran = true, estrella = true }, best = 4.1, races = 30, wins = 20 }) } }, first = 599, ordered = {
+			-- (this week's list of the shorter strip: times nobody can drive on this one)
+			["DeCeroAStreamer_Arrancones_v1/s" .. (1798761600 + 1000 + 3 * 86400) // (7 * 86400)] = { u_77 = 3800, u_78 = 4100 },
+		} })
 		local p = W.player({ behind = 1 })
 		W.pass(0.5)
-		check(p.attributes.ArranconesVencidos == "" and p.attributes.ArranconesMejor == 4.1, "starts the list again, the best time stays")
+		check(string.find(W.says(0), "¿QUIÉN SE AVIENTA?", 1, true) ~= nil and string.find(W.says(0), "3.8", 1, true) == nil, "the times of the shorter strip are not on the board: " .. (string.gsub(W.says(0), "\n", " / ")))
+		check(p.attributes.ArranconesVencidos == "" and p.attributes.ArranconesMejor == nil, "starts the list again; 4.1 s on the shorter strip is no time for this one")
+		p.azul = true
 		p:ride(2)
 		W.till(function() return #p.results == 1 end, 40)
 		check(p.results[1].contra.nombre == "La Pulga" and p.results[1].premio == 150, "La Pulga pays again")
+		check(p.attributes.ArranconesAzul == true, "has hit a blue mark with the nitro: no more explaining")
+		check(p.results[1].mejor == p.results[1].yo.t and not p.results[1].record and p.attributes.ArranconesMejor == p.results[1].yo.t, "the first time on the long strip is the best one there, and no record yet")
 		W.pass(1)
 		local s = serde.decode("json", W.saved.DeCeroAStreamer_Arrancones_v1.u_600)
-		check(s.won.estrella and s.won.alacran and s.duelo.pulga and not s.duelo.estrella and s.races == 31 and s.best == 4.1, "nothing is lost of what was there")
+		check(s.won.estrella and s.won.alacran and s.duelo.pulga and not s.duelo.estrella and s.races == 31 and s.best == 4.1 and s.times["800"] == p.results[1].yo.t and s.azul == true, "nothing is lost of what was there, the time on the shorter strip neither")
 	end
 
 	print("the store answers late, or not at all")
 	do
-		local W = newWorld({ saved = { DeCeroAStreamer_Arrancones_v1 = { u_501 = serde.encode("json", { duelo = { pulga = true }, best = 9, races = 4, wins = 1 }) } }, slow = 60, first = 500 })
+		local W = newWorld({ saved = { DeCeroAStreamer_Arrancones_v1 = { u_501 = serde.encode("json", { duelo = { pulga = true }, times = { ["800"] = 9 }, races = 4, wins = 1, azul = true }) } }, slow = 60, first = 500 })
 		local p = W.player({ behind = 1 })
 		p:ride(2)
 		W.till(function() return #p.results == 1 end, 40)
 		check(p.results[1].contra.nombre == "La Pulga" and p.results[1].premio == 150, "nobody knows yet what was beaten")
 		W.pass(200)
 		check(p.attributes.ArranconesVencidos == "pulga" and p.attributes.ArranconesMejor == 9, "the old best time is back: " .. tostring(p.attributes.ArranconesMejor))
+		check(p.attributes.ArranconesAzul == true and serde.decode("json", W.saved.DeCeroAStreamer_Arrancones_v1.u_501).azul == true, "and that it knows the blue marks")
 		local down = newWorld()
 		down.storeDown = true
 		local q = down.player({ behind = 1 })

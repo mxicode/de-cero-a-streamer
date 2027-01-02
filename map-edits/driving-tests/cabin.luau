@@ -16,7 +16,7 @@ local clock = 0
 local Cabin = load("Cabin", { Vector3 = V3, CFrame = CF, Enum = roblox.Enum, os = { clock = function() return clock end }, script = { Parent = { Rider = "Rider" } }, require = function() return Rider end })
 
 -- name = { tall, wide, head, hair (studs over the head) }
-local AVATARS = { normal = { 1, 1, 1, 0 }, melena = { 1, 1, 1, 0.33 }, bajito = { 0.8, 0.9, 0.95, 0.1 }, alto = { 1.05, 1, 1, 0.33 }, delgado = { 1.05, 0.7, 1, 0.2 }, modelo = { 1.28, 0.9, 0.86, 0.2 }, gigante = { 1.5, 1.1, 1, 0.33 } }
+local AVATARS = { normal = { 1, 1, 1, 0 }, melena = { 1, 1, 1, 0.33 }, bajito = { 0.8, 0.9, 0.95, 0.1 }, alto = { 1.05, 1, 1, 0.33 }, delgado = { 1.05, 0.7, 1, 0.2 }, modelo = { 1.28, 0.9, 0.86, 0.2 }, gigante = { 1.5, 1.1, 1, 0.33 }, sombrero = { 1, 1, 1, 0.55 } }
 local CASES = {
 	parado = {}, izquierda = { steer = -0.3, side = -25 }, derecha = { steer = 0.3, side = 25 }, tope = { steer = 0.62 }, arranca = { push = 40 }, frena = { push = -45 },
 }
@@ -62,7 +62,7 @@ for _, car in cars do
 	for name in Cabin.Rooms[car].seats do table.insert(seats, name) end
 	table.sort(seats, function(a, b) return (a == "Seat" and "" or a) < (b == "Seat" and "" or b) end)
 	for _, seat in seats do
-		for _, who in { "normal", "melena", "bajito", "alto", "delgado", "modelo", "gigante" } do
+		for _, who in { "normal", "melena", "bajito", "alto", "delgado", "modelo", "gigante", "sombrero" } do
 			local room, first = nil, nil
 			local worst, over, out, off, still, elbow, knee, sole = 0, -99, -99, 0, 0, 999, 999, 99
 			for case in CASES do
@@ -145,7 +145,7 @@ local function person(a, hats)
 	end
 	for n, hat in hats do
 		local handle = thing("Part", "Handle", { Size = hat[1], CFrame = CF.new(0, 50, 0) * hat[2], LocalTransparencyModifier = 0 })
-		table.insert(all, thing("Accessory", n, { kids = { handle } }))
+		table.insert(all, thing("Accessory", n, { kids = { handle }, AccessoryType = (n == "Pelo" and roblox.Enum.AccessoryType.Hair) or (n == "Sombrero" and roblox.Enum.AccessoryType.Hat) or nil }))
 	end
 	local humanoid = thing("Humanoid", "Humanoid", { RigType = roblox.Enum.HumanoidRigType.R15 })
 	table.insert(all, humanoid)
@@ -159,7 +159,7 @@ do
 	local chassis = { CFrame = CF.new(10, 3, -20) * CF.Angles(0.1, 2, 0.05) }
 	local crew = Cabin.new(model, { chassis = chassis })
 	check(Cabin.new(thing("Model", "Moto"), {}) == nil, "a motorcycle has no cabin")
-	local hats = { Pelo = { V3.new(1.3, 0.8, 1.4), CF.new(0, 0.5, 0) }, Sombrero = { V3.new(3.4, 1.2, 3.4), CF.new(0, 0.9, 0) }, Collar = { V3.new(1, 0.4, 0.5), CF.new(0, -0.9, -0.5) } }
+	local hats = { Alas = { V3.new(3.4, 2.4, 0.5), CF.new(0, -0.3, 0.9) }, Pelo = { V3.new(1.3, 0.8, 1.4), CF.new(0, 0.5, 0) }, Sombrero = { V3.new(3.4, 1.2, 3.4), CF.new(0, 0.9, 0) }, Collar = { V3.new(1, 0.4, 0.5), CF.new(0, -0.9, -0.5) } }
 	local humanoid, parts = person(AVATARS.normal, hats)
 	local character = humanoid.Parent
 	local root = chassis.CFrame * CF.new(-1.3, 1.1, 0.31)
@@ -178,18 +178,19 @@ do
 	end
 	local head = at({ "Root", "Waist", "Neck" })
 	local top = (head * V3.new(0, 0.591 + 0.31, 0)).Y
-	check(top < Cabin.Rooms.Toro.roof and top > Cabin.Rooms.Toro.roof - 0.3, string.format("in the Toro the hair ends at %.2f, the roof is at %.2f", top, Cabin.Rooms.Toro.roof))
+	check(top < Cabin.Rooms.Toro.roof, string.format("in the Toro the hair ends at %.2f, the roof is at %.2f", top, Cabin.Rooms.Toro.roof))
 	local function seen(name) return character:FindFirstChild(name).kids[1].LocalTransparencyModifier end
-	check(seen("Sombrero") == 1, "a big sombrero comes off")
+	check(seen("Sombrero") == 0, "a big sombrero stays on")
+	check(seen("Alas") == 1, "big wings come off")
 	check(seen("Pelo") == 0 and seen("Collar") == 0, "hair and a necklace stay on")
 	seat.Occupant = nil
 	frames(5)
-	check(seen("Sombrero") == 0, "the sombrero is back on after getting out")
+	check(seen("Alas") == 0, "the wings are back on after getting out")
 	side.Occupant = humanoid
 	frames(90)
 	head = at({ "Root", "Waist", "Neck" })
 	check(head.X > 0.9 and (head * V3.new(0, 0.9, 0)).Y < Cabin.Rooms.Toro.roof, "the passenger sits on the other side, under the roof too")
 	crew:free()
-	check(seen("Sombrero") == 0, "the sombrero is back on when the car is gone")
+	check(seen("Alas") == 0, "the wings are back on when the car is gone")
 end
 print(bad == 0 and "RESULT: OK" or "RESULT: " .. bad .. " PROBLEMS")

@@ -61,7 +61,7 @@ swap(CLIENT, 'ReplicatedStorage:WaitForChild%("CarrilRemote", 60%)', "MOCK.carri
 swap(CLIENT, 'told:GetAttributeChangedSignal%("Estado"%):Connect%(read%)', "MOCK.readState = read")
 
 World.server()
-if on("times") or on("photo") then World.run("src/place/ServerScriptService/SpeedingVibesGarage.server.luau", game:GetService("ServerScriptService"), {}, "MOCK.garage = { numbers = numbers, vehicles = VEH, items = ITEM }") end
+if on("ride") or on("times") or on("photo") then World.run("src/place/ServerScriptService/SpeedingVibesGarage.server.luau", game:GetService("ServerScriptService"), {}, "MOCK.garage = { numbers = numbers, vehicles = VEH, items = ITEM }") end
 local client = World.client()
 World.run(SERVER, game:GetService("ServerScriptService"), {}, "MOCK.races = { enter = enter, state = function() return race end, data = data }")
 World.run(CLIENT, RS, {}, "MOCK.mine = { race = race, grounds = grounds, screen = screen, finish = finish, house = function() return house end, gate = function() return gate end, black = function() return curtain ~= nil end }")
@@ -174,14 +174,15 @@ if on("ride") then
 	print("== rides into stall 3 from behind")
 	local D = doors()
 	check(D["3atras"] ~= nil, "the doors are there")
-	ride(850, 663)
+	ride(850, 663, nil, {}) -- (nothing bought: a horse has the first level of the spurs from the garage)
 	for _ = 1, 6 do step(1 / 60) end
 	-- the camera in the stall, to draw what one sees
-	local said, places, wrong = {}, {}, 0
+	local said, places, wrong, read = {}, {}, 0, 0
 	local seen
-	local r = one(3, racer({ react = 0.12, off = 0.03 }), function(t)
+	local r = one(3, racer({ react = 0.12, off = 0.03, blue = true }), function(t)
 		local text = screen.aviso.Visible and screen.big.Text .. " / " .. screen.small.Text or "-"
 		if said[#said] ~= text then table.insert(said, text) end
+		if race.race and race.race.blue and screen.word2.Visible and screen.word2.Text == "ESPUELAS" then read += 1 / 60 end
 		if race.mode == "cajon" and mine.gate().s == "listos" and not seen then
 			seen = true
 			local c = cam.CFrame
@@ -212,6 +213,8 @@ if on("ride") then
 	check(r.result and r.result.tiempo and near(r.result.tiempo, r.took or 0, 0.02), "the time is the real one")
 	check(adds(r), "and adds up: " .. f(r.best or 0, 3) .. " perfect + what was lost")
 	check(wrong == 0 and #places > 0, "the bar says who is ahead: " .. table.concat(places, ", ") .. (wrong > 0 and " (wrong in " .. wrong .. " pictures)" or ""))
+	check(read > 0.3, string.format("one can read ESPUELAS under the blue mark for %.2f s", read))
+	check(me:GetAttribute("CarrilAzul") == true, "the server knows now that it has used a blue mark: no more explaining")
 	check(r.held < 0.25, "stands still in the stall (" .. f(r.held, 3) .. ")")
 	check(r.result and r.result.gano and r.result.el and r.result.el.nombre == "La Chancla" and feria == 100 and clips == 1, "beats La Chancla, $100, one clip")
 	check((r.x or 0) > Carril.WEST + 20 and r.slow < 3, "it stands, with " .. f((r.x or 0) - Carril.WEST, 0) .. " studs of dirt left")

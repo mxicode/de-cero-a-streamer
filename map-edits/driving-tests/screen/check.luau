@@ -712,8 +712,9 @@ local function chat()
 		s:drive({ ride = false })
 		s.player:SetAttribute("CarrilMejor", w[7])
 		s.player:SetAttribute("ArranconesMejor", w[8])
+		local root
 		if w[6] then
-			local root = Gui.make("Part", "HumanoidRootPart")
+			root = Gui.make("Part", "HumanoidRootPart")
 			root.Position, root.AssemblyLinearVelocity, root.Parent = w[6], Vector3.zero, s.player.Character
 		end
 		Gui.run(1)
@@ -724,22 +725,31 @@ local function chat()
 			seat.Position, seat.AssemblyLinearVelocity, seat.Parent = Vector3.zero, Vector3.new(0, 0, -w[3]), model
 			s.humanoid.SeatPart = seat
 		end
-		local seen, count, said, n = {}, {}, {}, 0
-		for _ = 1, 600 do
+		local seen, count, wrong, n = {}, {}, {}, 0
+		for second = 1, 600 do
+			-- of a place the chat speaks when one arrives there: one goes away and comes back six times (what it says on the way, and what it
+			-- thought of on the way and says a moment later, says nothing about the place)
+			local at = root and second % 100
+			if at == 90 then root.Position = Vector3.new(0, 3, 0) elseif at == 0 then root.Position = w[6] end
+			local here, sure = not at or at < 90, not at or at > 6 and at < 90
 			Gui.run(1)
 			for _, o in chatOf(s.playerGui.StreamHUD):GetDescendants() do
 				if o:IsA("TextLabel") and not seen[o] and o.Text ~= "" then
 					seen[o] = true n += 1
 					ok(not string.find(o.Text, "%l\195[\129-\156]"), "a big letter in a small word: " .. o.Text)
 					local text = plain(o.Text)
-					for kind, list in LINES do for _, line in list do if string.find(text, line, 1, true) then count[kind] = (count[kind] or 0) + 1 said[kind] = text break end end end
+					for kind, list in LINES do for _, line in list do if string.find(text, line, 1, true) then
+						if here then count[kind] = (count[kind] or 0) + 1 end
+						if sure then wrong[kind] = text end
+						break
+					end end end
 				end
 			end
 		end
 		if process.env.SAY then print(where, n, count) end
 		ok(n > 150, "the chat is quiet: " .. n .. " messages")
 		for _, kind in w[4] do ok((count[kind] or 0) > 0, "nobody says anything of " .. kind) end
-		for _, kind in w[5] do ok(count[kind] == nil, "somebody talks of " .. kind .. ": " .. (said[kind] or "")) end
+		for _, kind in w[5] do ok(wrong[kind] == nil, "somebody talks of " .. kind .. ": " .. (wrong[kind] or "")) end
 	end
 	scriptErrors()
 end

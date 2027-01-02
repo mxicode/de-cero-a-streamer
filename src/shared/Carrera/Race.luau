@@ -24,7 +24,7 @@
     race.walk, race.holds, race.race   for Lead
     race.react, race.mine   ARRE how long after the bell; the run itself (Carrera/Mine): from there to the line
     race:take()             what happened since the last call: { { "entra", lane }, { "listo", lane, again }, { "abre" }, { "falso" },
-                            { "arranca", react }, { "arre", how it was (Pace: said), seconds off, good ones in a row },
+                            { "arranca", react }, { "arre", how it was (Mine: news), seconds off, good ones in a row, spurs on a blue mark },
                             { "meta", seconds, speed, { on the way, with the spurs: seconds lost } }, { "fuera", why }, { "sale", lane },
                             { "suelto" }, { "ocupado" } }
 
@@ -243,7 +243,7 @@ function Race:frame(dt, car, input, now, gate, me, bottle)
 				self.mine:frame(dt, self.far, speed, input, bottle)
 				self.race = self.mine.call
 				local news = self.mine.news
-				if news then self:tell("arre", news[1], news[2], news[3]) end
+				if news then self:tell("arre", news[1], news[2], news[3], news[4]) end
 			end
 			return
 		end

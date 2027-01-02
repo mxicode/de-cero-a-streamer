@@ -10,7 +10,8 @@
   Here they sit like in the real car: low in the seat, leaned back, arms on the steering wheel, feet at the pedals. Nothing is
   recorded: each avatar is measured when it gets in, and it leans back (and sinks into the seat, if it is very tall) just as far as it
   takes to have the top of its head, hair included, under the roof. Broad shoulders are pulled in until they fit between the doors.
-  A hat that does not fit under a roof comes off until it gets out.
+  Hair and hats always stay on: one sits deeper to make room for them, and what is taller still shows through the roof.
+  Wings or a backpack that do not fit come off until it gets out.
   Only how it looks: every player's device does it for the people it can see.
 
   ROOMS says how each car is inside, in chassis space (+X right, +Y up, -Z forward). Measured from the real shapes of the cars
@@ -67,7 +68,8 @@ Cabin.Rooms = ROOMS
 
 local MOST = rad(36)                     -- nobody leans back further than this
 local AIR = 0.11                         -- between the hair and the roof
-local HAIR = 0.34                        -- what sticks out of the head less than this stays on and gets its room; anything taller comes off
+local HAIR = 0.34                        -- worn on the body (wings, a backpack): what sticks up more than this over the head comes off
+local TALL = 0.55                        -- worn on the head (hair, a hat) it never comes off: up to this much over the head gets its room
 local TURN = 0.55                        -- how far the hands go round with the steering wheel (radians)
 
 local function trunk(body, hip, lean, roll, push)
@@ -182,7 +184,15 @@ function Cabin.new(model, rig)
 	return setmetatable({ model = model, rig = rig, room = room, seats = {}, look = 0 }, Cabin)
 end
 
--- top = from the joint of the neck to the top of the hair; off = what has to come off because it does not fit in a car
+-- hair, hats and what goes on the face: nobody gets in a car and turns bald
+local function onHead(accessory, handle, head)
+	local weld = handle:FindFirstChild("AccessoryWeld")
+	if weld and (weld.Part0 == head or weld.Part1 == head) then return true end
+	local kind = accessory.AccessoryType
+	return kind == Enum.AccessoryType.Hair or kind == Enum.AccessoryType.Hat or kind == Enum.AccessoryType.Face
+end
+
+-- top = from the joint of the neck to the top of the hair or hat; off = what has to come off because it does not fit in a car
 local function measure(character, body)
 	local head = character:FindFirstChild("Head")
 	if not head then return nil end
@@ -201,7 +211,8 @@ local function measure(character, body)
 			local ey = math.abs(r.Y) * h.X + math.abs(u.Y) * h.Y + math.abs(l.Y) * h.Z
 			local ez = math.abs(r.Z) * h.X + math.abs(u.Z) * h.Y + math.abs(l.Z) * h.Z
 			local high = at.Y + ey - neck
-			if high > bare + HAIR or math.abs(at.X) + ex > 1.15 or at.Z + ez > 1.5 or at.Z - ez < -1.5 then table.insert(off, handle)
+			if onHead(a, handle, head) then top = max(top, math.min(high, bare + TALL))
+			elseif high > bare + HAIR or math.abs(at.X) + ex > 1.15 or at.Z + ez > 1.5 or at.Z - ez < -1.5 then table.insert(off, handle)
 			elseif at.Y > -0.6 then top = max(top, high) end
 		end
 	end

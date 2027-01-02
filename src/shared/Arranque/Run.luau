@@ -28,7 +28,7 @@
     run.walk, run.holds, run.burn, run.race     for Lead
     run.mine                the run itself (Carrera/Mine): from the gas to the line
     run:take()              what happened since the last call: { { "entra", lane }, { "listo", lane, again }, { "rojo" }, { "verde" },
-                            { "arranca", react }, { "cambio", how it was (Pace: said), seconds off, good ones in a row },
+                            { "arranca", react }, { "cambio", how it was (Mine: news), seconds off, good ones in a row, nitro on a blue mark },
                             { "meta", seconds, speed, { on the way, with the nitro: seconds lost } }, { "fuera", why }, { "sale", lane },
                             { "suelto" }, { "ocupado", what }, { "quema" } }
 
@@ -305,7 +305,7 @@ function Run:frame(dt, car, input, now, gate, me, bottle)
 				self.mine:frame(dt, self.far, speed, input, bottle)
 				self.race = self.mine.call
 				local news = self.mine.news
-				if news then self:tell("cambio", news[1], news[2], news[3]) end
+				if news then self:tell("cambio", news[1], news[2], news[3], news[4]) end
 			end
 			self.last, self.step = nose, dt
 			self.time += dt

@@ -30,8 +30,9 @@ Roblox needed, and uses the real physics module, so a change can be checked in s
     (cd sounds; lune run hooves.luau)   # its hoofbeats: which hoof is heard when, on which ground
     lune run cabin.luau                 # does everybody fit in every seat of every car, whatever their size: head under the roof, hands on the
                                         # wheel? RESULT: OK
-    lune run pace.luau                  # how the races are decided (rules, rivals, people, vehicles: parts that can run side by side): is the
-                                        # perfect run perfect, whom does somebody who is new, average or good beat, do the real vehicles get there?
+    lune run pace.luau                  # how the races are decided (rules, blue, rivals, people, vehicles: parts that can run side by side): is the
+                                        # perfect run perfect, does NITRO on a blue mark count for both, whom does somebody who is new, average
+                                        # or good beat, do the real vehicles get there?
     lune run arrancones.luau            # the drag strip: is every vehicle where the rules say, in every frame, is there room to stop?
     lune run carril.luau                # the same for the horse track
     lune run run.luau                   # one's own run down the strip: onto the line, burnout, lights, red light, changes of gear, nitro, splits,
@@ -113,6 +114,7 @@ cars push each other, how it feels) has to be tried in the game.
 | `climb.luau` | every vehicle over the mountains: the Cerro from twelve sides, the sierra from the front and from behind, the dunes, or any line (`CARS=RazerXP HILL=Sierra`, `LINE=232,225,160,225`, `UP=full` = with every upgrade; all options are at the top of the file). `PROPS=1` leaves cactuses and lamp posts as they are in the place. Known: from 180 it meets the river railing, from 270 a building, and on the way down from 60 a post and from 120 a building; the sierra at x -380 a pool (with the wide streets the big fountain stands 40 further west: -440 to -390), at -300 and -260 a fence and the stands, at -100 posts; the dunes at 264 a trailer, at 282 tires, at 298 a sign. One way that worked before and does not now says little (a stone more or less at the start is enough): count over a grid of 20 to 40 ways on both versions |
 | `phone.luau` | fingers on a phone (`TOUCH=1 CAR=Pony`): pedals, the button that slides to steer (also with the choices Eze had saved when it was gone), sliding onto DERRAPE and NITRO, looking around, extras, BAJAR, and the window CONTROLES up to what the server keeps (a made-up store; tests never touch saved data) |
 | `screens.luau` | the real engine builds the other screens (`TOUCH=1`): stream panel, clips from recording to saving and closing, the big CLIP with all its looks, whether the letters of both fit as Roblox measures them, MENÚ, vehicle picker, missions |
+| `hair.luau` | the 60 most liked hair and hats of Roblox's own catalog, on real avatars, in every car with a roof: nothing may vanish, and how far does it come through the roof? (`CARS=Toro,Pony,Resortera`, a few cars at a time; `MANY=` how many of each kind). Until version 208 37 of the 60 vanished; now none does, 51 fit under every roof, two hairdos and a cowboy hat end inside the roof panel, and six tall pieces (horns, wings, a box) stick out |
 | `extras.luau` | camera views, gauges, garage upgrades, the garage lift with you in the car, rentals on display |
 | `view.luau` | what another player sees and hears of your car, its nitro included |
 | `nitro.luau` | nitro from start to end: the garage gives every vehicle its bottle by itself; each level is as fast as `Specs` promises, burns in its own colors at every pipe, is heard, and the chat hears which one it was; levels and pipes put on while you sit in it, getting off while it burns |
@@ -135,7 +137,8 @@ cars push each other, how it feels) has to be tried in the game.
 
 The tests run on the map with wide streets and on the one before it (versions up to 187): `World.WIDE` says which one it is,
 `World.at("strip", x, z)` where a place of the old map is on this one (places: strip, dunes, cerro, sierra, speedway, jump,
-burnout, street). Coordinates in this file are those of the old map.
+burnout, street). Coordinates in this file are those of the old map. They know both lengths of the drag strip, too (edit 021): `World.EAST` =
+how much further east its end is (0 or 316), `World.LINE` = its finish line (0 or 276).
 
 Vehicle names: `Toro Pony Resortera OldPickup MamalonaUsada RazerXP Moto Caballo Renta_Razer Renta_Canam Renta_Arenero
 Renta_Cuatrimoto`. Give each run two vehicles at most (it has to finish in about a minute) and start at most five runs
@@ -301,8 +304,8 @@ vehicle has to drive exactly as before.
 
 ## The parachute
 
-With every upgrade and a strong nitro the Toro crosses the finish line at more than 280 km/h, and no brakes stop that in 180
-studs. So over 150 km/h a parachute opens there by itself, as in real drag racing (`Chute`): a little behind the line, so it takes
+With every upgrade and a strong nitro the Toro crosses the finish line at more than 280 km/h (313 on the strip of 800 studs), and no
+brakes stop that before the turn. So over 150 km/h a parachute opens there by itself, as in real drag racing (`Chute`): a little behind the line, so it takes
 nothing off the measured speed, and it pulls just hard enough to bring any car down to 55 km/h before the turn to the return
 lane. While it is out the engine rests; then it lets go and the car drives on. Slower vehicles never see it. Nothing is sent to other
 players: every device sees the same car cross the same line and opens the same parachute.
@@ -375,7 +378,7 @@ joints and never the vehicle. In the view over the handlebars the own rider is n
 Roblox sits everybody bolt upright, with the top of the head 3.75 studs over the seat (more with hair), and every roof of the game is 0.6 to 0.9 studs
 lower than that. So heads came out of every car. `Cabin` seats driver and passengers the way one sits in the real thing: hips down in the cushion, leaned back as
 far as it takes to fit, hands on the steering wheel (they go around with it), feet at the pedals; they lean into the corners and nod when it brakes. Very tall avatars sink a little
-deeper, broad shoulders are pulled in, and a hat or wings that don't fit under the roof are not drawn until one gets out. An avatar is measured when it gets in and once more
+deeper, broad shoulders are pulled in. Hair and hats always stay on (one sinks to make room, up to a limit); wings or a backpack that don't fit are not drawn until one gets out. An avatar is measured when it gets in and once more
 after three seconds, when its clothes have arrived. Every phone does this for everybody it sees; the vehicle itself knows nothing of it.
 
 How a car is inside says its line in `ROOMS` there: lowest place of the roof over the heads, floor, steering wheel (middle, radius, how far it leans), and for each seat where the hips go, how

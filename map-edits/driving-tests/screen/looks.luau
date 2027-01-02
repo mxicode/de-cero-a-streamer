@@ -5,7 +5,7 @@
 --   (the horse races: carrilcajon = waiting in the gate, carrillisto, carrilsale, carrilfalso, carril = racing, carrilatras = the rival is ahead, carrilmeta, carrilazul = a mark that belongs to the espuelas, carrilcielo = the photo finish from the sky, carrildicho = with who won, carrilgana, carrilpierde, carrilnariz, carrilestrella, carrilvarios, carrilnada, carriltelon)
 --   (the drag races: arrlinea = on the line, arrquema = smoke, arrlisto, arrambar, arrroja, arrverde, arrperfecta, arrdormido, arrcorre = racing, arratras, arrmeta, arrazul = a mark that belongs to the nitro, arrcielo = the photo finish from the sky, arrdicho = with who won, arrgana, arrpierde, arrfoto, arrestrella, arrvarios, arrnada, arrtelon)
 --   CHOICE="tamano=chico;lado=derecha"      what the player picked in the window CONTROLES
---   NITRO=1..4   the level of the nitro    CAR=Toro   the car in the garage    ORIGIN=Mochis    RIDE=Toro   the vehicle of a drag race
+--   NITRO=1..4   the level of the nitro    CAR=Toro   the car in the garage    ORIGIN=Mochis    RIDE=Toro   the vehicle of a drag race    MORE=2   seconds later (races)
 -- then:   node draw.js <out.json> <folder> [scale] [font folder]
 local process = require("@lune/process")
 local Stage, Stores, Billar, Races, Strips = require("./stage"), require("./stores"), require("./billar"), require("./races"), require("./strip")
@@ -34,8 +34,9 @@ for name in string.gmatch(OPT.DEVICES or "iphone16pro", "[^,]+") do
 		if string.sub(state, 1, 6) == "carril" or string.sub(state, 1, 3) == "arr" then -- the horse races, the drag races
 			if string.sub(state, 1, 3) == "arr" then Strips.look(s, state, OPT.RIDE) else Races.look(s, state) end
 			if string.find(" arrverde arrcorre arrazul arratras arrmeta carrilsale carril carrilazul carrilatras carrilmeta ", " " .. state .. " ", 1, true) then -- (every race records itself)
-				s.streamRemote.OnClientEvent:Fire({ tipo = "grabar", motivo = "arrancon" }) Gui.run(0.05)
+				s.streamRemote.OnClientEvent:Fire({ tipo = "grabar", motivo = if string.sub(state, 1, 3) == "arr" then "arrancon" else "carrera" }) Gui.run(0.05)
 			end
+			if OPT.MORE then Gui.run(tonumber(OPT.MORE)) end
 			table.insert(out, s:picture(name .. "-" .. state, OPT.BACK))
 			for _, e in Gui.errors do print(e) end
 			errors += #Gui.errors

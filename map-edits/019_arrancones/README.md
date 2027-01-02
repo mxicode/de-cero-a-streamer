@@ -5,6 +5,8 @@ you think it makes it feel authentic. The horse races are perfect. Do the same w
 
 **Since edit 020 (2027-01-01) the people here move, the races are decided by who drives better, and every race is a clip with a photo finish**: what is
 new about that is in `../020_people_move/README.md`, and the sections below say how it is now.
+**Since edit 021 the strip is 800 studs long** (finish at x 1256 instead of 980, the end of the track 316 studs further east) with a new stretch along the
+beach, and the nitro belongs to a blue mark: `../021_longer_strip/README.md`. Places behind x 956 in this file are those of the shorter strip.
 
 The strip itself, its ridge, the return lane, the bridge, the net and the parachute zone are where they were (edits 007, 011, 015). New is
 what makes it a day at the races, and the races.

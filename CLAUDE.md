@@ -107,7 +107,7 @@ Test place for dry runs: `78689508614588` (same universe). Full commands: `map-e
 - Eze, 2027-01-01: "The arrancones pista needs revisit. The horse track looks way better than the arrancones pista let's add NPCS and anything you think it makes it feel authentic. The horse races are perfect. Do the same with the car pista." What stands where, the rules, the rivals, every vehicle's times, sounds, checks: `map-edits/019_arrancones/README.md`.
 - **Arrancones Los Mochis**: about 300 people, tower of two containers, seven pits with the rivals' cars and crews, sonidero, start lights, La Chispa with the flags, El Bujías (puts one on the line), the winner's wall. All measures, rivals and times: `src/shared/Arrancones.luau`; the map edit, the server (`ArranconesCarrera`) and the phones (`src/client/Arrancones`, `src/shared/Arranque/`) read them there. `src/shared/Carrera/` (Grounds, Noise, Screen) serves both race tracks: after a change there run the tests of both. The line of numbers starts with v24.
 - Alone one races seven rivals, one after the other; up to four players race each other. **No bets, no odds, no alcohol, no real brands, nothing of real crime.** First win over each rival pays once, more only a little (with the horses and the games of the stores at most $600 a day).
-- Who wins is decided by who drives better: rules in "Everybody moves, fair races" below (edit 020). The server refuses times under `LEAST` (3.7 s; a Toro with everything and a perfect run needs 3.77): a faster car needs a lower one.
+- Who wins is decided by who drives better: rules in "Everybody moves, fair races" below (edit 020). The server refuses times under `LEAST` (4.6 s since edit 021; a Toro with everything and a perfect run needs 4.67): a faster car needs a lower one.
 - People and decoration don't show up in the game's own searches (`CanQuery` is false): `clear_way.luau <place>` finds whoever stands where somebody drives. Cars come in at x 414 to 436 and need the floor from x 419 on free; the podium stays along the fence.
 - **Map and scripts belong together**: 199 is the new map with the old scripts, never publish that one. The last version without all this is 198; going back = 198 with the `src/` of commit `20e0b2b`.
 - It stays clandestine (rules of edit 015). After an edit near it run `cloud/hidden_view.luau`, `hidden_track.luau`, `rock_ends.luau` and `cloud/strip.luau WHAT=walls,enter`.
@@ -117,7 +117,7 @@ Test place for dry runs: `78689508614588` (same universe). Full commands: `map-e
 - **Everybody on the map has joints and something to do** (tag `Gente`, role in the attribute `Papel`): nobody may stand frozen again. They move on each phone by itself (`src/shared/Gente/`), as much as it can take. Somebody new is made with `020_people_move/people.luau`. After a change there run `people.sh <place>` and `cloud/strip.luau WHAT=people`.
 - **A race is won by who drives better, never by what one bought**: the rival of the house always has exactly the strength of what one drives, a slower vehicle gets its green light first, all horses are as strong as the best one. Rules: `src/shared/Carrera/Pace.luau` (gas at the green light, CAMBIO or ARRE in time, nitro in its zone). What one buys = a better time and at most 0.15 s of a start over the house. Never give a rival a time or a strength of its own again. Only holding the gas has to lose against everybody, somebody new has to beat the first one most of the time. After a change to speed, pull or nitro of any vehicle or to a rival: `pace.luau`, `arrancones.luau`, `carril.luau`, `cloud/strip.luau WHAT=times`, `cloud/races.luau WHAT=times`.
 - **Every race is one clip by itself** (AUTO is on from the start): the race as one sees it from behind the wheel, and only at the end the finish line from the sky in slow motion, with the photo finish (`Carrera/Photo`, `Carrera/Finish`). Meanwhile pedals and gauges step aside; steering button and chat stay. Nobody (chat, boards, banners) may say who won before the picture shows it.
-- **Nobody's head through a roof**: `Vehicle/Cabin` seats everybody; a new car needs its line in `ROOMS` there, then `cabin.luau`.
+- **Nobody's head through a roof, and nobody bald**: `Vehicle/Cabin` seats everybody; a new car needs its line in `ROOMS` there, then `cabin.luau`. Hair and hats always stay on (since version 209; until 208 whatever did not fit was not drawn, more than half of the popular hair): one sits deeper to make room, only what is taller than 0.55 studs may show through the roof. After a change there also `cloud/hair.luau`.
 - The line of numbers starts with v25.
 - **Map and scripts belong together**: 201 is the new map with the old scripts, never publish that one. The last version without all this is 200; going back = 200 with the `src/` of commit `245718c`.
 
@@ -139,9 +139,24 @@ Test place for dry runs: `78689508614588` (same universe). Full commands: `map-e
 - After a change run `screen/check.sh` (`guardar`, `clips`, `places`, `stores`, `carril`, `arrancones`), `cloud/screens.luau TOUCH=1` and `cloud/phone.luau TOUCH=1 CAR=Pony`.
 - The last version without this is 203; going back = 203 with the `src/` of commit `282a696`. The map is the same in both.
 
-## A longer drag strip (edit 021, PLANNED, branch `longer-arrancones`, not live)
-- Eze, 2027-01-01: the arrancones race "feels like a short race", no room to use the espuelas or the nitro. Plan: 800 studs instead of 524 (FINISH x 980 -> 1256, 40 more run-off), the start stays. Numbers, why 800 (clips stop at 30 s), what the map edit has to do and the checks: `map-edits/021_longer_strip/README.md`.
-- The branch has only the scripts' half (`Arrancones.luau`, `Chute`, `StreamHUDv2`). **Never publish it on the old map**; the map edit is still to be built, and publishing needs Eze's yes.
+## The drag strip is 800 studs long (edit 021, live since version 208, 2027-01-02)
+- Eze, 2027-01-01: "I've played while racing it feels like a short race / It's very hard for the espuelas to be utilized on a race since the goal is to hit target while riding / Same for the nitro", then "Build 800 studs". Measures, what stands where, every vehicle's times, checks: `map-edits/021_longer_strip/README.md`.
+- START stays at x 456, FINISH moves from 980 to 1256. 800 because a clip ends after 30 seconds and the slowest race just fits (`Photo.before`).
+- **One thumb for two buttons**: on both race tracks the marks where the nitro is worth all it can be are blue, and NITRO / ESPUELAS pressed there counts for both (`Carrera/Mine`, `Pace.changes`; test `pace.luau blue`). More length alone did not make the nitro easier. The phone explains them until one has pressed it on a blue one once (`azul` in both DataStores).
+- **Times count per length of the strip** (`times["800"]`, the week's list `s<week>_800`): the old ones stay saved. Whoever changes the length again changes nothing there.
+- The sand of the beach lies at 1.5 to 2.0, higher than the asphalt (0.4), and higher than its block looks: the map itself keeps it off the strip now, not a script.
+- **Map and scripts belong together**: the server runs no races on a map without `ArranconesLargo` = 800. 205 is the new map with the old scripts, 206 and 207 lack the last fixes: publish none of them. The last version without all this is 204; going back = 204 with the `src/` of commit `71da1c7`.
+- The line of numbers starts with v28.
+- The planned freeway crossed "behind the finish line" at x 1036: that is the middle of the strip now.
+
+## Hair and hats stay on in the cars (scripts only, live since version 209, 2027-01-02)
+- In the cars avatars looked bald: until 208 `Cabin` did not draw hair and hats that did not fit under the roof. Now one sits deeper and everything stays on (rules: "Nobody's head through a roof, and nobody bald" above). Found and fixed in Eze's other chat, tested with the 60 most liked hair and hats of Roblox's catalog in all nine cars with a roof: all stay on, 51 fit under it completely, 9 tall ones come through by 0.04 to 1.25 studs.
+- The last version without this is 208; going back = 208 with the `src/` of commit `4bd0f60`. The map is the same in both, the line of numbers still starts with v28.
+
+## The plaza of Los Mochis (edit 022, only planned, 2027-01-02)
+- Eze wants a traditional Mexican plaza down to the malecón: church Sagrado Corazón, kiosko with the banda, fountain, donors, top of the week, walking and horses only; the gym moves, the dunes El Ingenio go. The brief in Eze's words: `map-edits/022_plaza/BRIEF.md`.
+- The layout is drawn on the live map and was sent to Eze on 2027-01-02. What stands where, what would stop working and the answer to it, prizes, order of work: `map-edits/022_plaza/README.md`. `drawing/draw.sh` there draws it again; every measure is in `drawing/parts.py`.
+- **Build nothing before Eze's yes to the layout; publishing needs another one.** Missing from Eze: the two screenshots with the yellow marks, the photo of the church.
 
 ## Open points
 - Limits on some properties in headless execution.

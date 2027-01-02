@@ -201,7 +201,7 @@ function Strips.check(t)
 			t.where("arrancones " .. d.name .. " " .. choice)
 			local s = Stage.new(t.root, d)
 			s.player:SetAttribute("Controles", choice)
-			s.player:SetAttribute("ArranconesVencidos", "pulga")
+			Races.who(s, "Arrancones", "knows", "pulga")
 			s:hud("StreamHUDv2", "HUD menu", "mission hud")
 			Strips.start(s)
 			Gui.run(0.5)
@@ -305,17 +305,39 @@ function Strips.check(t)
 		end
 	end
 
-	for _, name in { "iphone16pro", "android-small", "ipad", "pc" } do
+	if t.mine() then
+		t.where("arrancones, NITRO too early")
+		local s = Stage.new(t.root, Stage.device("iphone16pro"))
+		Races.who(s, "Arrancones", "raced", "pulga")
+		s:hud("StreamHUDv2", "HUD menu", "mission hud")
+		Strips.start(s)
+		Strips.till(s, "perfecta")
+		Races.early(t, s, Strips.drive, "NITRO", "ArranconesHUD", function() Strips.till(s, "perfecta") end)
+	end
+	for name, who in { iphone16pro = "new", ["android-small"] = "raced", ipad = "knows", pc = "raced" } do
 		for _, ride in { "Moto", "Toro" } do
 			if not t.mine() then continue end
-			t.where("arrancones, blue mark, " .. name .. " " .. ride)
+			t.where("arrancones, blue mark, " .. name .. " " .. ride .. " " .. who)
 			local s = Stage.new(t.root, Stage.device(name))
-			s.player:SetAttribute("ArranconesVencidos", "")
+			Races.who(s, "Arrancones", who, "pulga")
 			s:hud("StreamHUDv2", "HUD menu", "mission hud")
 			Strips.start(s, ride == "Toro" and { ride = ride, mods = { MaxSpeed = 145, Accel = 46, NitroPower = 1.35, NitroTime = 3, NitroNivel = 1 } } or nil)
 			Strips.till(s, "perfecta")
-			Races.azul(t, s, Strips.drive, "NITRO", "ArranconesHUD")
+			-- (somebody new in a fast car: there is time for one hint only, the blue marks come in the next race)
+			local told if who ~= "new" or ride == "Moto" then told = who ~= "knows" end
+			Races.azul(t, s, Strips.drive, "NITRO", "ArranconesHUD", told)
 		end
+	end
+	for who in Races.WHO do
+		if not t.mine() then continue end
+		t.where("arrancones, the lines while one waits, " .. who)
+		local s = Stage.new(t.root, Stage.device("iphone16pro"))
+		Races.who(s, "Arrancones", who, "pulga")
+		s:hud("StreamHUDv2", "HUD menu", "mission hud")
+		Strips.start(s)
+		Strips.enter(s)
+		Strips.say(s, "espera", Gui.clock + 12, 1)
+		Races.waits(t, s, "ArranconesHUD", who, "CAMBIO")
 	end
 	if not t.mine() then return end
 	local function fresh(origin, opt)
