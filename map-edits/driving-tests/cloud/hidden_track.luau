@@ -20,11 +20,12 @@ local function join(...) -- (a point twice in a row has no direction)
 end
 -- name, speed on the straight parts, speed at the start, slow places { x, z, reach, speed }, points
 local FAST = tonumber(OPT.SPEED or 110)
+local E = World.EAST
 local WAYS = {
 	{ "in: Arena road, gap, arch, lane 3", 60, 50, { { 410, 400, 70, 30 }, { 440, 470, 45, 26 } },
 		join({ { 200, 405 }, { 320, 405 }, { 366, 384 }, { 396, 384 } }, arc(400, 408, 24, -90, 0), { { 425, 440 }, { 425, 452 } }, arc(449, 452, 24, 180, 90), { { 452, 477 }, { 460, 479 } }) },
-	{ "back: end of the strip, return lane, bend", FAST, 30, { { 1150, 440, 60, 28 }, { 440, 435, 60, 45 } },
-		{ { 1100, 472 }, { 1132, 470 }, { 1148, 456 }, { 1151, 426 }, { 1144, 409 }, { 1126, 403 }, { 560, 403 }, { 480, 435 }, { 452, 435 } } },
+	{ "back: end of the strip, return lane, bend", FAST, 30, { { 1150 + E, 440, 60, 28 }, { 440, 435, 60, 45 } },
+		{ { 1100 + E, 472 }, { 1132 + E, 470 }, { 1148 + E, 456 }, { 1151 + E, 426 }, { 1144 + E, 409 }, { 1126 + E, 403 }, { 560, 403 }, { 480, 435 }, { 452, 435 } } },
 	{ "turn: from the lane into lane 3", 34, 34, { { 440, 455, 45, 26 } }, join({ { 520, 419 }, { 480, 435 }, { 455, 435 } }, arc(452, 457, 22, -90, -270), { { 460, 479 } }) },
 	{ "turn: from the lane into lane 2", 26, 26, { { 440, 450, 45, 20 } }, join({ { 520, 419 }, { 480, 435 }, { 440, 435 } }, arc(436, 450, 15, -90, -270), { { 460, 465 } }) },
 	{ "out: from the lane through the arch to the city", 45, 34, { { 425, 415, 62, 24 } }, join({ { 520, 419 }, { 480, 435 }, { 446, 435 } }, arc(445, 415, 20, 90, 180), { { 425, 404 } }, arc(405, 404, 20, 0, -90), { { 366, 384 }, { 200, 384 } }) },

@@ -11,7 +11,8 @@ local CFrameX = setmetatable({ lookAlong = function(p, d) return CF.lookAt(p, p 
 local EAST, FRONT = V3.new(1, 0, 0), 7
 local A = luau.load(fs.readFile(root .. "src/shared/Arrancones.luau"), { debugName = "Arrancones" })()
 local Pace, Mine = require("../../src/shared/Carrera/Pace"), require("./racing").Mine
-local Shared = { Arrancones = A, Carrera = { Pace = Pace, Mine = Mine }, Upper = require("../../src/shared/Upper") }
+local Photo = require("../../src/shared/Carrera/Photo")
+local Shared = { Arrancones = A, Carrera = { Pace = Pace, Mine = Mine, Photo = Photo }, Upper = require("../../src/shared/Upper") }
 local Run = luau.load(fs.readFile(root .. "src/shared/Arranque/Run.luau"), {
 	debugName = "Run", environment = { Vector3 = V3, CFrame = CFrameX, script = { Parent = { Parent = Shared } }, require = function(what) return what end },
 })()
@@ -45,7 +46,7 @@ local function Signal()
 end
 local function newWorld(o)
 	o = o or {}
-	local W = { clock = 1000, later = {}, warns = {}, paid = {}, sent = {}, boards = {}, saved = o.saved or {}, ordered = o.ordered or {}, random = math.random, given = {}, clips = {} }
+	local W = { clock = 1000, later = {}, warns = {}, paid = {}, sent = {}, boards = {}, saved = o.saved or {}, ordered = o.ordered or {}, random = math.random, given = {}, clips = {}, began = {} }
 	local function at(t, f, ...) table.insert(W.later, { t = t, f = f, n = #W.later, a = table.pack(...) }) end
 	W.at = at
 	local task = {}
@@ -120,7 +121,7 @@ local function newWorld(o)
 	local functions = {
 		Economia = function(what, p, n) table.insert(W.paid, { p = p, n = n, why = "premio" }) p.feria += n return true end,
 		Streaming = function(what, p, a, b)
-			if what == "grabar" then table.insert(W.clips, p) return true end
+			if what == "grabar" then table.insert(W.clips, p) W.began[p] = W.clock return true end
 			if what == "evento" then return true end
 			assert(what == "juego", what)
 			W.left[p] = W.left[p] or 600
@@ -150,7 +151,7 @@ local function newWorld(o)
 			GetServerTimeNow = function() return W.clock end, GetChildren = function() return table.clone(W.models) end,
 			FindFirstChild = function(_, n)
 				if n == "Pista_Extension" then return { FindFirstChild = function() return { Size = V3.new(1, 14, 90), Position = V3.new(1197, 7, 472) } end } end
-				return n == "Map" and { GetAttribute = function(_, a) return a == "ArranconesVivos" and not o.oldMap and 1 or nil end } or nil
+				return n == "Map" and { GetAttribute = function(_, a) return a == "ArranconesVivos" and not o.oldMap and 1 or a == "ArranconesLargo" and (o.long or A.LONG) or nil end } or nil
 			end,
 			Terrain = { ReadVoxels = function() return { Size = V3.zero }, {} end, WriteVoxels = function() end },
 		}, task = task, Vector3 = V3, CFrame = CFrameX, Region3 = { new = function() return { ExpandToGrid = function(s) return s end } end }, Enum = roblox.Enum,
@@ -319,8 +320,9 @@ if only ~= "crowd" then
 		W.pass(0.3)
 		local waited = W.till(function() return W.state.s == "listos" end, 20)
 		check(near(waited, 3.4, 0.4), string.format("the lights wait %.1f s for others", waited or -1))
-		check(#W.clips == 1 and W.clips[1] == p, "the clip starts")
-		local hold = W.state.t - W.clock
+		W.pass(0.1)
+		check(#W.clips == 1 and W.clips[1] == p, "the clip starts with the lights")
+		local hold = W.state.t - W.clock + 0.1
 		check(hold > A.HOLD[1] + 0.3 and hold < A.HOLD[2] + 0.7, string.format("green comes %.2f s later", hold))
 		check(string.find(W.says(0), "CARRIL 2 · Eze\nCARRIL 3 · La Pulga", 1, true) ~= nil and W.says(2) == "CARRIL 2\nEze" and W.says(3) == "CARRIL 3\nLa Pulga" and W.says(1) == "CARRIL 1", "the boards say who stands where")
 		local green = W.state.t
@@ -496,6 +498,9 @@ if only ~= "crowd" then
 		check(near(a.opened, green, 0.05) and b.run.mode == "linea", "the motorcycle goes")
 		W.till(function() return b.run.mode == "corre" end, 10)
 		check(near(b.opened, green + first, 0.05), "and the car after it")
+		local function before(top) return Photo.before(Pace.lazy(Pace.CARS, Pace.strength({ MaxSpeed = top, Accel = 28 }), A.LONG)) end
+		check(#W.clips == 2 and near(green - W.began[a], before(48), 0.1) and near(b.opened - W.began[b], before(145), 0.1),
+			string.format("both clips have the finish in them: they begin %.1f and %.1f s before the own green light", green - (W.began[a] or 0), b.opened - (W.began[b] or 0)))
 		W.till(function() return #a.results == 1 and #b.results == 1 end, 40)
 		local x, y = a.results[1], b.results[1]
 		check(x.gano and x.lugar == 1 and y.lugar == 2 and y.yo.t < x.yo.t - 3, string.format("who drove better wins: %.2f s against %.2f", x.yo.t, y.yo.t))
@@ -637,6 +642,9 @@ if only ~= "crowd" then
 		local W = newWorld({ oldMap = true })
 		W.pass(3)
 		check(W.state == nil and W.bujias == nil and #W.sent == 0 and #W.warns == 0, "no lights, no races, no warnings " .. table.concat(W.warns, " | "))
+		W = newWorld({ long = 524 })
+		W.pass(3)
+		check(W.state == nil and W.bujias == nil and #W.sent == 0 and #W.warns == 1, "the strip of 524 studs: no races either, and it says so: " .. table.concat(W.warns, " | "))
 	end
 
 	print("people who cheat")

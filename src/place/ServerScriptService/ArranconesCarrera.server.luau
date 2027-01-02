@@ -1,6 +1,6 @@
 --[[
   DE CERO A STREAMER - ArranconesCarrera (server): the races on the drag strip "Arrancones Los Mochis"
-  524 studs straight on, 1 to 4 vehicles of any kind. One drives up to the line, or talks to El Bujías next to it and is put on it
+  800 studs straight on, 1 to 4 vehicles of any kind. One drives up to the line, or talks to El Bujías next to it and is put on it
   (on foot one gets the own vehicle that stands nearby, or else the motorcycle). Whoever is alone runs against a car of the house,
   the next one on the list (Shared/Arrancones: RIVALS). Free, and nobody bets anything: the first time one beats a rival pays its
   prize, after that a little, with the games of the arcade (the same limit per day).
@@ -100,9 +100,12 @@ if not (map and map:GetAttribute("ArranconesVivos")) then return end -- a map fr
 local Shared = ReplicatedStorage:WaitForChild("Shared")
 local Arrancones = require(Shared:WaitForChild("Arrancones"))
 local Pace = require(Shared:WaitForChild("Carrera"):WaitForChild("Pace"))
+local Photo = require(Shared:WaitForChild("Carrera"):WaitForChild("Photo"))
 local Upper = require(Shared:WaitForChild("Upper"))
 local A = Arrancones
 local RULES = Pace[A.RULES]
+-- map and script belong together: the line has to be where this one looks for it (map edit 021: 800 studs)
+if map:GetAttribute("ArranconesLargo") ~= A.LONG then warn("[Arrancones] el mapa no tiene la pista de " .. A.LONG .. ": no hay carreras") return end
 
 local STORE = "DeCeroAStreamer_Arrancones_v1"
 local RESULTS = 4        -- seconds the result stands before the next ones can come in
@@ -356,6 +359,14 @@ local function handicap()
 		most = math.max(most, r.best)
 	end
 	for _, r in pairs(race.lanes) do r.later = n > 1 and math.floor((most - r.best) * 1000 + 0.5) / 1000 or 0 end
+end
+-- everybody's clip, from the lights on. With a slow vehicle, or behind one, it begins a little later: after 30 seconds Roblox ends it, and the
+-- finish has to be in it
+local function record(lane, r)
+	local n = race.n
+	task.delay(math.max(0, race.t + r.later - Photo.before(Pace.lazy(RULES, r.strength, A.LONG)) - now()), function()
+		if race.n == n and race.lanes[lane] == r and not r.out then call("Streaming", "grabar", r.player, "arrancon") end
+	end)
 end
 
 ---------------------------------------------------------------------
@@ -659,7 +670,7 @@ local function waiting(t)
 			local name
 			if r then
 				r.time, r.out, r.red, r.react, r.missed, r.nitro = nil, nil, nil, nil, nil, nil
-				call("Streaming", "grabar", r.player, "arrancon")
+				record(lane, r)
 				name = r.name
 			elseif race.rival and race.rival.lane == lane then name = race.rival.who.name end
 			if name then table.insert(list, "CARRIL " .. lane .. " · " .. name) end

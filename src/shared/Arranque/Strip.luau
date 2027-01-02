@@ -30,7 +30,7 @@ Strip.__index = Strip
 local clamp, max, min, sin, abs = math.clamp, math.max, math.min, math.sin, math.abs
 local A = Arrancones
 local BOX = { A.AREA[1] - 300, A.AREA[2] + 300, A.AREA[3] - 300, A.AREA[4] + 300 } -- further away nothing of this happens
-local CROWD = { 500, 1050 }          -- along the strip there are people from here to here (x)
+local CROWD = { 500, A.FINISH + 70 } -- along the strip there are people from here to here (x)
 local MIDDLE = (A.ASPHALT[1] + A.ASPHALT[2]) / 2
 local LINE = Vector3.new(A.START - 6, 3, MIDDLE)
 

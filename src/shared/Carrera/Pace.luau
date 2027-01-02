@@ -13,6 +13,7 @@
 
     Pace.strength(attributes, stock)          how strong a vehicle is: { top speed, pull, nitro x, seconds of nitro, 0..1 bought }
     Pace.best(rules, strength, long)          the perfect run: seconds from the gas to the line. rules = Pace.CARS or Pace.HORSES
+    Pace.lazy(rules, strength, long)          the same for somebody who only holds the gas: nobody who races takes longer
     Pace.window(rules, strength, long)        studs from, to: opened in between the nitro is worth all it can be, or nearly
     local run = Pace.new(rules, strength, long)     somebody's run, from the moment of the gas on
     run:step(dt, tap, open)                   tap = CAMBIO / ARRE was pressed in this frame, open = the nitro burns
@@ -325,6 +326,11 @@ local function know(rules, strength, long)
 	return known[key]
 end
 function Pace.best(rules, strength, long) return know(rules, strength, long).time end
+function Pace.lazy(rules, strength, long)
+	local run = Pace.new(rules, strength, long)
+	while run.far < long and run.t < 60 do run:step(TICK * 2, false, false) end
+	return run.t
+end
 function Pace.window(rules, strength, long)
 	local b = know(rules, strength, long)
 	-- the latest moment to burn all of it, and then some: until it costs a tenth of a second

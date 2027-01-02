@@ -258,7 +258,7 @@ if on("ride") then
 		local ahead = A.LONG - r.rival -- studs the rival's nose has to go when mine is at the line (below 0: it was first)
 		check((ahead > 0) == (q.gano == true), string.format("what one sees is what counts: its nose %s studs from the line when mine is there, the server says %s by %s", f(ahead, 1), q.gano and "won" or "lost", tostring(q.carros)))
 	end
-	check((r.x or 9999) < 1160 and r.slow < 3, "stands at x = " .. f(r.x or 0, 0) .. " when it is mine again, before the sand")
+	check((r.x or 9999) < A.SAND and r.slow < 3, "stands at x = " .. f(r.x or 0, 0) .. " when it is mine again, before the sand")
 	check(clips == 1, clips .. " clip")
 	for _ = 1, 110 do World.pad(0, 0, 1) step(1 / 60) end
 	check(screen.tarjeta.Visible, "the card is up: " .. screen.title.Text .. " | " .. screen.pay.Text .. " | " .. screen.again.Text .. " | " .. screen.tip.Text)
@@ -380,7 +380,7 @@ if on("photo") then
 		local r = one(tonumber(OPT.LANE) or 2, racer({ off = tonumber(OPT.OFF) }))
 		report(kind, r)
 		sky.check(check)
-		check((r.x or 9999) < 1160 and r.slow < 3 and r.side < 3, "stands at x = " .. f(r.x or 0, 0))
+		check((r.x or 9999) < A.SAND and r.slow < 3 and r.side < 3, "stands at x = " .. f(r.x or 0, 0))
 		step(1 / 60) -- (one more picture: the camera is mine again)
 		check((cam.CFrame.Position - chassis.Position).Magnitude < 45 and cam.CFrame.Position.Y < 30, "the camera is behind it again, " .. f((cam.CFrame.Position - chassis.Position).Magnitude, 0) .. " studs away")
 		for _ = 1, 100 do World.pad(0, 0, 1) step(1 / 60) end
@@ -426,7 +426,7 @@ if on("times") then
 				local y = r.result and r.result.yo or {}
 				check(r.took ~= nil and r.side < 3 and near(r.took, (r.lost or 0) + (y.react or 0) + (y.cambios or 9) + (y.nitro or 9), 0.03), string.format("perfect %s, lost %s", f(r.lost or 0, 3), f((r.took or 99) - (r.lost or 0), 3)))
 				check(h == 2 and (y.cambios or 0) > 1 or h == 1 and (y.cambios or 9) + (y.nitro or 9) < 0.1, h == 2 and "only holding the gas costs a lot" or "everything on the beat costs nothing")
-				check((r.x or 9999) < 1160 and r.slow < 3, "stands at x = " .. f(r.x or 0, 0))
+				check((r.x or 9999) < A.SAND and r.slow < 3, "stands at x = " .. f(r.x or 0, 0))
 				for _ = 1, 30 do World.pad(0, 0, 1) step(1 / 60) end
 			end
 		end
@@ -563,7 +563,7 @@ if on("fast") then
 	check(opened ~= nil, "my parachute opens at x = " .. tostring(opened and math.floor(opened)) .. ", " .. f(top, 0) .. " studs/s before")
 	check(theirs ~= nil or not (r.result and r.result.rival == 7), "the star's opens " .. tostring(theirs and math.floor(theirs - A.LONG)) .. " studs behind the line")
 	for _ = 1, 60 * 3 do World.pad(0, 0, 1) step(1 / 60) end
-	check(chassis.Position.X < 1160, "stands at x = " .. f(chassis.Position.X, 0))
+	check(chassis.Position.X < A.SAND, "stands at x = " .. f(chassis.Position.X, 0))
 end
 
 if on("pose") then

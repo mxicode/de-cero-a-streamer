@@ -77,9 +77,10 @@ local function arc(cx, cz, r, a0, a1)
 	return t
 end
 local function join(...) local t = {} for _, l in { ... } do for _, p in l do table.insert(t, p) end end return t end
+local E = A.SAND - 1160 -- (the strip was shorter until edit 021)
 local WAYS = {
 	{ "in from the city", join({ { 200, 405 }, { 320, 405 }, { 366, 384 }, { 396, 384 } }, arc(400, 408, 24, -90, 0), { { 425, 440 } }) },
-	{ "back to the start", { { 1100, 472 }, { 1132, 470 }, { 1148, 456 }, { 1151, 426 }, { 1144, 409 }, { 1126, 403 }, { 560, 403 }, { 480, 435 }, { 452, 435 } } },
+	{ "back to the start", { { 1100 + E, 472 }, { 1132 + E, 470 }, { 1148 + E, 456 }, { 1151 + E, 426 }, { 1144 + E, 409 }, { 1126 + E, 403 }, { 560, 403 }, { 480, 435 }, { 452, 435 } } },
 	{ "out to the city", join({ { 520, 419 }, { 480, 435 }, { 446, 435 } }, arc(445, 415, 20, 90, 180), { { 425, 404 } }, arc(405, 404, 20, 0, -90), { { 366, 384 }, { 200, 384 } }) },
 }
 for lane, z in A.LANES do table.insert(WAYS, { "into lane " .. lane, { { 424, 414 }, { 425, math.max(z - 16, 424) }, { 430, z - 5 }, { 442, z }, { 470, z }, { A.STOP, z } } }) end

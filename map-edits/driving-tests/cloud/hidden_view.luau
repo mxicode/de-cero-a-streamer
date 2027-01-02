@@ -21,7 +21,7 @@ for _, p in folder:GetDescendants() do
 	end
 end
 local hidden = map:GetAttribute("PistaEscondida") ~= nil
-for x = 440, 1180, 20 do
+for x = 440, map:GetAttribute("ArranconesLargo") and 1496 or 1180, 20 do
 	for _, z in { 450, 472, 494 } do add(x, 4, z, "strip") end
 	add(x, 4, (not hidden or x > 560) and 403 or x > 480 and 403 + (560 - x) * 0.4 or 435, "return lane")
 end

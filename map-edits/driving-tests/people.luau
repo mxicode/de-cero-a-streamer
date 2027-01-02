@@ -169,7 +169,7 @@ if only == "rides" then
 	-- 3. past everybody
 	---------------------------------------------------------------------
 	for _, ride in {
-		{ "along the strip at 100", V3.new(456, 6, 480), V3.new(980, 6, 480), 100, "pista" },
+		{ "along the strip at 100", V3.new(456, 6, 480), V3.new(place:GetService("Workspace").Map:GetAttribute("ArranconesLargo") and 1256 or 980, 6, 480), 100, "pista" },
 		{ "standing at the line", V3.new(470, 7, 486), V3.new(471, 7, 486), 0.1, "pista" },
 		{ "in the food court", V3.new(560, 6, 522), V3.new(660, 6, 522), 12, "pista" },
 		{ "along the horse track", V3.new(817, 7, 666), V3.new(214, 7, 666), 48, "carril" },

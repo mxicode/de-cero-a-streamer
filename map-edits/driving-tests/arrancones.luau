@@ -33,7 +33,7 @@ local function room(v)
 	end
 	return start - v.pos.z, held and held[1] or 0
 end
-print("== room behind the line (the sand begins " .. 1160 - A.FINISH .. " studs behind it, the turn about 150; over 150 a parachute does it)")
+print("== room behind the line (the sand begins " .. A.SAND - A.FINISH .. " studs behind it, the turn about 190; over 150 a parachute does it)")
 local fastest = 0
 for _, key in Carrera.KEYS do
 	local row = {}

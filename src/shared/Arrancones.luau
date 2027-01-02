@@ -4,8 +4,9 @@
   (src/place/ServerScriptService/ArranconesCarrera) and the phones (src/client/Arrancones, src/shared/Arranque) all read them here, so
   they can't disagree. No Roblox types on purpose: the builder and the tests run this file without Roblox.
 
-  The race: 800 studs straight on (524 until edit 021), from the white line (START) to the gantry (FINISH), 1 to 4 vehicles of any kind. Whoever is alone runs
-  against a car of the house. It is a fair race: that one gets exactly the strength of what I drive, and who drives better wins
+  The race: 800 studs straight on (524 until map edit 021: too short for the nitro), from the white line (START) to the gantry (FINISH),
+  1 to 4 vehicles of any kind. Whoever is alone runs against a car of the house. It is a fair race: that one gets exactly the strength of
+  what I drive, and who drives better wins
   (Carrera/Pace has the rules, for me and for the rival). Where it is at every moment is worked out the same way on the server and on
   every phone. Real players with different vehicles start one after the other, the faster one later. Everybody pays nothing, nobody
   bets anything: one races for the prize of beating each rival once.
@@ -15,7 +16,7 @@ local Arrancones = {}
 ---------------------------------------------------------------------
 -- Where (studs; x east, z south). The race goes east: x gets bigger
 ---------------------------------------------------------------------
-Arrancones.START, Arrancones.FINISH = 456, 1256  -- edit 021: 800 studs (it was 980, 524 studs: too short for the nitro)
+Arrancones.START, Arrancones.FINISH = 456, 1256
 Arrancones.LONG = Arrancones.FINISH - Arrancones.START
 Arrancones.LANES = { 451, 465, 479, 493 }          -- the middle of each lane; number 1 is the one in the north, next to the way back
 Arrancones.DUEL = { 2, 3 }                         -- two of them run here, left and right of the yellow line
@@ -29,16 +30,15 @@ Arrancones.FLAG = { 471, 472 }                     -- La Chispa, who starts the 
 Arrancones.BUJIAS = { 430.4, 513.4 }               -- El Bujías, who puts one on the line
 Arrancones.PAD = { 412.6, 431.6, 449, 479 }        -- the winner's photo: x1, x2, z1, z2 (the vehicle stands across it, nose to the strip)
 Arrancones.BURN = { 434, 450 }                     -- here the tires get warm
-Arrancones.STOP = 1444                             -- nobody of the house rolls further than this (the sand begins at 1476; 40 more run-off than before)
+Arrancones.SAND = 1476                             -- here the asphalt ends: sand, tires and the net
+Arrancones.STOP = 1444                             -- nobody of the house rolls further than this
 Arrancones.AREA = { 326, 1516, 380, 588 }          -- all of it: x1, x2, z1, z2
 Arrancones.SPLITS = { 65, 400 }                    -- where the time is taken on the way: 60 feet, and half of it
 Arrancones.NOSE = 0.5                              -- a front bumper stands this far behind the line
 Arrancones.HORSE = 3.9                             -- (on horseback the nose counts: this far from the middle of the horse)
 
-Arrancones.LEAST = 3.7                             -- seconds: nothing on wheels is faster than that, whatever one buys for it (a Toro with
-                                                   -- everything and a perfect run: 3.77 on the old 524 studs). Still safe on 800 studs
-                                                   -- (every run is longer now); measure with pace.luau and raise it to just under the
-                                                   -- new best
+Arrancones.LEAST = 4.6                             -- seconds: nothing on wheels is faster than that, whatever one buys for it (a Toro with
+                                                   -- everything and a perfect run: 4.67)
 Arrancones.RULES = "CARS"                          -- of Carrera/Pace
 Arrancones.ROOM = Arrancones.STOP - Arrancones.FINISH
 
@@ -63,7 +63,7 @@ Arrancones.WAIT_MORE = 12      -- the most, while somebody else is on the way to
 Arrancones.HOLD = { 2.9, 4.3 } -- everybody is there: green comes after this long, nobody knows when...
 Arrancones.STEP = 0.5          -- ...but three ambers come before it, this far apart
 Arrancones.EARLY = 0.5         -- gas before green: the red light goes on, and this much is lost
-Arrancones.LIMIT = 40          -- seconds before a car counts as not arrived (a motorcycle with nothing bought needs about 16 on 800 studs)
+Arrancones.LIMIT = 40          -- seconds before a car counts as not arrived (who only holds the gas on a motorcycle needs 20)
 Arrancones.REVENGE = 14        -- seconds the slip with the result stays (REVANCHA)
 Arrancones.PERFECT = 0.15      -- a reaction quicker than this is one to be proud of
 
