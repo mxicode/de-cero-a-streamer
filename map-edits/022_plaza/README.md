@@ -44,6 +44,7 @@ into the church nor up to the banda. Groups: `ColisionVehiculos` (`Caballos`, `S
 ## Donors
 Four **developer products** have to exist in the Creator Hub, named `Cooperacha 10`, `Cooperacha 50`, `Cooperacha 100`, `Cooperacha 500`, with these prices. The game finds them by their name when a server starts and then every ten
 minutes until all four are there: no number to copy, nothing to publish again. Until then a piggy bank answers "Este cochinito abre muy pronto". Our API key may not create them (403), only Eze can, or give the key the permission "developer products".
+In the Creator Hub: Creations, the game, Monetization, Developer Products, Create developer product: name, price, save, four times (https://create.roblox.com/docs/production/monetization/developer-products). Buying costs real Robux, for Eze too.
 - `MissionSystem` counts a purchase once, also when Roblox asks again or the player leaves right away, and keeps `Donated`, `DonWeek`, `DonWeekSum` with the rest of the player.
 - What one gets: the name on the wall, a title over the head (PILAR DE BRONCE from 10, PLATA 50, ORO 100, DIAMANTE 500 Robux in all), a moment of fanfare, confetti and bell that everybody in the plaza sees. **Nothing that makes anybody
   stronger, faster or richer.** The boards say so, too.
