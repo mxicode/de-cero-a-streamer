@@ -63,7 +63,7 @@ With everything the Toro crosses the line at 313 km/h; the parachute and 220 stu
 The rivals are as they were; with the motorcycle they win exactly as often as on the short strip, in the faster cars the first four lose a bit more (`pace.luau people`).
 
 - **The clip** begins with the lights, as before. Only where the slowest in the race would not be at the line within 30 seconds it begins a bit later (`Photo.before`, `record` in the server): at most 29.0 s, the
-  photo finish is always in it.
+  photo finish is always in it. Measured in the cloud (`strip.luau WHAT=ride`): 23.1 s for a good race on the motorcycle, 27.0 s for one that only holds the gas.
 - **Times count per length**: one's best time and the list of the week start anew on the long strip (`times["800"]`, the list `s<week>_800`). The old ones stay saved (`best`), and everybody keeps the rivals they have beaten.
 - Cars faster than their gearbox: `chooseGear` in `Physics` puts the next gear in at once, only in a race. Everything else drives exactly as in 204 (eleven tests, the same to the last line).
 
