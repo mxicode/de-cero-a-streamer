@@ -81,6 +81,7 @@ local function out(m)
 	end
 	return false
 end
+local remote = ReplicatedStorage:WaitForChild("PlazaRemote", 60)
 local hinted = setmetatable({}, { __mode = "k" })
 local function hint(player, text)
 	if player and os.clock() - (hinted[player] or -100) > 60 then
@@ -97,7 +98,11 @@ task.spawn(function()
 				if m:GetAttribute("VehicleKey") == "Caballo" then
 					if slow and math.abs(at.X - Plaza.CHURCH.x) < 12 and math.abs(at.Z - Plaza.CHURCH.z) < 12 then hint(driverOf(m), "A la iglesia se entra a pie. Deja tu caballo aquí afuera.") end
 				elseif Plaza.inside(at.X, at.Z, -7) and at.Y < 100 then
-					if out(m) then hint(driverOf(m), "En la plaza no entran motores.") end
+					local who = driverOf(m)
+					if out(m) then
+						hint(who, "En la plaza no entran motores.")
+						if who and remote then remote:FireClient(who, "fuera", { i = who.UserId }) end
+					end
 				elseif slow and Plaza.inside(at.X, at.Z, 12) then
 					hint(driverOf(m), "La plaza es para caminar y para los caballos. Estaciónate y entra a pie.")
 				end
@@ -152,7 +157,6 @@ end
 ---------------------------------------------------------------------
 -- A candle, a coin. (Every phone draws them itself: src/client/Plaza)
 ---------------------------------------------------------------------
-local remote = ReplicatedStorage:WaitForChild("PlazaRemote", 60)
 local rest = { vela = setmetatable({}, { __mode = "k" }), moneda = setmetatable({}, { __mode = "k" }) }
 local function act(what, every, player, cost)
 	local last = rest[what]

@@ -9,7 +9,7 @@ for what in ${*:-letters clips guardar sizes flames numbers shops stores plaza b
     places) for i in 1 2 3 4 5 6 7 8 9 10 11 12; do echo "$what $i/12"; done;;
     clips) for i in 1 2 3 4; do echo "$what $i/4"; done;;
     guardar) for i in 1 2 3 4 5; do echo "$what $i/5"; done;;
-    fingers|flames|carril|arrancones|plaza) for i in 1 2 3 4 5; do echo "$what $i/5"; done;;
+    fingers|flames|carril|arrancones|plaza|chat) for i in 1 2 3 4 5; do echo "$what $i/5"; done;;
     *) echo "$what 1/1";;
   esac
 done | xargs -P 4 -L 1 bash -c 'f=$OUT/$0-${1%/*}.txt; timeout 100 "$LUNE" run map-edits/driving-tests/screen/check.luau "$PWD" "$0" "$1" > "$f" 2>&1; echo "exit $?" >> "$f"'

@@ -126,6 +126,51 @@ function PlazaTest.check(t)
 	t.errors()
 	end
 
+	-- what the chat and the banners say: a donation, a prize, a coin, a car that was sent away
+	for _, name in { "iphone16pro", "iphone16pro-portrait", "android-small", "android-small-portrait", "pc" } do
+		if not t.mine() then continue end
+		t.where("what the chat says on " .. name)
+		local s = Stage.new(t.root, Stage.device(name))
+		s:hud("StreamHUDv2", "HUD menu", "mission hud")
+		PlazaTest.start(s, PlazaTest.FULL)
+		Gui.run(20)
+		local hud = s.playerGui.StreamHUD
+		local function banner(text) -- on the screen now, all of it
+			for _, o in hud:GetDescendants() do
+				if o:IsA("TextLabel") and string.find(o.Text, text, 1, true) and Gui.shown(o) and o.Parent == hud then
+					ok(Gui.fits(o), "no room for the banner \"" .. o.Text .. "\"")
+					return true
+				end
+			end
+			return false
+		end
+		local function said(text) for _, o in t.chat(hud):GetChildren() do if o:IsA("TextLabel") and string.find(o.Text, text, 1, true) then return true end end return false end
+		local function quiet() Gui.run(6) end
+		local remote = s.game:GetService("ReplicatedStorage").PlazaRemote
+		remote:FireAllClients("dono", { i = 4, n = NAMES[#NAMES], r = 500, t = 500 }) Gui.run(0.6)
+		ok(banner("cooperó con"), "no banner when somebody gives") ok(said("cooperó con 500 Robux"), "the chat does not say it")
+		quiet()
+		-- (the whole way, as if Roblox had just been paid)
+		local buy = s.services.MarketplaceService.ProcessReceipt
+		local answer
+		Gui.task.spawn(function() answer = buy({ PlayerId = s.player.UserId, ProductId = 503, PurchaseId = "compra-1" }) end) Gui.run(0.6)
+		ok(tostring(answer) == "Enum.ProductPurchaseDecision.PurchaseGranted", "the purchase is not confirmed: " .. tostring(answer))
+		ok(banner("GRACIAS POR COOPERAR") and banner("Ya eres PILAR DE ORO"), "no thanks for what I gave")
+		ok(said("Tester77 cooperó con 100 Robux"), "the chat does not say what I gave")
+		ok(s.player:GetAttribute("Donado") == 160, "what I gave in all: " .. tostring(s.player:GetAttribute("Donado")))
+		Gui.task.spawn(function() answer = buy({ PlayerId = s.player.UserId, ProductId = 503, PurchaseId = "compra-1" }) end) Gui.run(0.6)
+		ok(s.player:GetAttribute("Donado") == 160, "the same purchase counted twice")
+		quiet()
+		for _, l in { "carreras", "clips", "horas" } do
+			remote:FireClient(s.player, "premio", { lista = l, lugar = 10, feria = 2500, titulo = "ESTRELLA DEL EN VIVO" }) Gui.run(0.6)
+			ok(banner("TOP DE LA SEMANA"), "no banner for the prize") ok(said("Lugar 10 en") and said("ESTRELLA DEL EN VIVO"), "the chat does not say what I won")
+			quiet()
+		end
+		for _, kind in { "moneda", "vela", "fuera" } do remote:FireAllClients(kind, { i = 777 }) remote:FireAllClients(kind, { i = 5 }) quiet() end
+		remote:FireAllClients("premio", { lista = "nada", lugar = 1 }) remote:FireAllClients("dono") remote:FireAllClients("nada", {}) Gui.run(1)
+		t.errors()
+	end
+
 	-- whoever drives goes on steering, whatever the phone and whichever hand steers
 	for _, d in Stage.DEVICES do
 		if d.mouse then continue end
