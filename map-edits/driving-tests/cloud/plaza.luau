@@ -322,7 +322,7 @@ elseif WHAT == "walk" then
 		{ "the flag", V(Plaza.FLAG.x, y, Plaza.FLAG.z - 6) }, { "the horses", V(770, y, 231) }, { "the malecon", V(832, 0.4, 200) }, { "the deck over the sand", V(870, 1, 172) },
 		{ "the parking", V(824, 0.4, 60) }, { "the podium", V(757, y, 99) }, { "the gym", V(590, 0.6, -50) }, { "the street", V(545, 0.6, 172) },
 	}
-	for _, c in Plaza.DONORS.pigs do table.insert(GOALS, { "the piggy bank of " .. c.robux, V(c.x + 0.62 * c.size + 3, y, c.z) }) end
+	for _, c in Plaza.DONORS.pigs do table.insert(GOALS, { "the piggy bank of " .. c.robux, V(c.x - math.sin(c.turn) * (0.62 * c.size + 3), y, c.z - math.cos(c.turn) * (0.62 * c.size + 3)) }) end
 	for _, p in C:GetTagged("Comida") do
 		if Plaza.inside(p.Position.X, p.Position.Z) then table.insert(GOALS, { "the cart " .. p:GetAttribute("Menu"), (p.CFrame * CFrame.new(0, 0, -3)).Position * V(1, 0, 1) + V(0, y, 0) }) end
 	end

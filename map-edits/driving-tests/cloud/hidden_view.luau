@@ -30,6 +30,11 @@ local STREETS = {
 	{ "Av. Centro S", 482, 538, -404, -44 }, { "Av. Estadio N", 642, 698, 44, 252 }, { "Av. Estadio S", 642, 698, -534, -44 }, { "Boulevard", 50, 800, -44, 44 },
 	{ "Calle Malecon", 204, 788, -222, -166 }, { "Calle Colonia", 278, 482, 174, 218 },
 }
+if map:GetAttribute("PlazaMochis") then -- edit 022: the plaza stands where the dunes hid the strip from the north
+	for x = 546, 738, 64 do table.insert(STREETS, { "Plaza", x, x + 64, 52, 352 }) end
+	table.insert(STREETS, { "Malecon", 800, 848, -200, 352 })
+	table.insert(STREETS, { "Beach", 848, 904, -200, 312 })
+end
 local params = RaycastParams.new()
 params.IgnoreWater = true
 -- glass, light beams and invisible walls do not hide anything

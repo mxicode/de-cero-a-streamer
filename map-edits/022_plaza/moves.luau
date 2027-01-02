@@ -89,5 +89,14 @@ return function(X)
 	spawn.Size = V3(12, 0.3, 12)
 	spawn.CFrame = CF(670, 0.64 - 0.15, 64, -1, 0, 0, 0, 1, 0, 0, 0, -1)
 	spawn.Transparency = 1 -- the floor of the plaza is there
+
+	-- The drag strip stays hidden (edit 015): over the off-road bridge, between the two rocks, the dunes hid the heads of two light
+	-- towers of the strip. Without the dunes one saw them from four streets; 11 studs shorter they stand behind the bridge
+	-- (driving-tests/cloud/hidden_view.luau). What is left over goes into the ground.
+	local short = 0
+	for _, p in K.find("LosMochis_v4/10_Arrancones/Arrancones_Vivos/Tramo_Playa/Lamparas"):GetDescendants() do
+		if p:IsA("BasePart") and p.CFrame.Position.Z > 505 and p.CFrame.Position.X < 1100 then K.shift(p, 0, -11, 0) short += 1 end
+	end
+	assert(short == 22, "the light towers behind the bridge look different: " .. short)
 	print(string.format("moved: gym %d + %d parts, rental %d", n, more, m))
 end

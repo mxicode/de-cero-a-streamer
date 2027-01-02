@@ -41,6 +41,8 @@ Roblox needed, and uses the real physics module, so a change can be checked in s
     lune run strip_server.luau          # the server of the drag races with made-up drivers: alone, four at once, slow connections, people who leave
                                         # or cheat, a broken store; `crowd 30 4` = half an hour of them doing anything
     lune run race_server.luau           # the same for the horse races
+    lune run top_server.luau            # the plaza's lists of the week, prizes, titles and donations over weeks of made-up players, with a store
+                                        # that fails now and then and servers that close: everything counts once, everybody is paid once
     lune run house.luau                 # how the rival of the house drives up and runs, lamps, La Chispa, songs
     lune run photo.luau                 # the photo finish from the sky: is the first in the picture the first in the result, does everybody fit?
     lune run clear_way.luau place.rbxl  # does anybody or anything stand where the rivals and the players drive at the strip? (a download)
@@ -77,6 +79,7 @@ stand-in) and works out where everything lands, so it can be checked and seen wi
 | `carril` | the horse races (`races.luau`): bar, big letters and card on every device with every option, also while a mission says something: never on the chat, the buttons or the gauges; REVANCHA, closing, the curtain; hints, donations and a new level wait or make room; the marks for ARRE; the picture from the sky (pedals and gauges away, steering and chat there) |
 | `arrancones` | the drag races (`strip.luau`): the same for the strip, and the lights on the screen, smoke, red light, perfect start, the slip with every kind of result, watching from the stands, a horse there; both races' scripts at once |
 | `chat` | ten minutes of chat on the horse, the motorcycle, a truck, a rental, a chair, on foot and at the horse track: the chat talks about what you ride and where you are, and about nothing else |
+| `plaza` | the plaza of Los Mochis with the game's own servers (`plaza.luau`): TOP in the MENÚ and its window on every device, also while driving; the boards on the walls; a purchase at a piggy bank from the button to the wall, the title over the head and the chat; prize of the week; before the products exist; the chat about the place one stays at |
 | `billar` | the pool tables (`billar.luau`): whole games by touch against the house and between two players, leaving in the middle, a shot that was made up, what the others around see, every screen on every device |
 | `sizes` | the plan alone on thousands of screen sizes, held either way, with every option: no overlaps, nothing squeezed |
 
@@ -110,7 +113,7 @@ cars push each other, how it feels) has to be tried in the game.
 | `wide_streets.luau` | the wide streets (map edit 014): every lane of every street both ways, free and flat? (`WHAT=lanes`), and how fast every corner goes on the best line, both ways (`WHAT=corners`, `ALL=1` lists each one). `ONLY=Boulevard,Main` picks streets, `CARS=OldPickup` another vehicle. "Beside the palms" = the median leaves half of the boulevard; "short street" = the street ends soon, so the bend is as wide as it allows |
 | `hidden_track.luau` | the clandestine drag strip behind its rock (map edit 015): in through the gap and the arch, the return lane with its bend, the turn back into the lanes, out to the city, and braking late (`CARS=Toro,Moto SPEED=110`) |
 | `rock_ends.luau` | the two streets that end at the rock (map edit 015): who brakes 120 studs before stops in time, and what happens to who does not brake (`CARS=Toro,OldPickup`) |
-| `hidden_view.luau` | from how many places on the streets the strip can be seen, and which parts of it. Runs by itself, without `pack.py`, on any version: `luau_run.sh <place> <version> hidden_view.luau` |
+| `hidden_view.luau` | from how many places on the streets the strip can be seen, and which parts of it. Runs by itself, without `pack.py`, on any version: `luau_run.sh <place> <version> hidden_view.luau`. Since the plaza (edit 022) also from there, the malecón and the beach |
 | `climb.luau` | every vehicle over the mountains: the Cerro from twelve sides, the sierra from the front and from behind, the dunes, or any line (`CARS=RazerXP HILL=Sierra`, `LINE=232,225,160,225`, `UP=full` = with every upgrade; all options are at the top of the file). `PROPS=1` leaves cactuses and lamp posts as they are in the place. Known: from 180 it meets the river railing, from 270 a building, and on the way down from 60 a post and from 120 a building; the sierra at x -380 a pool (with the wide streets the big fountain stands 40 further west: -440 to -390), at -300 and -260 a fence and the stands, at -100 posts; the dunes at 264 a trailer, at 282 tires, at 298 a sign. One way that worked before and does not now says little (a stone more or less at the start is enough): count over a grid of 20 to 40 ways on both versions |
 | `phone.luau` | fingers on a phone (`TOUCH=1 CAR=Pony`): pedals, the button that slides to steer (also with the choices Eze had saved when it was gone), sliding onto DERRAPE and NITRO, looking around, extras, BAJAR, and the window CONTROLES up to what the server keeps (a made-up store; tests never touch saved data) |
 | `screens.luau` | the real engine builds the other screens (`TOUCH=1`): stream panel, clips from recording to saving and closing, the big CLIP with all its looks, whether the letters of both fit as Roblox measures them, MENÚ, vehicle picker, missions |
@@ -129,6 +132,7 @@ cars push each other, how it feels) has to be tried in the game.
 | `walls.luau` | into a wall, low walls, a slanted wall and a pole at full speed (`CARS=Caballo,Moto`): how far it is thrown back and how soon it stands again. Shows a model with its weight too high |
 | `garage.luau` | puts garage upgrades on a vehicle with the garage's own code and returns the vehicle as a file, to look at it outside Roblox (how to: top of the file) |
 | `stores.luau` (on its own) | the stores of map edit 016: everything the scripts look for is there, every counter, machine, table and job spot gets its button, Roblox's own path finder walks to each one from the street, the pool tables are what `Stores/Pool` thinks they are, and how long the server works on a shot |
+| `plaza.luau` | the plaza of Los Mochis (map edit 022): every vehicle at full speed and nitro against every side of it (`WHAT=walls CARS=Toro,Moto`), the horse through it (`horse`), what stands inside all the same, MOTO and CABALLO called inside, the rentals at the river (`guard`), on foot to everything, seats free (`walk`), piggy banks, candle, coin, podium (`do`), what every phone draws by itself (`phone`) |
 | `inplace.luau` (on its own) | the scripts inside a saved version of the place: every module loads, every vehicle gets prepared, no loose parts |
 | `recordings.luau` (on its own) | may the game play its recordings? Roblox's engine loads every one named in the modules and says why it refuses one; made-up ones have to be refused |
 | `rig_check.luau` (with `bundle.py`) | that putting wheels and arms on joints moves nothing |
@@ -138,7 +142,8 @@ cars push each other, how it feels) has to be tried in the game.
 The tests run on the map with wide streets and on the one before it (versions up to 187): `World.WIDE` says which one it is,
 `World.at("strip", x, z)` where a place of the old map is on this one (places: strip, dunes, cerro, sierra, speedway, jump,
 burnout, street). Coordinates in this file are those of the old map. They know both lengths of the drag strip, too (edit 021): `World.EAST` =
-how much further east its end is (0 or 316), `World.LINE` = its finish line (0 or 276).
+how much further east its end is (0 or 316), `World.LINE` = its finish line (0 or 276). And whether the plaza stands (edit 022): `World.PLAZA`; then the
+dunes are the ones at the river, El Ingenio is gone.
 
 Vehicle names: `Toro Pony Resortera OldPickup MamalonaUsada RazerXP Moto Caballo Renta_Razer Renta_Canam Renta_Arenero
 Renta_Cuatrimoto`. Give each run two vehicles at most (it has to finish in about a minute) and start at most five runs

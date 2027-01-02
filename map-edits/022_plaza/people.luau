@@ -129,8 +129,8 @@ return function(X)
 	end
 
 	-- at the wall of the donors: who tells what it is about, who reads the names. In front of the boards of the week too
-	stand("Cooperacha", at(595.6, 94.8, 640, 92), one({ head = "Abuela", body = "M", ella = 1, hat = false, role = "mostrador", legs = "Firme", shirt = rgb(214, 90, 120), hold = false }))
-	for _, q in { { 597, 84, 572, 84 }, { 597.5, 108, 572, 110 } } do stand("Lee", at(table.unpack(q)), one({ role = "mira", hold = maybe(0.4) or false })) end
+	stand("Cooperacha", at(599, 105.6, 640, 100), one({ head = "Abuela", body = "M", ella = 1, hat = false, role = "mostrador", legs = "Firme", shirt = rgb(214, 90, 120), hold = false }))
+	for _, q in { { 583.4, 92.4, 572, 88.5 }, { 582.8, 105.6, 572, 109 } } do stand("Lee", at(table.unpack(q)), one({ role = "mira", hold = maybe(0.4) or false })) end
 	for _, q in { { 752, 86.5, 784, 84 }, { 748, 99, 784, 99 }, { 748.6, 102, 784, 102 }, { 752, 113, 784, 115 } } do stand("Lee", at(table.unpack(q)), one({ role = "mira", hold = maybe(0.4) or false })) end
 
 	-- the market: behind the counters and in front of them

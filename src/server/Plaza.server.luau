@@ -143,8 +143,9 @@ end
 local ROBUX = utf8.char(0xE002) -- (Roblox's own letter for it)
 local asked = setmetatable({}, { __mode = "k" })
 for _, c in ipairs(Plaza.DONORS.pigs) do
-	local q, p = prompt(Vector3.new(c.x + 0.62 * c.size, Plaza.FLOOR + 3.2, c.z), "Cochinito" .. c.robux, "Cochinito de " .. c.robux, "Cooperar con " .. c.robux .. " Robux", 7 + 0.5 * c.size, 0.25)
-	over(p, Vector3.new(-0.62 * c.size, c.size * 1.36 - 1.8, 0), 1.9 + 0.5 * c.size, 0.9 + 0.2 * c.size, ROBUX .. " " .. c.robux, Color3.fromRGB(255, 224, 120))
+	local nose = Vector3.new(-math.sin(c.turn), 0, -math.cos(c.turn)) * 0.62 * c.size -- (the button is in front of its nose)
+	local q, p = prompt(Vector3.new(c.x, Plaza.FLOOR + 3.2, c.z) + nose, "Cochinito" .. c.robux, "Cochinito de " .. c.robux, "Cooperar con " .. c.robux .. " Robux", 7 + 0.5 * c.size, 0.25)
+	over(p, Vector3.new(0, c.size * 1.36 - 1.8, 0) - nose, 1.9 + 0.5 * c.size, 0.9 + 0.2 * c.size, ROBUX .. " " .. c.robux, Color3.fromRGB(255, 224, 120))
 	q.Triggered:Connect(function(player)
 		if os.clock() - (asked[player] or -10) < 1.5 then return end
 		asked[player] = os.clock()

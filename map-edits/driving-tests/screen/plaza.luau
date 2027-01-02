@@ -63,7 +63,7 @@ function PlazaTest.board(s, what, w, h)
 	return gui, b
 end
 
-PlazaTest.STATES = { top = "carreras", topclips = "clips", tophoras = "horas", topdona = "dona", topnada = "carreras", tablero = true, tableronada = true, muro = true, muronada = true }
+PlazaTest.STATES = { top = "carreras", topclips = "clips", tophoras = "horas", topdona = "dona", topnada = "carreras", tablero = "carreras", tableroclips = "clips", tablerohoras = "horas", tableronada = "carreras", muro = "siempre", murosemana = "semana", muronada = "siempre" }
 function PlazaTest.look(s, state)
 	local empty = string.sub(state, -4) == "nada"
 	PlazaTest.start(s, empty and {} or PlazaTest.FULL, not empty and { semana = week(s), carreras = 1, clips = 88, horas = 5400 } or nil)
@@ -71,8 +71,8 @@ function PlazaTest.look(s, state)
 	if string.sub(state, 1, 3) == "top" then
 		local w = PlazaTest.open(s)
 		s:tapOn(w.Panel.Cuerpo["Pestana_" .. PlazaTest.STATES[state]])
-	elseif string.sub(state, 1, 7) == "tablero" then PlazaTest.board(s, "carreras", 770, 590)
-	else PlazaTest.board(s, "siempre", 1005, 560) end
+	elseif string.sub(state, 1, 7) == "tablero" then PlazaTest.board(s, PlazaTest.STATES[state], 770, 590)
+	else PlazaTest.board(s, PlazaTest.STATES[state], 1005, 560) end
 	s.Gui.run(0.3)
 end
 

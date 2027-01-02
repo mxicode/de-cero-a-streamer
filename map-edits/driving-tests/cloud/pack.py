@@ -34,9 +34,9 @@ if "src/server/Plaza.server.luau" in tests[1]: # the plaza of Los Mochis (plaza.
 out = ["--!optimize 1", "local SRC = {"]
 for f in files:
     text = open(f, encoding="utf-8").read()
-    if text.startswith("--[["): # the long comment at the top stays at home (the lines keep their numbers)
+    if text.startswith("--[["): # of the long comment at the top only its first line goes along: name and version (the lines keep their numbers)
         end = text.index("]]") + 2
-        text = "\n" * text.count("\n", 0, end) + text[end:]
+        text = "--[[" + text[4:end - 2].strip().split("\n")[0] + "]]" + "\n" * text.count("\n", 0, end) + text[end:]
     level = 4
     while "]" + "=" * level + "]" in text: level += 1
     eq = "=" * level
