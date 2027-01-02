@@ -1,4 +1,4 @@
--- A drag race without the game: the line takes the vehicle, the lights come, it runs 524 studs and slows down behind the line
+-- A drag race without the game: the line takes the vehicle, the lights come, it runs 800 studs and slows down behind the line
 -- (src/shared/Arranque/Run.luau with the numbers of src/shared/Arrancones.luau and the rules of src/shared/Carrera/Pace.luau).
 -- The vehicle here is a dot with a speed.
 --   lune run run.luau                     -> what happened and "RESULT: OK"
@@ -128,7 +128,7 @@ for _, fps in { 30, 60, 120 } do
 	for _, e in r.log do if e[1] == "cambio" then n += 1 all = all and e[2] == "perfecto" and e[4] == n end end
 	check(n == 6 and all, fps .. " fps: " .. n .. " changes, all perfect")
 	check(r.run.race == nil and r.run.mode == "libre", fps .. " fps: and the pedals are mine again")
-	check(r.vehicle.chassis.CFrame.X < 1130, string.format("%d fps: slow again at x = %.0f", fps, r.vehicle.chassis.CFrame.X))
+	check(r.vehicle.chassis.CFrame.X < A.FINISH + 150, string.format("%d fps: slow again at x = %.0f", fps, r.vehicle.chassis.CFrame.X))
 end
 
 print("the photo finish from the sky: it brakes until it stands, and waits for the end of the picture")
@@ -143,7 +143,7 @@ do
 		return over(nil, nil, log)
 	end })
 	check(freed and freed > 4.49 and freed < 4.6, string.format("the gas stays down all the time: mine again after %.2f s", freed or -1))
-	check(r.vehicle.v < 0.01 and r.vehicle.chassis.CFrame.X < 1050, string.format("it stands at x = %.0f", r.vehicle.chassis.CFrame.X))
+	check(r.vehicle.v < 0.01 and r.vehicle.chassis.CFrame.X < A.FINISH + 70, string.format("it stands at x = %.0f", r.vehicle.chassis.CFrame.X))
 end
 
 print("the time does not depend on how fast the phone is")
@@ -294,7 +294,7 @@ end
 
 print("put on the line from somewhere else, things that go wrong")
 do
-	local run, h = Run.new(), vehicle(1100, 470)
+	local run, h = Run.new(), vehicle(A.FINISH + 120, 470)
 	local gate = { s = "libre", t = 0, c = { 0, 0, 7, 0 } }
 	run:put(3)
 	run:frame(1 / 60, h, input(1), 10, gate, 7)

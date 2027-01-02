@@ -29,11 +29,18 @@ Photo.Wait = 0.5        -- and this much more, if somebody else's official time 
 Photo.Slow = 1.5        -- seconds of slow motion
 Photo.Close = 1.0       -- seconds nobody says who won, when it was so close that one has to look twice
 Photo.Hold = 1.9        -- seconds the picture stands with the names and the times
+Photo.Clip = 30         -- seconds: Roblox ends every clip there
 Photo.FOV = 50          -- degrees, from the top to the bottom of the screen
 Photo.Tilt = rad(25)    -- it looks this far to the side instead of straight down: one sees the cars, not only their roofs
 local LEAST, MOST = 3.4, 12     -- pixels per stud
 local NAME = 104        -- pixels: the name behind a tail
 local LATE = 0.5        -- seconds it may guess ahead
+
+-- The clip of a race has to hold all of it, the picture at the end too. How many seconds before somebody's own green light does it
+-- begin? slowest = seconds from the gas to the line for somebody who only holds the gas (Pace.lazy). One second to get going, one to spare
+function Photo.before(slowest)
+	return clamp(Photo.Clip - 2 - slowest - (Photo.Drive + Photo.Wait + Photo.Slow + Photo.Close + Photo.Hold), 1.8, 5)
+end
 
 ---------------------------------------------------------------------
 -- Somebody's way

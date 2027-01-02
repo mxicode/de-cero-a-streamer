@@ -44,7 +44,8 @@ Before, a rival had a fixed time and one only held the gas: a Toro with nothing 
 - After the race the card says in big letters where it was lost ("PERDISTE 0.31 EN CAMBIOS") and what helps.
 - The list of rivals starts anew for everybody, and first wins pay again: the old ones were won under other rules. Money, vehicles and best times stay.
 
-Perfect runs, seconds from the gas to the line (`driving-tests/pace.luau vehicles`; the same in the real engine: `cloud/strip.luau WHAT=times`, `cloud/races.luau WHAT=times`):
+Perfect runs, seconds from the gas to the line (`driving-tests/pace.luau vehicles`; the same in the real engine: `cloud/strip.luau WHAT=times`, `cloud/races.luau WHAT=times`). On the strip of
+524 studs, as it was until version 204; on the one of 800: `../021_longer_strip/README.md`. The horse track has not changed.
 
 | | nothing bought | engine 1, turbo 1, nitro 2 | engine 2, turbo 1, nitro 3 | everything, Chuy's too |
 |---|---|---|---|---|

@@ -4,11 +4,12 @@
     local screen = Screen.new(playerGui, { again = f, close = f }, style)     style = one of Shared/Arranque/Slip (STYLE the cars, CABALLOS the
                                 horses): hud, curtain = the names of its two ScreenGuis, road = the color of the way, lines = marks on it
                                 (0..1), cloth = the color of each lane, seconds = how long the card stays, good = how close to the beat is
-                                still good (seconds), body = what stands in the middle of the card
+                                still good (seconds), body = what stands in the middle of the card, blue = the word of a blue mark
     screen:bar(info)            the race: info = { time, place, of, marks = { { lane, part = 0..1, me }, ... },
                                 zone = { from, to } = here the nitro belongs (blue), nil = not any more }, nil = gone
     screen:pulse(call)          right under it: two marks run to the middle and meet when it is time for CAMBIO (ARRE). call = Lead.race
-                                (due, after: seconds until the next two), nil = gone
+                                (due, after: seconds until the next two; blue: this one is for NITRO, ESPUELAS, and good for both),
+                                nil = gone
     screen:verdict(word, color) what the last press was worth, for a moment
     screen:say(text, sub, color, seconds)     big letters under it (nil seconds = until the next ones; nil text = gone)
     screen:lights(info)         the start lights, where the race will be: info = { ambers = 0..3, green, red }, nil = gone
@@ -316,10 +317,19 @@ end
 function Screen:pulse(call)
 	if self.pulso.Visible ~= (call ~= nil) then
 		self.pulso.Visible = call ~= nil
-		if not call then self.word2.Visible = false end
+		if not call then self.word2.Visible, self.told = false, nil end
 		self:stand()
 	end
 	if not call then return end
+	-- blue = the other button. Its word stands where the last press gets its verdict, as soon as that is gone
+	local blue = call.blue == true
+	if self.blue ~= blue then
+		self.blue = blue
+		self.good.BackgroundColor3, self.perfect.BackgroundColor3 = blue and Ui.BLUE or GREEN, blue and Ui.WHITE or GOLD
+	end
+	if blue and not self.word2.Visible then
+		self.word2.Text, self.word2.TextColor3, self.word2.Visible, self.told = self.style.blue, Ui.BLUE, true, "blue"
+	elseif not blue and self.told == "blue" then self.word2.Visible, self.told = false, nil end
 	local w, y = self.sky and math.floor(self.sky.w) or 300, self.ph / 2
 	local late = call.due ~= nil and call.due < -Pace.PERFECT
 	for i, m in ipairs(self.hands) do
@@ -328,7 +338,7 @@ function Screen:pulse(call)
 		if m.Visible ~= on then m.Visible = on end
 		if on then
 			m.Position = UDim2.fromOffset(w / 2 + (i % 2 == 0 and 1 or -1) * math.abs(due) * self.run, y)
-			if i <= 2 then m.BackgroundColor3 = late and RED or Ui.WHITE end
+			if i <= 2 then m.BackgroundColor3 = late and RED or blue and Ui.BLUE or Ui.WHITE end
 		end
 	end
 	local shine = (call.glow or 0) > 0.95 and 0 or 0.35
@@ -339,8 +349,8 @@ local verdicts = 0
 function Screen:verdict(word, color)
 	verdicts += 1
 	local my = verdicts
-	self.word2.Text, self.word2.TextColor3, self.word2.Visible = word, color or GOLD, self.pulso.Visible
-	task.delay(0.55, function() if verdicts == my then self.word2.Visible = false end end)
+	self.word2.Text, self.word2.TextColor3, self.word2.Visible, self.told = word, color or GOLD, self.pulso.Visible, nil
+	task.delay(0.55, function() if verdicts == my and self.told == nil then self.word2.Visible = false end end)
 end
 
 function Screen:lights(info)

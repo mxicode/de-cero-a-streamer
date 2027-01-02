@@ -11,7 +11,8 @@ World.strip()
 local Chute, Others = require(World.Vehicle.Chute), require(World.Vehicle.Others)
 local other = World.fakePlayer("Otro", 888) -- somebody who watches
 table.insert(MOCK.Players.list, other)
-local SX, SZ = World.at("strip", 0, 0) -- (the numbers here are those of the strip before it moved)
+local SX, SZ = World.at("strip", 0, 0) -- (the numbers here are those of the strip before it moved and before it got longer)
+SX += World.LINE
 other.Character:PivotTo(CFrame.new(900 + SX, 6, 440 + SZ))
 other.viewer = World.Signal()
 local viewer = Others.new(nil)
@@ -59,7 +60,7 @@ end
 print(string.format("== %s: opens above %d km/h, down to %d at x %d", kind, Chute.Speed, Chute.Slow, Chute.To))
 local LINE = 860 + SX - reach -- where the chassis is when the nose crosses META
 local HOLD = 871 -- the speed is kept up to there, also by those that can't go that fast by themselves
-for _, case in { { 153, "gas" }, { 205, "nitro" }, { 205, "none" }, { 240, "brake" }, { 285, "nitro" }, { 285, "brake" }, { 315, "nitro" } } do
+for _, case in { { 153, "gas" }, { 205, "nitro" }, { 205, "none" }, { 240, "brake" }, { 285, "nitro" }, { 285, "brake" }, { 315, "nitro" }, { 322, "nitro" }, { 322, "brake" } } do
 	local speed, how = case[1], case[2]
 	if speed > model:GetAttribute("MaxSpeed") * model:GetAttribute("NitroPower") * 1.04 then continue end -- (this one never gets that fast)
 	local chute, before, heard = client.chute(), client.chute().opened, #MOCK.sent

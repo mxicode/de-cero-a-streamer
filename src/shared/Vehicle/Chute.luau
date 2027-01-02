@@ -10,7 +10,7 @@
     chute.tail                        the middle of the parachute while it is out, seen from the chassis (for the camera)
     chute:destroy()
 
-  Behind META there are 180 studs of asphalt, then sand and a net. With a strong nitro a car gets there at 200 to 280 km/h,
+  Behind META there are 220 studs of asphalt, then sand and a net. With a strong nitro a car gets there at 200 to 315 km/h,
   and no brakes can stop it in that room. Real drag racing has the same problem, and this is its answer: over a certain
   speed a parachute opens behind the car. Here it opens by itself and lets go when the car is slow enough for the turn to
   the return lane. Nothing is sent to other players: every device sees the same car cross the same line and opens the same
@@ -22,11 +22,11 @@ local Workspace = game:GetService("Workspace")
 local Chute = {}
 Chute.__index = Chute
 
--- The strip runs toward +X (FINISH_X = 980 and LANES in ArranconesCarrera). It opens a little behind the line, so it takes
--- nothing off the speed that is measured there
-local FROM, LAST, SIDE_A, SIDE_B = 992, 1100, 440, 504
+-- The strip runs toward +X (FINISH = 1256 in Shared/Arrancones). It opens a little behind the line, so it takes nothing off the
+-- speed that is measured there
+local FROM, LAST, SIDE_A, SIDE_B = 1268, 1416, 440, 504
 local SPEED = 150              -- faster than this it opens; anybody slower has room to brake
-local SLOW, TO = 55, 1132      -- by x = TO the vehicle is down to this speed, however fast it came
+local SLOW, TO = 55, 1448      -- by x = TO the vehicle is down to this speed, however fast it came
 local MOST = 420               -- studs/s2
 Chute.Speed, Chute.Slow, Chute.To = SPEED, SLOW, TO
 

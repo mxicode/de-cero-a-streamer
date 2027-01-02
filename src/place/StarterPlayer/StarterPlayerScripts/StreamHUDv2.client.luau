@@ -1,5 +1,5 @@
 --[[
-  DE CERO A STREAMER - Stream HUD (LocalScript) v2.12  -  LIVE CHAT THAT FEELS REAL
+  DE CERO A STREAMER - Stream HUD (LocalScript) v2.13  -  LIVE CHAT THAT FEELS REAL
   WHERE IT GOES: StarterPlayer > StarterPlayerScripts, replace the "StreamHUD" LocalScript with this.
   Talks to the Streaming server Script (ReplicatedStorage > StreamRemote).
 
@@ -18,6 +18,7 @@
    💬                   chat on/off
    —                    shrink the stream panel to a small pill
 
+  v2.13: the chat knows how long the drag strip is now.
   v2.12: GUARDAR opens the phone's own window at the tap, exactly like COMPARTIR, and never turns to Roblox's gallery by
         itself any more. AUTO-GUARDAR: who says yes once gets that window by itself after every clip, never while driving,
         in a race, a mission or a game. The server remembers the choice (attributes StreamClips, StreamFotos). The card with
@@ -508,7 +509,7 @@ local LINES = {
 -- where things are (rough boxes: x1, x2, z1, z2 in studs). Tune these if a comment fires in the wrong place.
 local PLACES = {
 	{ "aduana", 70, 170, -74, 74 },
-	{ "arrancones", 410, 1170, 428, 526 }, { "arrancones", 326, 470, 526, 580 }, -- (the strip, and where the cars of the house stand)
+	{ "arrancones", 410, 1486, 428, 526 }, { "arrancones", 326, 470, 526, 580 }, -- (the strip, and where the cars of the house stand)
 	{ "carril", 80, 290, 440, 590 }, { "carril", 52, 902, 590, 760 },
 	{ "cancha", 300, 470, 253, 348 },
 	{ "iglesia", 550, 630, 139, 204 },
@@ -1298,7 +1299,8 @@ while true do
 			end
 		else
 			-- (whoever has never raced hears where it goes on)
-			local horses, cars = player:GetAttribute("CarrilMejor") == nil, player:GetAttribute("ArranconesMejor") == nil
+			local horses = player:GetAttribute("CarrilMejor") == nil
+			local cars = player:GetAttribute("ArranconesMejor") == nil and (player:GetAttribute("ArranconesVencidos") or "") == ""
 			say(ride == "troca" and math.random() < 0.08 and "tutroca" or ride == "caballo" and horses and place ~= "carril" and math.random() < 0.1 and "rumor"
 				or (ride == "troca" or ride == "moto") and cars and place ~= "arrancones" and math.random() < 0.06 and "rumorpista" or "general")
 		end

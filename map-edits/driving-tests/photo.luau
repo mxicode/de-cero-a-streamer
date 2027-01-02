@@ -152,5 +152,21 @@ check(sees == 56, sees .. " pictures worked out")
 -- how long all of it takes: from my nose on the line to the card, and the clip (at most 30 s)
 local all = Photo.Drive + Photo.Wait + Photo.Slow + Photo.Close + Photo.Hold
 check(all < 6, string.format("from my nose on the line to the card %.1f s at the most", all))
+-- even with the slowest vehicle, and somebody who only holds the gas: lights, race and picture are in it. On the horse track it begins with the gates
+local Pace, Racing = require("../../src/shared/Carrera/Pace"), require("./racing")
+local longest, soonest, who = 0, 9, ""
+for _, key in Racing.KEYS do
+	for _, full in Racing.SETUPS do
+		local slow = Pace.lazy(Pace[A.RULES], Racing.strength(key, full), A.LONG)
+		local before = Photo.before(slow)
+		local long = math.min(before, A.HOLD[2] + 0.5) + 1 + slow + all
+		if long > longest then longest, who = long, key end
+		soonest = math.min(soonest, before)
+	end
+end
+check(longest <= Photo.Clip - 0.9, string.format("the longest clip of a race (%s, only the gas) has %.1f s", who, longest))
+check(soonest > 3 * A.STEP + 0.5, string.format("and begins %.1f s before the green light at the latest: all the lights are in it", soonest))
+local ride = Carril.HOLD[2] + 0.5 + 1 + Pace.lazy(Pace[Carril.RULES], Racing.strength("Caballo", Racing.SETUPS[1]), Carril.LONG) + all
+check(ride <= Photo.Clip - 0.9, string.format("the longest one on the horse track has %.1f s", ride))
 print(bad == 0 and "RESULT: OK" or "RESULT: " .. bad .. " PROBLEMS")
 if bad > 0 then process.exit(1) end

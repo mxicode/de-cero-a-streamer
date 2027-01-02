@@ -482,6 +482,13 @@ local function chooseGear(self, dt, forward, input)
 	local road = max(forward, 0) / R / (self.long * self.range) -- wheel speed from the road, so wheelspin does not cause shifts
 	local here = road * self.gearRatio[self.gear] / self.redline
 	local up = 0.55 + 0.42 * self.throttle
+	-- a race (see `goal`) can be faster through the gears than a gearbox shifts: then the next one is in at once, or the engine would hold
+	-- it back (what one hears and sees are the gears of the race, Lead.race)
+	if input.goal and self.gear < n and here > 1 then
+		while self.gear < n and road * self.gearRatio[self.gear] / self.redline > up do self.gear += 1 end
+		self.sinceShift, self.shifted = 0, (self.shifted or 0) + 1
+		return
+	end
 	if self.gear < n and here > up and self.sinceShift > 0.18 and self.throttle > 0.05 then
 		shift(self.gear + 1, spec.shiftTime)
 		return

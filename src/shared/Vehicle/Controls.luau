@@ -22,6 +22,7 @@
          A horse has the same places, in leather and with a rider's words (REINS): ARRE, FRENO, RAYAR (it slides to a stop on
          its hind legs), ESPUELAS (a sprint, what the nitro is for a car) and SALTAR.
          In a race every new touch of the gas counts (`input.press`): CAMBIO, the next gear; ARRE, a stride ridden along with.
+         When the mark for it is blue, NITRO (ESPUELAS) is the one to touch, and counts for both (Carrera/Mine).
          The same on a keyboard (W, arrow up or R) and a gamepad (R2 or RB).
   PC     W A S D or arrows · Space handbrake · Shift or N nitro · F get off · V camera · B look back · R / Q shift ·
          T back on the road · X tricks on the motorcycle, jumps on the horse · H L M garage extras · right mouse button look
@@ -485,8 +486,10 @@ function Controls:read(dt, info)
 		if race or self.raced then
 			self.raced = race ~= nil
 			g:text(race and race.word or self.looks.Gas.text)
-			g:glow(race and race.glow or 0)
-			n.look:glow(race and race.nitro and 0.5 + 0.5 * math.sin(os.clock() * 11) or 0)
+			-- (a blue mark is for the other button: that one lights up)
+			local blink = 0.5 + 0.5 * math.sin(os.clock() * 11)
+			g:glow(race and not race.blue and race.glow or 0)
+			n.look:glow(race and (race.blue and math.max(race.glow or 0, 0.6 * blink) or race.nitro and blink) or 0)
 		end
 		local t = self.buttons.Trick
 		if t.button.Visible ~= (info.trick ~= nil) then t.button.Visible = info.trick ~= nil end

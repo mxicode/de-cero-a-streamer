@@ -107,7 +107,7 @@ Test place for dry runs: `78689508614588` (same universe). Full commands: `map-e
 - Eze, 2027-01-01: "The arrancones pista needs revisit. The horse track looks way better than the arrancones pista let's add NPCS and anything you think it makes it feel authentic. The horse races are perfect. Do the same with the car pista." What stands where, the rules, the rivals, every vehicle's times, sounds, checks: `map-edits/019_arrancones/README.md`.
 - **Arrancones Los Mochis**: about 300 people, tower of two containers, seven pits with the rivals' cars and crews, sonidero, start lights, La Chispa with the flags, El Bujías (puts one on the line), the winner's wall. All measures, rivals and times: `src/shared/Arrancones.luau`; the map edit, the server (`ArranconesCarrera`) and the phones (`src/client/Arrancones`, `src/shared/Arranque/`) read them there. `src/shared/Carrera/` (Grounds, Noise, Screen) serves both race tracks: after a change there run the tests of both. The line of numbers starts with v24.
 - Alone one races seven rivals, one after the other; up to four players race each other. **No bets, no odds, no alcohol, no real brands, nothing of real crime.** First win over each rival pays once, more only a little (with the horses and the games of the stores at most $600 a day).
-- Who wins is decided by who drives better: rules in "Everybody moves, fair races" below (edit 020). The server refuses times under `LEAST` (3.7 s; a Toro with everything and a perfect run needs 3.77): a faster car needs a lower one.
+- Who wins is decided by who drives better: rules in "Everybody moves, fair races" below (edit 020). The server refuses times under `LEAST` (4.6 s since edit 021; a Toro with everything and a perfect run needs 4.67): a faster car needs a lower one.
 - People and decoration don't show up in the game's own searches (`CanQuery` is false): `clear_way.luau <place>` finds whoever stands where somebody drives. Cars come in at x 414 to 436 and need the floor from x 419 on free; the podium stays along the fence.
 - **Map and scripts belong together**: 199 is the new map with the old scripts, never publish that one. The last version without all this is 198; going back = 198 with the `src/` of commit `20e0b2b`.
 - It stays clandestine (rules of edit 015). After an edit near it run `cloud/hidden_view.luau`, `hidden_track.luau`, `rock_ends.luau` and `cloud/strip.luau WHAT=walls,enter`.
@@ -138,6 +138,16 @@ Test place for dry runs: `78689508614588` (same universe). Full commands: `map-e
 - Whether the phone lets its window come up without a tap can only be seen on Eze's phone. If not, GUARDAR still works, one line in the chat says so, and the line of numbers (v27) ends with what Roblox answered: `clip sola no 0.1` = by itself, a no after 0.1 seconds; `toque` = after a tap; `abre` = no answer; `error` = refused.
 - After a change run `screen/check.sh` (`guardar`, `clips`, `places`, `stores`, `carril`, `arrancones`), `cloud/screens.luau TOUCH=1` and `cloud/phone.luau TOUCH=1 CAR=Pony`.
 - The last version without this is 203; going back = 203 with the `src/` of commit `282a696`. The map is the same in both.
+
+## The drag strip is 800 studs long (edit 021, SAVED but NOT LIVE yet: waits for Eze's yes)
+- Eze, 2027-01-01: "I've played while racing it feels like a short race / It's very hard for the espuelas to be utilized on a race since the goal is to hit target while riding / Same for the nitro", then "Build 800 studs". Measures, what stands where, every vehicle's times, checks: `map-edits/021_longer_strip/README.md`.
+- START stays at x 456, FINISH moves from 980 to 1256. 800 because a clip ends after 30 seconds and the slowest race just fits (`Photo.before`).
+- **One thumb for two buttons**: on both race tracks the marks where the nitro is worth all it can be are blue, and NITRO / ESPUELAS pressed there counts for both (`Carrera/Mine`, `Pace.changes`; test `pace.luau blue`). More length alone did not make the nitro easier.
+- **Times count per length of the strip** (`times["800"]`, the week's list `s<week>_800`): the old ones stay saved. Whoever changes the length again changes nothing there.
+- The sand of the beach lies at 1.5 to 2.0, higher than the asphalt (0.4), and higher than its block looks: the map itself keeps it off the strip now, not a script.
+- **Map and scripts belong together**: the server runs no races on a map without `ArranconesLargo` = 800. Never publish the map with the old scripts. The last version without all this is 204; going back = 204 with the `src/` of commit `71da1c7`.
+- The line of numbers starts with v28.
+- The planned freeway crossed "behind the finish line" at x 1036: that is the middle of the strip now.
 
 ## Open points
 - Limits on some properties in headless execution.

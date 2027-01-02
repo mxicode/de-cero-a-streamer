@@ -33,7 +33,7 @@ local function room(v)
 	end
 	return start - v.pos.z, held and held[1] or 0
 end
-print("== room behind the line (the sand begins " .. 1160 - A.FINISH .. " studs behind it, the turn about 150; over 150 a parachute does it)")
+print("== room behind the line (the sand begins " .. A.SAND - A.FINISH .. " studs behind it, the turn about 190; over 150 a parachute does it)")
 local fastest = 0
 for _, key in Carrera.KEYS do
 	local row = {}
@@ -67,7 +67,7 @@ do
 	local _, _, aside = Carrera.halt(r.v, 0.8, 0.5)
 	check(aside > 3, string.format("the thumb on the steering still counts (%.1f to the side)", aside))
 end
-check(fastest < 283, string.format("%.0f at the line: the parachute and the net were tried out with 283", fastest))
+check(fastest < 318, string.format("%.0f at the line: the parachute was tried out with 322 (cloud/chute.luau)", fastest))
 
 print("== the words, the lights")
 for _, b in { 0.01, 0.1, 0.3, 0.6, 1, 1.5, 2, 5, 12 } do print(string.format("   %5.2f: por %s%s", b, A.by(b), A.close(b) and " (photo)" or "")) end

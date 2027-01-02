@@ -153,7 +153,7 @@ local function advice(mine, other)
 	local much = string.format("PERDISTE %.2f EN ", most)
 	if worst == "react" then return much .. "REACCIÓN", "Gas en cuanto prenda la verde" end
 	if worst == "cambios" then return much .. "CAMBIOS", "Pisa cuando se junten las marcas" end
-	if worst == "nitro" then return much .. "NITRO", "Tócalo una vez, en lo azul" end
+	if worst == "nitro" then return much .. "NITRO", "Tócalo cuando las marcas salgan azules" end
 	return "¡POR NADA!", "Traían lo mismo: es cosa de manejar"
 end
 local function headline(r)
@@ -293,10 +293,13 @@ local greenAt                   -- when the green light came on for me (for the 
 local touch = UserInputService.TouchEnabled
 local GAS = touch and "el acelerador" or "el gas"
 local CHANGE = touch and "Pisa CAMBIO cuando se junten las marcas" or "W o R cuando se junten las marcas"
-local shownNitro = false
+local BLUE = touch and "Toca NITRO en vez de CAMBIO: vale por los dos" or "Shift o N en vez de W: vale por los dos"
+local blueNow, blueBefore, learnt = false, 0, false -- the hint for the blue marks: in this race, in how many races, and whether the nitro was opened in time once
+local hinted = -99              -- when the first hint of this race came: the next one waits until one could read it
 local raced, fresh = 0, 0       -- races since I came here; how often the bottle had been opened when I stood on the line
 local WORDS = {                 -- what the last change was worth
 	perfecto = { "¡PERFECTO!", Screen.GOLD }, bien = { "BIEN", Screen.GREEN }, temprano = { "TEMPRANO", Screen.RED }, tarde = { "TARDE", Screen.RED }, nada = { "¡CAMBIO!", Screen.RED },
+	nitro = { "¡NITRO!", Screen.BLUE },
 }
 local function happened()
 	for _, e in ipairs(run:take()) do
@@ -306,7 +309,7 @@ local function happened()
 			screen:say("CARRIL " .. e[2], "Tranquilo, te acomodan en la raya…", Screen.GOLD)
 		elseif what == "listo" then
 			remote:FireServer("listo", e[2])
-			mid, greenAt, shownNitro = false, nil, false
+			mid, greenAt = false, nil
 			if not e[3] and os.clock() - lastTalk > 20 then -- (the second time it only asks again)
 				lastTalk = os.clock()
 				chat(mounted and "arranquecaballo" or "arranquelinea", 3)
@@ -330,15 +333,18 @@ local function happened()
 				chat("arranquedormido", 2)
 			else screen:say("¡¡PÍSALE!!", "Reacción " .. A.clock(e[2]), Screen.GREEN, 1) end
 			raced += 1
-			if raced <= 3 and next(beaten()) == nil then
-				-- somebody who is new here: how it goes
+			blueNow = false
+			if raced <= 3 and next(beaten()) == nil and (raced == 1 or blueBefore > 0) then
+				-- somebody who is new here: how it goes (in a fast car there is time for one hint only: the blue marks come next time)
+				hinted = os.clock() + 0.9
 				task.delay(0.9, function() if run.mode == "corre" then screen:say("CAMBIOS", CHANGE, Screen.GOLD, 2.4) end end)
 			end
 		elseif what == "cambio" then
 			local w = WORDS[e[2]] or WORDS.bien
 			local many = e[4] or 0
-			screen:verdict(many >= 3 and w[1] .. " ×" .. many or w[1], w[2])
-			if many == 3 then chat("arranqueritmo", 2) elseif e[2] == "nada" and math.random() < 0.5 then chat("arranquetarde", 1) end
+			if e[2] == "nitro" then learnt = true end
+			screen:verdict(many >= 3 and e[2] ~= "nitro" and w[1] .. " ×" .. many or w[1], w[2])
+			if many == 3 and e[2] ~= "nitro" then chat("arranqueritmo", 2) elseif e[2] == "nada" and math.random() < 0.5 then chat("arranquetarde", 1) end
 		elseif what == "meta" then
 			took = e[2]
 			remote:FireServer("meta", took, e[3], { run.react, e[4][1], e[4][2] })
@@ -399,7 +405,7 @@ local function waiting(dt)
 		table.insert(lines, "Corren " .. others + 1 .. " carros")
 		table.insert(lines, "TIRO PAREJO: el más rápido sale después")
 	else table.insert(lines, "Carril " .. (run.lane or "")) end
-	table.insert(lines, next(beaten()) == nil and "Verde → " .. GAS .. " → CAMBIO → NITRO" or "GAS = quemar llanta · FRENO = salirte")
+	table.insert(lines, next(beaten()) == nil and "Verde → " .. GAS .. " → CAMBIO · marcas azules → NITRO" or "GAS = quemar llanta · FRENO = salirte")
 	local left = math.ceil(gate.t - now())
 	screen:say(gate.s == "espera" and left > 0 and left < 20 and "SALIMOS EN " .. left or "CARRIL " .. (run.lane or ""), lines[math.floor(stood / 2) % #lines + 1], Screen.GOLD)
 end
@@ -504,9 +510,9 @@ RunService.PreSimulation:Connect(function(dt)
 		screen:bar(near and run.mode == "libre" and left < 0 and { time = -left, marks = marks, of = #marks } or nil)
 	else screen:bar(nil) end
 	screen:pulse(racing and run.race or nil)
-	if racing and run.race and run.race.nitro and not shownNitro and raced <= 3 and next(beaten()) == nil and run.time - run.react > 3.4 then
-		shownNitro = true
-		screen:say("¡NITRO!", touch and "Tócalo UNA vez: se quema solito" or "Shift o N, una sola vez", Screen.BLUE, 1.6)
+	if racing and run.race and run.race.blue and run.race.shifts > 0 and not (blueNow or learnt) and os.clock() - hinted > 1.6 and raced <= 3 and next(beaten()) == nil then
+		blueNow, blueBefore = true, blueBefore + 1
+		screen:say("¡MARCAS AZULES!", BLUE, Screen.BLUE, 2)
 	end
 	if running and lead and lead >= A.LONG and not strip.cheered then strip:cheer() end
 	if running and lead and lead < 60 then strip.cheered = nil end

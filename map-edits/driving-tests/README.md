@@ -30,8 +30,9 @@ Roblox needed, and uses the real physics module, so a change can be checked in s
     (cd sounds; lune run hooves.luau)   # its hoofbeats: which hoof is heard when, on which ground
     lune run cabin.luau                 # does everybody fit in every seat of every car, whatever their size: head under the roof, hands on the
                                         # wheel? RESULT: OK
-    lune run pace.luau                  # how the races are decided (rules, rivals, people, vehicles: parts that can run side by side): is the
-                                        # perfect run perfect, whom does somebody who is new, average or good beat, do the real vehicles get there?
+    lune run pace.luau                  # how the races are decided (rules, blue, rivals, people, vehicles: parts that can run side by side): is the
+                                        # perfect run perfect, does NITRO on a blue mark count for both, whom does somebody who is new, average
+                                        # or good beat, do the real vehicles get there?
     lune run arrancones.luau            # the drag strip: is every vehicle where the rules say, in every frame, is there room to stop?
     lune run carril.luau                # the same for the horse track
     lune run run.luau                   # one's own run down the strip: onto the line, burnout, lights, red light, changes of gear, nitro, splits,
@@ -135,7 +136,8 @@ cars push each other, how it feels) has to be tried in the game.
 
 The tests run on the map with wide streets and on the one before it (versions up to 187): `World.WIDE` says which one it is,
 `World.at("strip", x, z)` where a place of the old map is on this one (places: strip, dunes, cerro, sierra, speedway, jump,
-burnout, street). Coordinates in this file are those of the old map.
+burnout, street). Coordinates in this file are those of the old map. They know both lengths of the drag strip, too (edit 021): `World.EAST` =
+how much further east its end is (0 or 316), `World.LINE` = its finish line (0 or 276).
 
 Vehicle names: `Toro Pony Resortera OldPickup MamalonaUsada RazerXP Moto Caballo Renta_Razer Renta_Canam Renta_Arenero
 Renta_Cuatrimoto`. Give each run two vehicles at most (it has to finish in about a minute) and start at most five runs
@@ -301,8 +303,8 @@ vehicle has to drive exactly as before.
 
 ## The parachute
 
-With every upgrade and a strong nitro the Toro crosses the finish line at more than 280 km/h, and no brakes stop that in 180
-studs. So over 150 km/h a parachute opens there by itself, as in real drag racing (`Chute`): a little behind the line, so it takes
+With every upgrade and a strong nitro the Toro crosses the finish line at more than 280 km/h (313 on the strip of 800 studs), and no
+brakes stop that before the turn. So over 150 km/h a parachute opens there by itself, as in real drag racing (`Chute`): a little behind the line, so it takes
 nothing off the measured speed, and it pulls just hard enough to bring any car down to 55 km/h before the turn to the return
 lane. While it is out the engine rests; then it lets go and the car drives on. Slower vehicles never see it. Nothing is sent to other
 players: every device sees the same car cross the same line and opens the same parachute.

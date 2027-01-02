@@ -2,13 +2,7 @@
 -- its roof, in the water and hanging on a pole, gets out while rolling, gets back in, gets out again and it parks.
 --   pack.py smoke.luau CARS=Toro,Pony [TOUCH=1]
 local client = World.client()
-do -- the drag strip without its sand
-	local text = SRC["src/place/ServerScriptService/ArranconesCarrera.server.luau"]
-	local from = string.find(text, "\ndo\n", string.find(text, "-- The dunes were", 1, true), true)
-	SRC.sand = "local ok = true\n" .. string.sub(text, from, string.find(text, "\nend\n", from, true) + 4)
-	World.run("sand", RS)
-	task.wait(0.6)
-end
+World.strip()
 local function f(x, d) return string.format("%." .. (d or 2) .. "f", x) end
 local SX, LANE = World.at("strip", 0, 389) -- how far the strip moved to the side, and the middle of its second lane
 local bad = 0

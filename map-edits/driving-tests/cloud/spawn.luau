@@ -24,7 +24,7 @@ do -- at the foot of the Cerro and on its slopes, along the sierra, at the dunes
 	for z = 202, 298, 16 do local x, z2 = World.at("dunes", 490, z) add("Dunas", x, z2) add("Dunas", x + 14, z2) end
 	local crowd = workspace.Map:GetAttribute("ArranconesVivos") -- (edit 019: at z 426 stand pickups now, so beside the return lane)
 	if World.HIDDEN then
-		for x = 470, 1130, 30 do
+		for x = 470, 1130 + World.EAST, 30 do
 			add("Pista", x, 440)
 			if not crowd then add("Pista", x, 426) elseif x >= 560 then add("Pista", x, 408) end
 		end

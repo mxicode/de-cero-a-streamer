@@ -1,6 +1,6 @@
 --[[
   DE CERO A STREAMER - ArranconesCarrera (server): the races on the drag strip "Arrancones Los Mochis"
-  524 studs straight on, 1 to 4 vehicles of any kind. One drives up to the line, or talks to El Bujías next to it and is put on it
+  800 studs straight on, 1 to 4 vehicles of any kind. One drives up to the line, or talks to El Bujías next to it and is put on it
   (on foot one gets the own vehicle that stands nearby, or else the motorcycle). Whoever is alone runs against a car of the house,
   the next one on the list (Shared/Arrancones: RIVALS). Free, and nobody bets anything: the first time one beats a rival pays its
   prize, after that a little, with the games of the arcade (the same limit per day).
@@ -23,10 +23,13 @@
                                       the gear changes, with the nitro }, "fuera", "otra"
                                       to a phone:   "alCarril" lane, "telon" on, "no" text, "aviso" text, "resultado" {...}, "foto" user id
   The best times of the week and what everybody has beaten are kept in the DataStore DeCeroAStreamer_Arrancones_v1: `duelo` = the
-  rivals beaten in a fair race; `won` = those from before (version 200), kept and not used any more.
+  rivals beaten in a fair race; `won` = those from before (version 200), kept and not used any more. A time only counts against others
+  over the same distance: `times` = the best one for every length there has been, "800" and so on; `best` = the one from the strip of
+  524 studs (until version 204), kept. The list of the week has the length in its name, too.
   Everything one sees and hears there (lights, people, the rival's car) belongs to the phones: src/client/Arrancones.
 
-  It also takes the sand off the strip when the server starts, and puts a wall behind the net (see below).
+  It also puts a wall behind the net (see below). The sand of the beach lies higher than the asphalt; the map itself leaves it out of
+  the strip since edit 021 (until version 204 this script took it off each time the server started).
 ]]
 local Players = game:GetService("Players")
 local RunService = game:GetService("RunService")
@@ -35,38 +38,6 @@ local ReplicatedStorage = game:GetService("ReplicatedStorage")
 local ServerStorage = game:GetService("ServerStorage")
 local DataStoreService = game:GetService("DataStoreService")
 local HttpService = game:GetService("HttpService")
-
----------------------------------------------------------------------
--- The dunes were 1.5 to 2 studs above the asphalt over the second half of the strip (x 792-1164), its return lane and
--- the turn between them. Real tires need the asphalt, so the sand there goes down to just below it. The sand next to
--- the strip stays and slopes down to it.
----------------------------------------------------------------------
-do
-	local terrain = workspace.Terrain
-	local LEVEL = 0.4 -- how full the ground layer is left (its surface ends about half a stud under the asphalt)
-	for _, a in ipairs({ { 792, 1164, 440, 504 }, { 792, 1164, 392, 416 }, { 1116, 1164, 416, 440 } }) do
-		local ok, err = pcall(function()
-			local region = Region3.new(Vector3.new(a[1], -4, a[3]), Vector3.new(a[2], 12, a[4])):ExpandToGrid(4)
-			local material, fill = terrain:ReadVoxels(region, 4)
-			for x = 1, material.Size.X do
-				for y = 1, material.Size.Y do
-					for z = 1, material.Size.Z do
-						local m = material[x][y][z]
-						if m ~= Enum.Material.Air and m ~= Enum.Material.Water then
-							if y == 1 then
-								fill[x][y][z] = math.min(fill[x][y][z], LEVEL)
-							else
-								material[x][y][z], fill[x][y][z] = Enum.Material.Air, 0
-							end
-						end
-					end
-				end
-			end
-			terrain:WriteVoxels(region, 4, material, fill)
-		end)
-		if not ok then warn("[Arrancones] arena en la pista: " .. tostring(err)) end
-	end
-end
 
 ---------------------------------------------------------------------
 -- With nitro the fastest cars take off at the tire wall and fly over the net behind the finish line (14 studs high).
@@ -100,11 +71,15 @@ if not (map and map:GetAttribute("ArranconesVivos")) then return end -- a map fr
 local Shared = ReplicatedStorage:WaitForChild("Shared")
 local Arrancones = require(Shared:WaitForChild("Arrancones"))
 local Pace = require(Shared:WaitForChild("Carrera"):WaitForChild("Pace"))
+local Photo = require(Shared:WaitForChild("Carrera"):WaitForChild("Photo"))
 local Upper = require(Shared:WaitForChild("Upper"))
 local A = Arrancones
 local RULES = Pace[A.RULES]
+-- map and script belong together: the line has to be where this one looks for it (map edit 021: 800 studs)
+if map:GetAttribute("ArranconesLargo") ~= A.LONG then warn("[Arrancones] el mapa no tiene la pista de " .. A.LONG .. ": no hay carreras") return end
 
 local STORE = "DeCeroAStreamer_Arrancones_v1"
+local LENGTH = tostring(A.LONG) -- times are kept for each length of the strip
 local RESULTS = 4        -- seconds the result stands before the next ones can come in
 local LATE = 9           -- seconds the others get once the first one is there
 local RESERVED = 9       -- seconds somebody who was sent to the line has to get there
@@ -139,7 +114,7 @@ local function kmh(v) return math.floor(v + 0.5) .. " km/h" end
 ---------------------------------------------------------------------
 local store
 pcall(function() store = DataStoreService:GetDataStore(STORE) end)
-local data = {} -- [player] = { duelo = { [rival id] = true }, won = the same from before, best = seconds or nil, races, wins }
+local data = {} -- [player] = { duelo = { [rival id] = true }, won = the same from before, times = { [length] = seconds }, best = from before, races, wins }
 
 local function show(player)
 	local d = data[player]
@@ -147,7 +122,7 @@ local function show(player)
 	local won = {}
 	for _, r in ipairs(A.RIVALS) do if d.duelo[r.id] then table.insert(won, r.id) end end
 	player:SetAttribute("ArranconesVencidos", table.concat(won, ","))
-	player:SetAttribute("ArranconesMejor", d.best)
+	player:SetAttribute("ArranconesMejor", d.times[LENGTH])
 end
 local function key(player) return "u_" .. player.UserId end
 -- two records become one: nobody ever loses a rival they have beaten, or a better time
@@ -158,9 +133,12 @@ local function merge(a, b)
 		for _, list in ipairs({ type(x) == "table" and x or {}, type(y) == "table" and y or {} }) do for id, yes in pairs(list) do if yes then all[id] = true end end end
 		return all
 	end
-	local best = math.min(tonumber(a.best) or math.huge, tonumber(b.best) or math.huge)
+	local best, times = math.min(tonumber(a.best) or math.huge, tonumber(b.best) or math.huge), {}
+	for _, list in ipairs({ type(a.times) == "table" and a.times or {}, type(b.times) == "table" and b.times or {} }) do
+		for long, t in pairs(list) do if tonumber(t) then times[long] = math.min(times[long] or math.huge, tonumber(t)) end end
+	end
 	return {
-		duelo = both(a.duelo, b.duelo), won = both(a.won, b.won), best = best < math.huge and best or nil,
+		duelo = both(a.duelo, b.duelo), won = both(a.won, b.won), times = times, best = best < math.huge and best or nil,
 		races = math.max(tonumber(a.races) or 0, tonumber(b.races) or 0), wins = math.max(tonumber(a.wins) or 0, tonumber(b.wins) or 0),
 	}
 end
@@ -177,7 +155,7 @@ end
 local function save(player)
 	local d = data[player]
 	if not (d and store) then return end
-	local mine = { duelo = table.clone(d.duelo), won = table.clone(d.won), best = d.best, races = d.races, wins = d.wins }
+	local mine = { duelo = table.clone(d.duelo), won = table.clone(d.won), times = table.clone(d.times), best = d.best, races = d.races, wins = d.wins }
 	local ok, err = pcall(function() store:UpdateAsync(key(player), function(old) return merge(old, mine) end) end)
 	if not ok then warn("[Arrancones] save: " .. tostring(err)) end
 end
@@ -188,7 +166,7 @@ end
 local function week() return math.floor((os.time() + 3 * 86400) / (7 * 86400)) end -- (a new one starts on Monday)
 local lists, names, known = {}, {}, {}
 local function listOf()
-	local k = "s" .. week()
+	local k = "s" .. week() .. "_" .. LENGTH
 	if lists[k] == nil then
 		local ok, s = pcall(function() return DataStoreService:GetOrderedDataStore(STORE, k) end)
 		lists[k] = ok and s or false
@@ -357,6 +335,14 @@ local function handicap()
 	end
 	for _, r in pairs(race.lanes) do r.later = n > 1 and math.floor((most - r.best) * 1000 + 0.5) / 1000 or 0 end
 end
+-- everybody's clip, from the lights on. With a slow vehicle, or behind one, it begins a little later: after 30 seconds Roblox ends it, and the
+-- finish has to be in it
+local function record(lane, r)
+	local n = race.n
+	task.delay(math.max(0, race.t + r.later - Photo.before(Pace.lazy(RULES, r.strength, A.LONG)) - now()), function()
+		if race.n == n and race.lanes[lane] == r and not r.out then call("Streaming", "grabar", r.player, "arrancon") end
+	end)
+end
 
 ---------------------------------------------------------------------
 -- Onto the line and off it
@@ -490,9 +476,10 @@ local function finish()
 				carros = against and A.by(cars) or nil, foto = against ~= nil and A.close(cars) or nil,
 			}
 			d.races += 1
-			local record = d.best ~= nil and q.time < d.best
-			if d.best == nil or q.time < d.best then d.best = q.time end
-			out.mejor, out.record = d.best, record or nil
+			local mine = d.times[LENGTH]
+			local record = mine ~= nil and q.time < mine
+			if mine == nil or q.time < mine then d.times[LENGTH] = q.time end
+			out.mejor, out.record = d.times[LENGTH], record or nil
 			out.semana = (best[1] == nil or q.time < best[1].time) or nil
 			keepTime(player, q.time)
 			local feria = 0
@@ -659,7 +646,7 @@ local function waiting(t)
 			local name
 			if r then
 				r.time, r.out, r.red, r.react, r.missed, r.nitro = nil, nil, nil, nil, nil, nil
-				call("Streaming", "grabar", r.player, "arrancon")
+				record(lane, r)
 				name = r.name
 			elseif race.rival and race.rival.lane == lane then name = race.rival.who.name end
 			if name then table.insert(list, "CARRIL " .. lane .. " · " .. name) end

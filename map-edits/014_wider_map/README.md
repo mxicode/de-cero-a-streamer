@@ -67,6 +67,8 @@ belong together: neither works right with the old version of the other.
 a bridge 18.6 high behind the finish line (climbs over 300 studs, comes down over 380 in the bend). Joins the city at the
 Expressway, the boulevard (longer, over the beach), a new road along the border and one to the drag strip, which gets a longer
 run-off. The ring track and the sea have to go further out to make room. With it the map is about 40% bigger than version 187.
+**Since edit 021 the strip is 276 studs longer (finish at x 1256, net at 1480) and the world ends at x 1536: the east side of the freeway (x 1036) and its
+bridge would cross the middle of the strip. Plan that side again before building.**
 With the foot down, bridge included: Toro 51.5 s a lap, Pony 61, slingshot 75, motorcycle 156, never in the air.
 
 ## Step 3: mountain road (planned)
