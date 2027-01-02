@@ -13,7 +13,7 @@ return function(X)
 		assert(fs.isFile(path), "first run map-edits/022_plaza/forja/build.sh")
 		for _, m in roblox.deserializeModel(fs.readFile(path))[1]:GetChildren() do made[m.Name] = m n += 1 end
 	end
-	assert(n == 75, "shapes: " .. n)
+	assert(n == 76, "shapes: " .. n)
 	X.made = made
 	X.HERE = roblox.CFrame.new(670, 0, 200)
 	X.count = {}

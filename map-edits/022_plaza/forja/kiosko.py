@@ -99,8 +99,8 @@ def fountain():
     for i in range(6): a = i*math.pi/3; p = [np.array([2.2*t*math.cos(a), 13.1+4*t*(1-t)-2.5*t*t, 2.2*t*math.sin(a)]) for t in np.linspace(0, 1, 6)]; [veil.add(bar(u, v, .08, 4), c3(214, 240, 250)) for u, v in zip(p, p[1:])]
     return down([pool, tile, mid, water, veil], .94, FX, FZ)
 def tree_bench():
-    s = Cosa('BancaRedonda', 'Limestone', smooth=30, solid='Hull'); s.add(lathe([(7.0, 0), (7.0, .4), (6.7, .5), (6.7, 1.35), (7.3, 1.45), (7.3, 1.75), (5.5, 1.75), (5.5, 1.2)], 32), WHITE); g = Cosa('Tierra', 'Grass', smooth=40, shadow=False); g.add(lathe([(5.55, 1.1), (5.5, 1.35), (3.5, 1.7), (1.5, 2.0)], 20), c3(96, 142, 70)); t = Cosa('AzulejosArbol', 'SmoothPlastic', smooth=24, shadow=False, shine=.08)
-    for i in range(16): a = 2*math.pi*(i+.5)/16; n = np.array([math.cos(a), 0, math.sin(a)]); P, F, pal, CI = tiles(1.9, .8, .8); add_colored(t, spin(P, math.atan2(-n[0], -n[2]), n*6.62+np.array([0, .48, 0])), F, pal, CI)
+    s = Cosa('BancaRedonda', 'Limestone', smooth=30, solid='Hull'); s.add(lathe([(7.0, 0), (7.0, .28), (6.7, .36), (6.7, .96), (7.3, 1.03), (7.3, 1.25), (5.5, 1.25), (5.5, .8)], 32), WHITE); g = Cosa('Tierra', 'Grass', smooth=40, shadow=False); g.add(lathe([(5.55, .7), (5.5, .95), (3.5, 1.3), (1.5, 1.6)], 20), c3(96, 142, 70)); t = Cosa('AzulejosArbol', 'SmoothPlastic', smooth=24, shadow=False, shine=.08)
+    for i in range(16): a = 2*math.pi*(i+.5)/16; n = np.array([math.cos(a), 0, math.sin(a)]); P, F, pal, CI = tiles(1.9, .56, .5); add_colored(t, spin(P, math.atan2(-n[0], -n[2]), n*6.62+np.array([0, .38, 0])), F, pal, CI)
     return down([s, g, t], 1, TX, TZ)
 THINGS = dict(Kiosko=kiosko, Fuente=fountain, BancaDelArbol=tree_bench)
 if __name__ == '__main__':

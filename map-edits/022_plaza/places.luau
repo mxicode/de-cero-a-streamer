@@ -47,11 +47,13 @@ return function(X)
 	local SEAT = { Class = "Seat", Transparency = 1, CanCollide = false, CanTouch = true, CanQuery = false, CastShadow = false }
 	local function seat(parent, cf) return K.part(parent, "Asiento", V3(1.7, 0.2, 1.1), cf, rgb(255, 255, 255), nil, SEAT) end
 	local benches = group("Bancas")
-	for _, b in L.benches do
+	X.seats = { bench = {}, tree = {} } -- (people.luau takes away the ones somebody sits on)
+	for i, b in L.benches do
 		local T = at(b[1], b[2], b[3])
 		local m = put(benches, "Banca", T, { group = "PropsCalle" })
 		-- (one sits looking along +z: a seat looks along its -z, so it is turned)
-		for _, s in { -1.45, 1.45 } do seat(m, T * CF.new(s, 1.68, -0.15) * CF.Angles(0, pi, 0)) end
+		X.seats.bench[i] = { T = T }
+		for _, s in { -1, 1 } do X.seats.bench[i][s] = seat(m, T * CF.new(1.45 * s, 1.31, -0.15) * CF.Angles(0, pi, 0)) end
 	end
 	local lamps = group("Faroles")
 	for _, l in L.lamps do
@@ -84,12 +86,12 @@ return function(X)
 	local water = K.part(fountain, "Chorro", V3(0.6, 0.2, 0.6), CF.new(P.FOUNTAIN.x, 13.2, P.FOUNTAIN.z), rgb(255, 255, 255), nil, { Transparency = 1, CanCollide = false, CastShadow = false })
 	night(water, 1.1, 30, rgb(190, 226, 255))
 	local tx, tz = P.TREE.x, P.TREE.z
-	local tree = put(plaza, "ArbolGrande", at(tx, tz, 0.5, 2.3))
+	local tree = put(plaza, "ArbolGrande", at(tx, tz, 0.5, 1.92))
 	put(plaza, "BancaDelArbol", HERE)
 	for i = 0, 7 do
 		local a = i * pi / 4 + pi / 8
 		-- looking outwards: a seat looks along its -z
-		seat(plaza.BancaDelArbol, CF.new(tx + 6.35 * math.cos(a), 2.4, tz + 6.35 * math.sin(a)) * CF.Angles(0, -a - pi / 2, 0))
+		X.seats.tree[i + 1] = seat(plaza.BancaDelArbol, CF.new(tx + 6.35 * math.cos(a), FLOOR + 1.31, tz + 6.35 * math.sin(a)) * CF.Angles(0, -a - pi / 2, 0))
 	end
 
 	-- carts around the tree
@@ -173,7 +175,7 @@ return function(X)
 		local m = put(more, "Domino", at(b[1], b[2], b[3]))
 		for i = 0, 3 do -- a stool on each side
 			local a = b[3] + i * pi / 2
-			local cf = CF.new(b[1], FLOOR + 1.75, b[2]) * CF.Angles(0, a, 0) * CF.new(0, 0, -3)
+			local cf = CF.new(b[1], FLOOR + 1.31, b[2]) * CF.Angles(0, a, 0) * CF.new(0, 0, -3)
 			if X.FREE_STOOL[i + 1] then seat(m, cf * CF.Angles(0, pi, 0)) end
 		end
 	end
@@ -205,7 +207,7 @@ return function(X)
 	for row = 0, 6 do
 		local z = P.CHURCH.z + 1.2 * (11.2 + 4.5 * row)
 		for _, s in { -1, 1 } do for _, x in { 7.5, 15.5 } do
-			seat(inside, CF.new(670 + s * x, FLOOR + 1.2 * 3.58 + 0.06, z) * CF.Angles(0, pi, 0))
+			seat(inside, CF.new(670 + s * x, FLOOR + 1.2 * 3.04 + 0.06, z) * CF.Angles(0, pi, 0))
 		end end
 	end
 

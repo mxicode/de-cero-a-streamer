@@ -227,8 +227,8 @@ def inside():
     for s, n in ((1, 'BancasOriente'), (-1, 'BancasPoniente')):
         b = Cosa(n, 'Wood', smooth=30, solid='Precise', join=False); x0, x1 = sorted((s*3.3, s*17.6))
         for k in range(7):
-            z = 11.2+k*4.5; b.add(bx(x0, x1, G+1.35, G+1.58, z-.55, z+.75), WOOD*1.1); b.add(hull(*[(x, yy, zz) for x in (x0, x1) for yy, zz in ((G+1.55, z-.6), (G+1.55, z-.42), (G+3.25, z-1.0), (G+3.25, z-.84))]), WOOD*1.1); b.add(bx(x0+.3, x1-.3, G+.42, G+.56, z-1.75, z-1.25), WOOD2)
-            for x in (x0, x1-.22): b.add(one(*side_plate_(Polygon([(z-1.15, G), (z+.85, G), (z+.85, G+1.0), (z+.7, G+2.2), (z+.2, G+2.5), (z-.55, G+2.4), (z-.8, G+3.45), (z-1.15, G+3.45)]), x, x+.22)), WOOD2*1.2)
+            z = 11.2+k*4.5; b.add(bx(x0, x1, G+.82, G+1.04, z-.55, z+.75), WOOD*1.1); b.add(hull(*[(x, yy, zz) for x in (x0, x1) for yy, zz in ((G+1.01, z-.6), (G+1.01, z-.42), (G+2.75, z-1.0), (G+2.75, z-.84))]), WOOD*1.1); b.add(bx(x0+.3, x1-.3, G+.3, G+.42, z-1.75, z-1.25), WOOD2)
+            for x in (x0, x1-.22): b.add(one(*side_plate_(Polygon([(z-1.15, G), (z+.85, G), (z+.85, G+.7), (z+.7, G+1.66), (z+.2, G+1.96), (z-.55, G+1.86), (z-.8, G+2.95), (z-1.15, G+2.95)]), x, x+.22)), WOOD2*1.2)
         pews.append(b)
     # three chandeliers
     ch = Cosa('Candiles', 'Metal', smooth=36, join=False); bu = Cosa('Bulb', 'Neon', paint=True, smooth=60, shadow=False)

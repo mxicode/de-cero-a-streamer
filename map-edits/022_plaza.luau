@@ -22,7 +22,7 @@ for _ = 1, 8 do X.D.chance() end
 
 -- small things: where (x, z, turn)
 local pi = math.pi
-X.BOLEROS = { { 634, 129.5, 0 } }
+X.BOLEROS = { { 616.5, 122.6, 0 } }
 X.DOMINOS = { { 611, 186.5, 0.4 }, { 604, 194, 0.1 } }
 X.FREE_STOOL = { false, true, false, true }
 X.STONES = { { 716, 62.4, 0, "PLAZUELA 27 DE SEPTIEMBRE" }, { 624, 62.4, 0, "PLAZUELA 27 DE SEPTIEMBRE" } }
