@@ -288,6 +288,8 @@ local NEEDS = {
 	moto = { up = 2.2, box = Vector3.new(2.4, 3, 5.2), long = 6.6, has = "HasMoped", full = "Aquí no cabe la moto. Busca un lugar abierto en el piso." },
 	caballo = { up = 3.5, box = Vector3.new(2.8, 5, 8.2), long = 8.2, has = "HasHorse", full = "Aquí no cabe el caballo. Busca un lugar abierto en el piso." },
 }
+local probe = Instance.new("Part") -- (as big as what is called: is it free there?)
+probe.Name, probe.Anchored, probe.CanCollide, probe.CanTouch, probe.Transparency = "Hueco", true, false, false, 1
 -- puts it there (`base` = where its chassis goes), takes the old one away and sets its owner on it, who may be somewhere else
 -- (`far`). true = done
 local function handOut(player, need, base, far)
@@ -390,9 +392,14 @@ local function spawnFor(player, what)
 		op.FilterType = Enum.RaycastFilterType.Exclude
 		op.FilterDescendantsInstances = exclude
 		op.RespectCanCollide = true
-		local cf = CFrame.new(groundPos + Vector3.new(0, need.up, 0)) * turn
-		local hits = workspace:GetPartBoundsInBox(cf, Vector3.new(need.box.X, need.box.Y, long), op)
-		return #hits == 0
+		local cf, size = CFrame.new(groundPos + Vector3.new(0, need.up, 0)) * turn, Vector3.new(need.box.X, need.box.Y, long)
+		if #workspace:GetPartBoundsInBox(cf, size, op) == 0 then return true end
+		-- that looked only at the box around each thing, and the one around a hedge goes over the whole garden and the way beside it:
+		-- now the real shapes
+		probe.Size, probe.CFrame, probe.Parent = size, cf, workspace
+		local free = #workspace:GetPartsInPart(probe, op) == 0
+		probe.Parent = nil
+		return free
 	end
 	-- and of hills and rocks? (Terrain is no part, the box above doesn't see it: at the foot of the Cerro the front half of it
 	-- stood inside the rock)
