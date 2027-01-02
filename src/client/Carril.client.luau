@@ -346,6 +346,7 @@ local touch = UserInputService.TouchEnabled
 local BEAT = touch and "ARRE cada que se junten las marcas" or "W cada que se junten las marcas"
 local BLUE = touch and "Toca ESPUELAS en vez de ARRE: vale por los dos" or "Shift o N en vez de W: vale por los dos"
 local raced, fresh, shownSpurs = 0, 0, false -- races since I came here; how often the spurs had been used when I stood in the gate
+local hinted = -99 -- when the first hint of this race came: the next one waits until one could read it
 local WORDS = {                 -- what the last ARRE was worth
 	perfecto = { "¡PERFECTO!", Screen.GOLD }, bien = { "BIEN", Screen.GREEN }, temprano = { "TEMPRANO", Screen.RED }, tarde = { "TARDE", Screen.RED }, nada = { "¡ARRE!", Screen.RED },
 	nitro = { "¡ESPUELAS!", Screen.BLUE },
@@ -378,6 +379,7 @@ local function happened()
 			raced += 1
 			if raced <= 3 and next(beaten()) == nil then
 				-- somebody who is new here: how it goes
+				hinted = os.clock() + 0.8
 				task.delay(0.8, function() if race.mode == "corre" then screen:say("AGARRA EL PASO", BEAT, Screen.GOLD, 2.6) end end)
 			end
 		elseif what == "arre" then
@@ -556,7 +558,7 @@ RunService.PreSimulation:Connect(function(dt)
 		screen:bar(near and race.mode == "libre" and t > 0 and { time = t, marks = marks, of = #marks } or nil)
 	else screen:bar(nil) end
 	screen:pulse(race.mode == "corre" and race.race or nil)
-	if race.mode == "corre" and race.race and race.race.blue and not shownSpurs and raced <= 3 and next(beaten()) == nil then
+	if race.mode == "corre" and race.race and race.race.blue and not shownSpurs and os.clock() - hinted > 1.6 and raced <= 3 and next(beaten()) == nil then
 		shownSpurs = true
 		screen:say("¡MARCAS AZULES!", BLUE, Screen.BLUE, 2)
 	end

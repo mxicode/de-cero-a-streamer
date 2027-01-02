@@ -1,5 +1,6 @@
--- The rules of the races (src/shared/Carrera/Pace.luau, Mine.luau) for cars and horses, without Roblox. Four parts:
+-- The rules of the races (src/shared/Carrera/Pace.luau, Mine.luau) for cars and horses, without Roblox. Five parts:
 --   rules      nothing is quicker than a perfect run, every mistake costs, everything one buys helps
+--   blue       one thumb for two buttons: NITRO (ESPUELAS) on a blue mark counts for both, and costs (nearly) nothing
 --   rivals     every rival of the house: in time at the line, never backwards, stands still soon enough, its numbers add up
 --   people     who beats whom: a thousand races of people of different skill against every rival
 --   vehicles   the real vehicles (the simulation) do what the rules say, at 30 and 60 frames per second
@@ -61,6 +62,64 @@ if wanted("rules") then
 				check(go(rules, s, long, { gas = true }) > best + 1, key .. ": one only has to hold the gas")
 			end
 			print(string.format("   %-14s%s", key, row))
+		end
+	end
+end
+
+---------------------------------------------------------------------
+if wanted("blue") then
+	print("== one thumb: seconds lost against the perfect run (nothing bought / everything) with NITRO on the first blue mark, 0.3 s before it, 0.1 s behind it, on the second one")
+	-- it presses at every mark, but NITRO at blue mark number `nth`, `off` seconds late. After that it needs 0.6 s to get back to the gas
+	local function thumb(track, s, nth, off)
+		local mine = Mine.new(Pace[track.RULES], s, track.LONG, "CAMBIO")
+		local bottle, left = { on = false, charge = 1 }, s[4]
+		local dt, t, busy, was, blue, opened, pressed = 1 / 60, 0, -1, -1, 0, nil, nil
+		local good, all = 0, 0
+		local next, color -- (a mark has its color from the moment it is the next one: nobody can answer to one that comes at the last moment)
+		while t < 90 do
+			local call, far = mine.call, mine.pace.far
+			local q = { gas = 1, brake = 0, hand = 0, steer = 0 }
+			local due, now = call.due, call.shifts
+			if due and not bottle.on and left == s[4] then
+				if next ~= now then next, color = now, call.blue elseif color ~= call.blue then check(false, string.format("mark %d changes its color %.2f s before it", now + 1, due)) color = call.blue end
+			end
+			if due and call.blue and now ~= was then was = now blue += 1 end
+			if due and not opened and blue >= nth and call.blue and due + off <= dt / 2 then
+				q.nitro, opened, busy, pressed = true, far, t + 0.6, now
+			elseif due and t > busy and due <= dt / 2 and pressed ~= now and not (call.blue and not opened and blue >= nth) then q.press, pressed = true, now end
+			mine:frame(dt, far, mine.pace.speed, q, bottle)
+			bottle.on = bottle.on or q.nitro == true -- (the game opens it after the race has seen the button)
+			if bottle.on then left -= dt bottle.charge, bottle.on = math.max(0, left / s[4]), left > 0 end
+			local n = mine.news
+			if n then mine.news = nil all += 1 if n[1] == "perfecto" or n[1] == "bien" or n[1] == "nitro" then good += 1 end end
+			if mine.pace.far >= track.LONG then return t + dt * (track.LONG - far) / (mine.pace.far - far), opened, good, all, mine end
+			t += dt
+		end
+		return 99
+	end
+	for _, q in TRACKS do
+		local track = q[1]
+		for _, key in q[2] do
+			local row = ""
+			for _, full in { SETUPS[1], SETUPS[#SETUPS] } do
+				local s = strength(key, full)
+				Mine.Lag = 0
+				local best = Pace.best(Pace[track.RULES], s, track.LONG)
+				local lost = {}
+				for i, how in { { 1, 0 }, { 1, -0.3 }, { 1, 0.1 }, { 2, 0 } } do
+					Mine.Lag = 0
+					local time, opened, good, all, mine = thumb(track, s, how[1], how[2])
+					lost[i] = opened and time - best or nil
+					if i <= 3 then check(opened ~= nil, key .. ": no mark is blue") end
+					if opened then
+						check(good == all, string.format("%s: NITRO on blue mark %d (%.1f s off): %d of %d presses were bad", key, how[1], how[2], all - good, all))
+						check(mine.pace.streak == mine.pace.shifts, string.format("%s: the series broke (%d of %d)", key, mine.pace.streak, mine.pace.shifts))
+					end
+				end
+				check(lost[1] < 0.12, string.format("%s: NITRO on the first blue mark costs %.2f", key, lost[1]))
+				row ..= "   |  " .. string.format("%.2f  %.2f  %.2f  %s", lost[1], lost[2], lost[3], lost[4] and string.format("%.2f", lost[4]) or " -- ")
+			end
+			print(string.format("%-14s", key) .. row)
 		end
 	end
 end

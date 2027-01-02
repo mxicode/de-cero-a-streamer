@@ -302,6 +302,7 @@ end
 World.WIDE = workspace:FindFirstChild("Map") ~= nil and workspace.Map:GetAttribute("CallesAnchas") ~= nil
 World.HIDDEN = World.WIDE and workspace.Map:GetAttribute("PistaEscondida") ~= nil -- the strip behind its rock (edit 015)
 World.EAST = World.WIDE and workspace.Map:GetAttribute("ArranconesLargo") and 316 or 0 -- the strip ends this much further east since it is 800 long (edit 021)
+World.LINE = World.EAST > 0 and 276 or 0 -- and its finish line this much
 local MOVED = {
 	strip = { 120, 76 }, dunes = { 120, 76 }, cerro = { 0, 48 }, sierra = { 0, -64 }, speedway = { -60, 48 },
 	jump = { -120, -13.2 }, burnout = { -120, 0 }, street = { 0, -16 },
@@ -316,7 +317,8 @@ local function all(place, pts) for _, p in pts do p[1], p[2] = World.at(place, p
 -- the drag strip as the server leaves it: without its sand, and with the wall behind its net
 function World.strip()
 	local text = SRC["src/place/ServerScriptService/ArranconesCarrera.server.luau"]
-	local from = string.find(text, "\ndo\n", string.find(text, "-- The dunes were", 1, true), true)
+	-- (the sand: only up to version 204, since edit 021 the map has it right)
+	local from = string.find(text, "\ndo\n", string.find(text, "-- The dunes were", 1, true) or string.find(text, "-- With nitro the fastest cars take off", 1, true), true)
 	SRC.sand = string.sub(text, from, string.find(text, "\nlocal START_X", from, true) or string.find(text, "\n-- (somebody has to make it", from, true))
 	World.run("sand", RS)
 	task.wait(0.6)
@@ -435,7 +437,7 @@ World.ROUTES = {
 		and { { 285, 24 }, { 500, 24 }, { 524, 0 }, { 524, -150 }, { 540, -180 }, { 630, -180 }, { 656, -160 }, { 656, -40 }, { 630, -24 }, { 295, -24 } }
 		or { { 240, 8 }, { 430, 8 }, { 456, -10 }, { 456, -138 }, { 470, -156 }, { 556, -156 }, { 576, -140 }, { 576, -24 }, { 560, -8 }, { 250, -8 } } },
 	Oval = { speed = 200, corner = 70, pts = all("speedway", join({ { -740, 191 }, { -560, 191 } }, arc(-548, 398, 207, -90, 90, 14), { { -560, 605 }, { -740, 605 } }, arc(-758, 398, 207, 90, 270, 14), { { -650, 191 } })) },
-	Strip = { speed = 300, corner = 300, pts = all("strip", { { 328, 389 }, { 600, 389 }, { 1010, 389 } }), stop = (World.at("strip", 868, 0)) },
+	Strip = { speed = 300, corner = 300, pts = all("strip", { { 328, 389 }, { 600, 389 }, { 1010 + World.LINE, 389 } }), stop = (World.at("strip", 868, 0)) + World.LINE },
 	Return = World.HIDDEN and { speed = 90, corner = 22, pts = { { 1100 + World.EAST, 472 }, { 1132 + World.EAST, 470 }, { 1148 + World.EAST, 456 }, { 1151 + World.EAST, 426 }, { 1144 + World.EAST, 409 }, { 1126 + World.EAST, 403 }, { 560, 403 }, { 480, 435 }, { 452, 435 }, { 434, 442 }, { 428, 458 }, { 434, 474 }, { 454, 479 } } }
 		or { speed = 90, corner = 22, pts = all("strip", { { 980, 396 }, { 1012, 394 }, { 1028, 380 }, { 1031, 350 }, { 1024, 333 }, { 1006, 327 }, { 332, 327 }, { 312, 331 }, { 305, 344 }, { 305, 360 }, { 314, 372 }, { 334, 375 } }) }, -- (a sign's post stands at 1020, 349)
 	Jump = { speed = 60, corner = 60, pts = all("jump", { { -1063, -150 }, { -1063, -227 }, { -1063, -275 }, { -1063, -360 } }) },

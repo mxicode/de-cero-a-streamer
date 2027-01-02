@@ -115,7 +115,9 @@ end
 -- the thumb on ARRE (a computer has keys)
 local function gas(s)
 	local r = s.controls.rects.Gas
-	if s.device.mouse then s.keys[roblox.Enum.KeyCode.W] = true else s.thumb = s:finger(r.x + r.w / 2, r.y + r.h / 2) end
+	if not s.device.mouse then s.thumb = s:finger(r.x + r.w / 2, r.y + r.h / 2) return end
+	s.keys[roblox.Enum.KeyCode.W] = true
+	s.UIS.InputBegan:Fire({ KeyCode = roblox.Enum.KeyCode.W, UserInputType = roblox.Enum.UserInputType.Keyboard }, false)
 end
 local function off(s)
 	if s.device.mouse then s.keys[roblox.Enum.KeyCode.W] = nil else s:lift(s.thumb) end
@@ -139,6 +141,7 @@ function Races.till(s, moment)
 	gas(s)
 	Races.gallop(s, 0.5, 20)
 	if moment == "sale" then return end
+	if moment == "azul" then Races.blue(s, Races.gallop) return end
 	if moment == "atras" then Races.gallop(s, 1, 10) Races.gallop(s, 2.5, 14) return end -- (four seconds gone, La Chancla is ahead)
 	Races.gallop(s, 7, 46)
 	if moment == "corre" then return end
@@ -181,6 +184,41 @@ function Races.saved(t, s, till, why, revenge)
 	t.errors()
 end
 -- pictures: carril = racing, carrilcajon, carrillisto, carrilsale, carrilfalso, carrilmeta, carrilgana, carrilpierde, ...
+-- hits every mark up to the first blue one (the one where NITRO or ESPUELAS counts for both), and stops a moment before it
+function Races.blue(s, drive, before)
+	for _ = 1, 60 * 20 do
+		local mine = s.run.mine
+		local call = mine and mine.call
+		if not call then drive(s, 1 / 60, 14) continue end
+		if call.blue and call.due and call.due < (before or 0.28) then return true end
+		if call.due and call.due <= 0 and not call.blue then Races.off(s) drive(s, 1 / 60, mine.pace.speed) Races.gas(s) end
+		drive(s, 1 / 60, mine.pace.speed)
+	end
+	return false
+end
+-- a blue mark: under it stands which button, that one lights up and the gas does not, and one tap there is good for both
+function Races.azul(t, s, drive, word, hud)
+	local ok, rect, show, mine = t.ok, t.rect, s.show, nil
+	if not ok(Races.blue(s, drive, 0.05), "no mark is blue") then return end
+	mine = s.run.mine
+	ok(show.word2.Visible and show.word2.Text == word and show.hands[1].BackgroundColor3 == show.word2.TextColor3, "a blue mark says " .. show.word2.Text)
+	local hint = s.playerGui[hud].Aviso
+	local a, b = rect(show.word2), rect(hint)
+	local x, y = t.overlap(a, b)
+	ok(not hint.Visible or x <= 0 or y <= 0, "the word of a blue mark is on top of the big letters")
+	local function light(name) local g = s.controls.buttons[name].button:FindFirstChild("Glow", true) return g and 1 - g.BackgroundTransparency or 0 end
+	if not s.device.mouse then ok(light("Nitro") > 0.3 and light("Gas") == 0, string.format("at a blue mark the gas shines %.2f, the other button %.2f", light("Gas"), light("Nitro"))) end
+	local before, r = mine.pace.shifts, s.controls.rects.Nitro
+	local thumb
+	if s.device.mouse then s.keys[roblox.Enum.KeyCode.LeftShift] = true else Races.off(s) thumb = s:finger(r.x + r.w / 2, r.y + r.h / 2) end
+	for _ = 1, 12 do drive(s, 1 / 60, mine.pace.speed) end
+	ok(mine.pace.shifts == before + 1 and mine.pace.streak == mine.pace.shifts, string.format("the button of a blue mark: %d marks hit (before %d), %d in a row", mine.pace.shifts, before, mine.pace.streak))
+	ok(show.word2.Text == "¡" .. word .. "!", "after it: " .. show.word2.Text)
+	ok(not mine.call.blue, "the next mark is blue again")
+	if s.device.mouse then s.keys[roblox.Enum.KeyCode.LeftShift] = nil else s:lift(thumb) Races.gas(s) end
+	drive(s, 0.1, mine.pace.speed)
+	t.errors()
+end
 function Races.look(s, state)
 	s.player:SetAttribute("CarrilVencidos", "")
 	Races.start(s)
@@ -398,6 +436,16 @@ function Races.check(t)
 	end
 
 	-- the buttons of the card, hints and banners that wait, the pedals under it
+	for _, name in { "iphone16pro", "android-small", "ipad", "pc" } do
+		if not t.mine() then continue end
+		t.where("carril, blue mark, " .. name)
+		local s = Stage.new(t.root, Stage.device(name))
+		s.player:SetAttribute("CarrilVencidos", "")
+		s:hud("StreamHUDv2", "HUD menu", "mission hud")
+		Races.start(s)
+		Races.till(s, "sale")
+		Races.azul(t, s, Races.gallop, "ESPUELAS", "CarrilHUD")
+	end
 	if not t.mine() then return end
 	local function fresh(origin)
 		local s = Stage.new(t.root, Stage.device("iphone16pro"))

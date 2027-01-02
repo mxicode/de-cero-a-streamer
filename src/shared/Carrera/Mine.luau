@@ -40,6 +40,7 @@ Mine.Lag = 0.045
 local LEARN, MOST = 0.2, 0.12
 local THUMB = 0.6     -- seconds from one button to the other and back: half a beat of a horse, or the next gear
 local REST = 0.3      -- seconds after a mark that was hit that way: a press that comes late for it counts for nothing
+local NEARLY = 3      -- studs: a mark this little before the place where the nitro is worth all of it is blue as well
 
 function Mine.new(rules, strength, long, word)
 	local self = setmetatable({
@@ -94,7 +95,9 @@ function Mine:show(bottle)
 	local due = p.due[1]
 	c.word, c.due, c.after, c.shifts, c.streak = self.word, due, p.due[2], p.shifts, p.streak
 	c.nitro = p.far >= self.from and self:ready(bottle)
-	c.blue = due ~= nil and self:ready(bottle) and p:ahead(max(due, 0)) >= self.from
+	-- (asked once for every mark, when it becomes the next one: a color that comes at the last moment helps nobody)
+	if due and self.asked ~= p.shifts then self.asked, self.blue = p.shifts, p:ahead(max(due, 0)) >= self.from - NEARLY end
+	c.blue = due ~= nil and self.blue == true and self:ready(bottle)
 	if p.beat then
 		c.glow = clamp(1.25 - abs(due) / 0.16, 0, 1)
 		c.tact = (0.55 + (p.t - p.beat) / p.rules.beat * 2) % 1 -- (on the beat the leading front foot comes down)

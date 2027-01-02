@@ -160,7 +160,7 @@ return function(K, roblox, B)
 	local posts = {}
 	for _, x in masts do table.insert(posts, V3(x, 0, hs)) end
 	for _, x in { 994, 1092, 1190 } do table.insert(posts, V3(x, 0, 512.4)) end
-	for _, x in { 1056, 1156 } do table.insert(posts, V3(x, 0, 517.2)) end
+	for _, x in { 1056, 1156 } do table.insert(posts, V3(x, 0, 516.3)) end
 	local function free(x, z) for _, p in posts do if math.abs(p.X - x) < 1.8 and math.abs(p.Z - z) < 1.8 then return false end end return true end
 	local x, n = 981, 0
 	while x < 1227 and n < #row do

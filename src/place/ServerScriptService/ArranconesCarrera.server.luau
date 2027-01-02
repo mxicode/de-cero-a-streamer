@@ -26,7 +26,8 @@
   rivals beaten in a fair race; `won` = those from before (version 200), kept and not used any more.
   Everything one sees and hears there (lights, people, the rival's car) belongs to the phones: src/client/Arrancones.
 
-  It also takes the sand off the strip when the server starts, and puts a wall behind the net (see below).
+  It also puts a wall behind the net (see below). The sand of the beach lies higher than the asphalt; the map itself leaves it out of
+  the strip since edit 021 (until version 204 this script took it off each time the server started).
 ]]
 local Players = game:GetService("Players")
 local RunService = game:GetService("RunService")
@@ -35,38 +36,6 @@ local ReplicatedStorage = game:GetService("ReplicatedStorage")
 local ServerStorage = game:GetService("ServerStorage")
 local DataStoreService = game:GetService("DataStoreService")
 local HttpService = game:GetService("HttpService")
-
----------------------------------------------------------------------
--- The dunes were 1.5 to 2 studs above the asphalt over the second half of the strip (x 792-1164), its return lane and
--- the turn between them. Real tires need the asphalt, so the sand there goes down to just below it. The sand next to
--- the strip stays and slopes down to it.
----------------------------------------------------------------------
-do
-	local terrain = workspace.Terrain
-	local LEVEL = 0.4 -- how full the ground layer is left (its surface ends about half a stud under the asphalt)
-	for _, a in ipairs({ { 792, 1164, 440, 504 }, { 792, 1164, 392, 416 }, { 1116, 1164, 416, 440 } }) do
-		local ok, err = pcall(function()
-			local region = Region3.new(Vector3.new(a[1], -4, a[3]), Vector3.new(a[2], 12, a[4])):ExpandToGrid(4)
-			local material, fill = terrain:ReadVoxels(region, 4)
-			for x = 1, material.Size.X do
-				for y = 1, material.Size.Y do
-					for z = 1, material.Size.Z do
-						local m = material[x][y][z]
-						if m ~= Enum.Material.Air and m ~= Enum.Material.Water then
-							if y == 1 then
-								fill[x][y][z] = math.min(fill[x][y][z], LEVEL)
-							else
-								material[x][y][z], fill[x][y][z] = Enum.Material.Air, 0
-							end
-						end
-					end
-				end
-			end
-			terrain:WriteVoxels(region, 4, material, fill)
-		end)
-		if not ok then warn("[Arrancones] arena en la pista: " .. tostring(err)) end
-	end
-end
 
 ---------------------------------------------------------------------
 -- With nitro the fastest cars take off at the tire wall and fly over the net behind the finish line (14 studs high).

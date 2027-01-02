@@ -112,6 +112,7 @@ function Strips.till(s, moment, fast) -- fast = a car: everything goes by sooner
 	Strips.drive(s, 0.3, 14)
 	if moment == "perfecta" or moment == "dormido" then return end
 	if moment == "atras" then Strips.drive(s, 4, 9) return end -- (La Pulga is ahead)
+	if moment == "azul" then Races.blue(s, Strips.drive) return end
 	if fast then Strips.drive(s, 0.9, 58) Strips.drive(s, 1.5, 104) else Strips.drive(s, 1.5, 24) Strips.drive(s, 5, 62) end
 	if moment == "corre" then return end
 	while s.run.mode == "corre" do Strips.drive(s, 0.1, 76) end
@@ -263,7 +264,7 @@ function Strips.check(t)
 			s.playerGui.MissionHUD.Status.Visible, s.playerGui.MissionHUD.Timer.Visible = false, false
 			-- (the rest of the way in one jump)
 			s.car.chassis.CFrame += Vector3.new(s.run.far < 440 and 470 - s.run.far or 0, 0, 0)
-			for _ = 1, 40 do if s.run.mode == "corre" then Strips.drive(s, 0.1, 76) end end
+			for _ = 1, 90 do if s.run.mode == "corre" then Strips.drive(s, 0.1, 76) end end
 			Races.off(s)
 			Gui.run(0.3)
 			clean(s, "over the line", "Aviso")
@@ -304,6 +305,18 @@ function Strips.check(t)
 		end
 	end
 
+	for _, name in { "iphone16pro", "android-small", "ipad", "pc" } do
+		for _, ride in { "Moto", "Toro" } do
+			if not t.mine() then continue end
+			t.where("arrancones, blue mark, " .. name .. " " .. ride)
+			local s = Stage.new(t.root, Stage.device(name))
+			s.player:SetAttribute("ArranconesVencidos", "")
+			s:hud("StreamHUDv2", "HUD menu", "mission hud")
+			Strips.start(s, ride == "Toro" and { ride = ride, mods = { MaxSpeed = 145, Accel = 46, NitroPower = 1.35, NitroTime = 3, NitroNivel = 1 } } or nil)
+			Strips.till(s, "perfecta")
+			Races.azul(t, s, Strips.drive, "NITRO", "ArranconesHUD")
+		end
+	end
 	if not t.mine() then return end
 	local function fresh(origin, opt)
 		local s = Stage.new(t.root, Stage.device("iphone16pro"))

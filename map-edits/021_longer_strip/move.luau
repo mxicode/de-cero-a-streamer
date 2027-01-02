@@ -36,16 +36,7 @@ return function(K, roblox, B)
 	for _, p in pro.TorresLuz:GetChildren() do
 		if p.CFrame.X > 1100 then K.shift(p, FAR, 0, 0) elseif p.CFrame.X > CUT then K.shift(p, FINISH, 0, 0) end
 	end
-	-- ambulance, tow truck, photographers: edit 019 left them 1.5 studs up in the air, where the sand of an old hill had been
-	local UP = { Camara = 1, Foto = 1, Graba = 1, Ambulancia = 1, Doctora = 1, Grua = 1, Mecanica = 1, Cono = 3 }
-	local down = {}
-	for _, p in live.Meta:GetChildren() do
-		local cf = p:IsA("Model") and p:FindFirstChildWhichIsA("BasePart").CFrame or p.CFrame
-		local air = UP[p.Name] and cf.Z < 430
-		if air then down[p.Name] = (down[p.Name] or 0) + 1 end
-		K.shift(p, FINISH, air and -1.5 or 0, 0)
-	end
-	for n, many in UP do assert(down[n] == many, n .. " at the finish: " .. tostring(down[n])) end
+	for _, p in live.Meta:GetChildren() do K.shift(p, FINISH, p.Name == "Cono" and 0.95 or 0, 0) end -- (the cones were half in the sand)
 
 	-------------------------------------------------------------- photo cells: the line and the half way mark
 	-- half way stands between the high walls now: its boards go in front of them
@@ -103,12 +94,16 @@ return function(K, roblox, B)
 		B.copy(pole, CF.new((i - 1) * 100, 0, 0), walls)
 	end
 	for _, p in walls:GetChildren() do
-		if p.Name == "PosteDistancia" and (p.CFrame.X < 780 or p.CFrame.X > 1000) then
-			local top = p.CFrame.Y + p.Size.Y / 2
-			local low = p.CFrame.X < 780 and 0.35 or -0.1
-			K.touch(p, "down to the ground")
-			p.Size = V3(p.Size.X, top - low, p.Size.Z)
-			p.CFrame = CF.new(p.CFrame.X, (top + low) / 2, p.CFrame.Z)
+		local x = p.CFrame.X
+		if (p.Name == "PosteDistancia" or p.Name == "Distancia") and (x < 780 or x > 1000) then
+			K.shift(p, 0, 0, -0.9) -- out of the way of who walks there
+			if p.Name == "PosteDistancia" then
+				local top = p.CFrame.Y + p.Size.Y / 2
+				local low = x < 780 and 0.35 or -0.1
+				K.touch(p, "down to the ground")
+				p.Size = V3(p.Size.X, top - low, p.Size.Z)
+				p.CFrame = CF.new(x, (top + low) / 2, p.CFrame.Z)
+			end
 		end
 	end
 

@@ -2,8 +2,8 @@
 --   DEVICES=iphone16pro,ipad   STATE=drive,rest,nitro,burn,chute,bike,wheelie,bikenitro,horse,horsestand,horsespurs,left,big,small,pill,options,clip,clips,hot,graba,hecho,guardar,guardar2,permiso,autoclips,autoclip,menu,mission,walk,store,first,garage,chuy,cars,nocel,cel,equipo,envivo,michelabs,clamatos   BACK=<picture behind>
 --   (the games: trafico,tacos,topos,hockey,alitas,preparado; with 0 at the end = before it starts, with 9 = how it went)
 --   (the billar: billar0 = choosing, billarw = waiting for a friend, billar1 = the first shot, billar = aiming, billarp = pulling, billar9 = how it went)
---   (the horse races: carrilcajon = waiting in the gate, carrillisto, carrilsale, carrilfalso, carril = racing, carrilatras = the rival is ahead, carrilmeta, carrilcielo = the photo finish from the sky, carrildicho = with who won, carrilgana, carrilpierde, carrilnariz, carrilestrella, carrilvarios, carrilnada, carriltelon)
---   (the drag races: arrlinea = on the line, arrquema = smoke, arrlisto, arrambar, arrroja, arrverde, arrperfecta, arrdormido, arrcorre = racing, arratras, arrmeta, arrcielo = the photo finish from the sky, arrdicho = with who won, arrgana, arrpierde, arrfoto, arrestrella, arrvarios, arrnada, arrtelon)
+--   (the horse races: carrilcajon = waiting in the gate, carrillisto, carrilsale, carrilfalso, carril = racing, carrilatras = the rival is ahead, carrilmeta, carrilazul = a mark that belongs to the espuelas, carrilcielo = the photo finish from the sky, carrildicho = with who won, carrilgana, carrilpierde, carrilnariz, carrilestrella, carrilvarios, carrilnada, carriltelon)
+--   (the drag races: arrlinea = on the line, arrquema = smoke, arrlisto, arrambar, arrroja, arrverde, arrperfecta, arrdormido, arrcorre = racing, arratras, arrmeta, arrazul = a mark that belongs to the nitro, arrcielo = the photo finish from the sky, arrdicho = with who won, arrgana, arrpierde, arrfoto, arrestrella, arrvarios, arrnada, arrtelon)
 --   CHOICE="tamano=chico;lado=derecha"      what the player picked in the window CONTROLES
 --   NITRO=1..4   the level of the nitro    CAR=Toro   the car in the garage    ORIGIN=Mochis    RIDE=Toro   the vehicle of a drag race
 -- then:   node draw.js <out.json> <folder> [scale] [font folder]
@@ -33,7 +33,7 @@ for name in string.gmatch(OPT.DEVICES or "iphone16pro", "[^,]+") do
 		end
 		if string.sub(state, 1, 6) == "carril" or string.sub(state, 1, 3) == "arr" then -- the horse races, the drag races
 			if string.sub(state, 1, 3) == "arr" then Strips.look(s, state, OPT.RIDE) else Races.look(s, state) end
-			if string.find(" arrverde arrcorre arratras arrmeta carrilsale carril carrilatras carrilmeta ", " " .. state .. " ", 1, true) then -- (every race records itself)
+			if string.find(" arrverde arrcorre arrazul arratras arrmeta carrilsale carril carrilazul carrilatras carrilmeta ", " " .. state .. " ", 1, true) then -- (every race records itself)
 				s.streamRemote.OnClientEvent:Fire({ tipo = "grabar", motivo = "arrancon" }) Gui.run(0.05)
 			end
 			table.insert(out, s:picture(name .. "-" .. state, OPT.BACK))

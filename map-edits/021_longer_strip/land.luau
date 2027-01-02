@@ -71,4 +71,29 @@ return function(K, roblox, B, t)
 		return kind, f
 	end)
 	print(string.format("   rock: %d columns, %d voxels, up to %.0f studs high", count, voxels, highest))
+
+	-------------------------------------------------------------- the sand along the strip
+	-- Roblox draws (and feels) sand higher than one would think: at the lowest corner of the top voxel + 2 + 4 * how full it is.
+	-- So the beach lies at 1.5 to 2, over the asphalt (0.4). Until now the server took the sand off the strip and the return lane
+	-- each time it started (ArranconesCarrera); here it is right from the beginning, and that part of the script is gone.
+	-- Where the crowd stands in the new stretch it goes down as well, to just under the shoulders (0.3); behind the finish line and
+	-- toward the sea everything stays on 1.5 as it was
+	local UNDER, FLOOR = 102, 133 -- -0.4 and 0.09
+	local PLACES = {
+		{ 792, B.M.SAND + 4, 440, 504, UNDER }, { 792, B.M.SAND + 4, 392, 416, UNDER }, { B.M.SAND - 44, B.M.SAND + 4, 416, 440, UNDER },
+		{ 960, 1236, 416, 440, FLOOR }, { 960, 1236, 504, 548, FLOOR },
+	}
+	local low, off, rock = 0, 0, 0
+	t:edit({ 792, 1480, -4, 64, 392, 548 }, function(material, fill, x, y, z)
+		if material == "Air" or material == "Water" then return end
+		for _, a in PLACES do
+			if x >= a[1] and x < a[2] and z >= a[3] and z < a[4] then
+				if material ~= "Sand" then rock += 1 end
+				if y >= 0 then off += 1 return "Air", 0 end
+				if fill > a[5] then low += 1 return material, a[5] end
+				return
+			end
+		end
+	end)
+	print(string.format("   sand: %d voxels lower, %d gone (%d of them rock)", low, off, rock))
 end

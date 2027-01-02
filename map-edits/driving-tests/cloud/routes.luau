@@ -1,16 +1,7 @@
 -- Every vehicle over the real map with the game's complete driving script, driven with a gamepad.
 --   pack.py routes.luau CARS=Toro,Moto [ROUTES=McAllen,Strip]
 local client = World.client()
--- the drag strip script takes the sand off the asphalt first (only that part of it runs here)
-do
-	local text = SRC["src/place/ServerScriptService/ArranconesCarrera.server.luau"]
-	local a = string.find(text, "-- The dunes were", 1, true)
-	local from = string.find(text, "\ndo\n", a, true)
-	local to = string.find(text, "\nend\n", from, true)
-	SRC.sand = "local ok = true\n" .. string.sub(text, from, to + 4)
-	World.run("sand", RS)
-	task.wait(0.6)
-end
+World.strip()
 local TRACE = OPT.TRACE == "1"
 if TRACE then
 	World.onHit = function(model, b, hit, j, v, s)
