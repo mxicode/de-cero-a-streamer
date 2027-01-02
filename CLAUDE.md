@@ -153,6 +153,11 @@ Test place for dry runs: `78689508614588` (same universe). Full commands: `map-e
 - In the cars avatars looked bald: until 208 `Cabin` did not draw hair and hats that did not fit under the roof. Now one sits deeper and everything stays on (rules: "Nobody's head through a roof, and nobody bald" above). Found and fixed in Eze's other chat, tested with the 60 most liked hair and hats of Roblox's catalog in all nine cars with a roof: all stay on, 51 fit under it completely, 9 tall ones come through by 0.04 to 1.25 studs.
 - The last version without this is 208; going back = 208 with the `src/` of commit `4bd0f60`. The map is the same in both, the line of numbers still starts with v28.
 
+## The plaza of Los Mochis (edit 022, only planned, 2027-01-02)
+- Eze wants a traditional Mexican plaza down to the malecón: church Sagrado Corazón, kiosko with the banda, fountain, donors, top of the week, walking and horses only; the gym moves, the dunes El Ingenio go. The brief in Eze's words: `map-edits/022_plaza/BRIEF.md`.
+- The layout is drawn on the live map and was sent to Eze on 2027-01-02. What stands where, what would stop working and the answer to it, prizes, order of work: `map-edits/022_plaza/README.md`. `drawing/draw.sh` there draws it again; every measure is in `drawing/parts.py`.
+- **Build nothing before Eze's yes to the layout; publishing needs another one.** Missing from Eze: the two screenshots with the yellow marks, the photo of the church.
+
 ## Open points
 - Limits on some properties in headless execution.
 
