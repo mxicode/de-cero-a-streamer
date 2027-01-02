@@ -1,6 +1,8 @@
 """world.py: the live map around the plaza, without what would go away. WORLD(cut, move) fills mock's lists; also hands out copies of things of the map"""
 from mock import *
-WANT = {'Name','Position','Size','CFrame','size','Color3uint8','Material','Transparency','shape','SolidMeshHolder','InitialSize','UsePartColor','Text','TextColor3','BackgroundColor3','BackgroundTransparency','Face','Enabled','Visible','TextTransparency','Size','Tags','AttributesSerialize'}
+WANT = {'Name','Position','Size','CFrame','size','Color3uint8','Material','Transparency','shape','SolidMeshHolder','InitialSize','UsePartColor','Text','TextColor3','BackgroundColor3','BackgroundTransparency','Face','Enabled','Visible','TextTransparency','Range','Brightness','Color','Tags','AttributesSerialize'}
+import os
+NIGHT = os.environ.get('NIGHT') == '1' # (the windows of the church shine at night)
 KINDS = ('Part','WedgePart','MeshPart','PartOperation','Seat','VehicleSeat','TrussPart','CornerWedgePart','SpawnLocation')
 def load(path): return rbx.Place(path, WANT)
 def tri(P, r):
@@ -19,7 +21,7 @@ def tri(P, r):
     if T is None:
         sh = q.get('shape', 1); T = (CYL if sh == 2 else BALL if sh == 0 else BOX) if c == 'Part' else W if c == 'WedgePart' else BOX
         T = T*size; N = flat(T); C = np.broadcast_to(col, T.shape)
-    return T @ R.T + pos, N @ R.T, C, (1. if q.get('Material') == 288 else 0.), q.get('Transparency', 0)
+    return T @ R.T + pos, N @ R.T, C, (1. if q.get('Material') == 288 or (NIGHT and q.get('Name') == b'Vitrales') else 0.), q.get('Transparency', 0)
 def labels(P, r):
     q = P.props[r]; R, pos = q['CFrame']; out = []
     for k in P.kids[r]:
@@ -52,6 +54,12 @@ class Thing:
         for l in s.t: texts.append({'m': [float(v) for v in (M @ l['m']).reshape(-1)], 'p': [float(v) for v in M @ l['p'] * size + o], 's': [v*size for v in l['s']], 'f': l['f'], 'l': l['l']})
 def WORLD(P, X0, X1, Z0, Z1, cut, terrain=None, sand=None):
     ws = next(r for r, c in P.cls.items() if c == 'Workspace'); n = gone = 0
+    for r in P.below(ws): # the lamps, for the night
+        if P.cls[r] not in ('PointLight', 'SpotLight', 'SurfaceLight') or not P.props[r].get('Enabled', True): continue
+        p = P.parent.get(r)
+        if p is None or 'CFrame' not in P.props[p]: continue
+        q, at = P.props[r], P.props[p]['CFrame'][1]
+        if X0-60 < at[0] < X1+60 and Z0-60 < at[2] < Z1+60: lights.append([*map(float, at), float(q['Range']), *[float(x)*float(q['Brightness']) for x in q['Color']]])
     for r in P.below(ws):
         if P.cls[r] not in KINDS: continue
         lo, hi = extent(P, r)

@@ -1,4 +1,4 @@
--- Where the trees, benches and lamps of the plaza stand: x, z, turn (drawn with the layout, drawing/parts.py; made by a helper, not by hand).
+-- Where the trees, benches and lamps of the plaza stand: x, z, turn (drawn with the layout, drawing/parts.py; made by a helper, not by hand; only the two benches next to the church stand a step further out).
 return {
 trees = {
 	{ 778.6, 136.2 },
@@ -61,10 +61,10 @@ benches = { -- one sits looking away from the flower bed
 	{ 599.38, 219.1, 0.0004 },
 	{ 628.75, 223.1, 0.0004 },
 	{ 657.1, 214.86, 1.5706 },
-	{ 719.92, 233.78, -1.4456 },
+	{ 720.9, 233.78, -1.4456 },
 	{ 777.95, 246.28, 1.0276 },
 	{ 763.96, 268.96, 0.7736 },
-	{ 717.9, 275.57, -1.5706 },
+	{ 718.8, 275.57, -1.5706 },
 	{ 741.23, 309.53, -2.2146 },
 	{ 768.01, 301.47, -1.6686 },
 	{ 723.23, 333.69, -1.9846 },

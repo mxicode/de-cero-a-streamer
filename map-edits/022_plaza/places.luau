@@ -125,6 +125,8 @@ return function(X)
 		local pig = put(donors, "Cochinito" .. c.robux, T + V3(0, 0.22 * c.size, 0), { scale = c.size })
 		K.tag(pig, "PlazaCochinito", { Robux = c.robux })
 	end
+	-- by night: light on the piggy banks and the boards behind them
+	for _, z in { 84, 106 } do night(K.part(donors, "LuzCooperacha", V3(0.4, 0.4, 0.4), at(596.5, z, W.yaw, FLOOR + 13), WARM, nil, { Transparency = 1, CanCollide = false, CanQuery = false, CastShadow = false }), 1.5, 36) end
 
 	-- the top of the week: three boards and the podium
 	local top = group("TopSemana")
@@ -136,6 +138,8 @@ return function(X)
 		local m = put(top, "Podio" .. p.place, at(p.x, p.z, B.yaw))
 		K.touch(m, "new") m:SetAttribute("Lugar", p.place)
 	end
+	-- by night: light on the winners, from where people look at them
+	night(K.part(top, "LuzPodio", V3(0.4, 0.4, 0.4), back * CF.new(0, 11, -33), WARM, nil, { Transparency = 1, CanCollide = false, CanQuery = false, CastShadow = false }), 1.7, 30)
 
 	-- the market: two lanes of stalls under papel picado
 	local market = group("Mercadito")
@@ -176,9 +180,10 @@ return function(X)
 
 	-- bollards: here the plaza begins
 	local posts = group("Bolardos")
-	put(posts, "BolardosN", at(560, 50.6))
-	put(posts, "BolardosO", at(547.4, 66, -pi / 2))
-	put(posts, "BolardosM", at(802, 74, 0, 0.35))
+	local thin = { group = "PropsCalle" } -- (a horse goes through between two of them without getting stuck; motors stop at the wall of src/server/Plaza)
+	put(posts, "BolardosN", at(560, 50.6), thin)
+	put(posts, "BolardosO", at(547.4, 66, -pi / 2), thin)
+	put(posts, "BolardosM", at(802, 74, 0, 0.35), thin)
 
 	-- who may come in: a sign at each way in, for the street and for the plaza
 	local GREEN, CREAM = rgb(22, 62, 44), rgb(255, 240, 206)

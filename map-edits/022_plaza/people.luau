@@ -91,10 +91,7 @@ return function(X)
 		return CF.new(t.x + 15 * cos(a), FLOOR, t.z + 15 * sin(a)) * CF.Angles(0, math.atan2(-cos(a), -sin(a)), 0)
 	end
 	for i = 1, 3 do stand("Vendedor", cart(i) * CF.new(0.4, 0, 3.5), one({ role = "mostrador", on = { "Mandil" }, ella = i == 2 and 1 or 0, vaquero = 1, legs = "Firme" })) end
-	do
-		local m = stand("Globero", cart(4) * CF.new(-0.5, 0, 0.78), one({ role = "globero", ella = 0, vaquero = 1, hat = { "Paja" }, legs = "Firme" }))
-		m:SetAttribute("Trae", "Globos") -- the strings end in the right hand
-	end
+	stand("Globero", cart(4) * CF.new(-0.5, 0, 0.78), one({ role = "globero", ella = 0, vaquero = 1, hat = { "Paja" }, legs = "Firme" })) -- (the strings of the balloons end in the right hand)
 	local BACK = CF.Angles(0, pi, 0)
 	for _, q in { { 1, -1.3, -3.6, { hold = { R = "Elote" } } }, { 1, 1.5, -3.9, { ella = 1 } }, { 2, -0.9, -3.7, { hold = { R = "Vaso" } } }, { 3, 1.2, -3.7, { hold = { R = "Celular" } } } } do
 		stand("Cliente", cart(q[1]) * CF.new(q[2], 0, q[3]) * BACK, one(q[4]))
@@ -111,7 +108,7 @@ return function(X)
 		for _, b in X.seats.bench do if math.abs(b.T.X - x) < 0.5 and math.abs(b.T.Z - z) < 0.5 then return b end end
 		error("no bench at " .. x .. " " .. z)
 	end
-	for _, q in { { 657, 72, -1 }, { 683, 80, 1 }, { 683, 80, -1 }, { 609.3, 75.1, -1 }, { 657, 120.2, 1 }, { 683, 117.6, -1 }, { 688.5, 144.8, -1 }, { 603, 154.2, 1 }, { 736.8, 154.4, 1 }, { 736.8, 154.4, -1 }, { 756, 152.7, 1 }, { 639.9, 188.8, 1 }, { 587.3, 193.6, 1 }, { 704.5, 190.2, -1 }, { 704.5, 190.2, 1 }, { 657, 214.9, 1 }, { 717.9, 275.6, -1 } } do
+	for _, q in { { 657, 72, -1 }, { 683, 80, 1 }, { 683, 80, -1 }, { 609.3, 75.1, -1 }, { 657, 120.2, 1 }, { 683, 117.6, -1 }, { 688.5, 144.8, -1 }, { 603, 154.2, 1 }, { 736.8, 154.4, 1 }, { 736.8, 154.4, -1 }, { 756, 152.7, 1 }, { 639.9, 188.8, 1 }, { 587.3, 193.6, 1 }, { 704.5, 190.2, -1 }, { 704.5, 190.2, 1 }, { 657, 214.9, 1 }, { 718.8, 275.6, -1 } } do
 		local b = bench(q[1], q[2])
 		free(b[q[3]])
 		stand("Sentado", b.T * CF.new(1.45 * q[3], SEAT, -0.08) * BACK, one({ legs = "Sentado", hold = maybe(0.45) or false, vaquero = 0.5 }))

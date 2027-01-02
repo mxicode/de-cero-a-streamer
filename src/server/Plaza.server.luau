@@ -60,7 +60,7 @@ home.Parent = Workspace
 
 local function isVehicle(m) return m:IsA("Model") and m:FindFirstChild("Chassis") ~= nil and (m:GetAttribute("IsMoped") or m:GetAttribute("OwnerUserId") or m:GetAttribute("RentalKind")) ~= nil end
 local function driverOf(m)
-	local seat = m:FindFirstChildWhichIsA("Seat", true) or m:FindFirstChildWhichIsA("VehicleSeat", true)
+	local seat = m:FindFirstChild("Seat") -- (the other one, "Pasajero", is for whoever rides along)
 	return seat and seat.Occupant and Players:GetPlayerFromCharacter(seat.Occupant.Parent) or nil
 end
 -- back onto the nearest free place on a street
@@ -212,8 +212,16 @@ local function figure(user, at)
 	root.Anchored = true
 	m.Parent = home
 	pcall(function() m:ScaleTo(BIG) end)
-	local foot = hum.RigType == Enum.HumanoidRigType.R15 and hum.HipHeight + root.Size.Y / 2 or root.Size.Y * 1.5
-	m:PivotTo(at * CFrame.new(0, foot, 0) * root.CFrame:ToObjectSpace(m:GetPivot()))
+	-- with the feet on the podium: legs are not all as long as the Humanoid says
+	m:PivotTo(at * CFrame.new(0, 4, 0) * root.CFrame:ToObjectSpace(m:GetPivot()))
+	local low = math.huge
+	for _, d in ipairs(m:GetDescendants()) do
+		if d:IsA("BasePart") and d.Transparency < 1 and not d:FindFirstAncestorOfClass("Accessory") then
+			local r, u, l = d.CFrame.RightVector.Y, d.CFrame.UpVector.Y, d.CFrame.LookVector.Y
+			low = math.min(low, d.Position.Y - (math.abs(r) * d.Size.X + math.abs(u) * d.Size.Y + math.abs(l) * d.Size.Z) / 2)
+		end
+	end
+	if low < math.huge then m:PivotTo(m:GetPivot() + Vector3.new(0, at.Position.Y - low, 0)) end
 	return m, hum
 end
 local function dance(hum, place)
