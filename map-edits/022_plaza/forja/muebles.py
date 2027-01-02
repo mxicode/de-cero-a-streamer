@@ -207,7 +207,7 @@ def wall(w=50, h=20, d=1.3):
         for i in range(8): P, F, pal, CI = tiles(w/8-.25, 1.7, 1.55); p = spin(P, 0 if f < 0 else math.pi, (-w/2+(i+.5)*w/8, .6, -.02 if f < 0 else d+.02)); add_colored(az, p, F, pal, CI)
     for x in (-w/2, w/2):
         tr.add(one(bx(x-1.5, x+1.5, 0, 1.6, -.9, d+.9), bx(x-1.2, x+1.2, 1.5, h+1.2, -.6, d+.6), bx(x-1.55, x+1.55, h+1.1, h+1.5, -.95, d+.95), bx(x-1.35, x+1.35, h+1.5, h+1.8, -.75, d+.75)), STONE); tr.add(lathe([(.5, 0), (1.1, .6), (1.35, 1.4), (1.1, 2.3), (.5, 2.9), (.2, 3.3), (.08, 4.0)], 14, (x, h+1.75, d/2)), c3(36, 92, 160))
-    for m in letters('LA COOPERACHA', 2.5, -.28, .1): le.add(m.translate((0, 19.0, 0)), c3(190, 40, 48))
+    for m in letters('LA COOPERACHA', 2.15, -.28, .1): le.add(m.translate((0, 18.95, 0)), c3(190, 40, 48))
     for x in (-12.2, 12.2): tr.add(one(*front(box2(x-10.7, 5.8, x+10.7, 18.3).difference(box2(x-10.1, 6.4, x+10.1, 17.7)), -.42, .1)), c3(222, 172, 66))
     for x in (-7.5, 0, 7.5):                                       # hearts between the boards and the tiles
         h_ = Polygon([(x+.9*math.sin(t)**3, 4.0+.075*(13*math.cos(t)-5*math.cos(2*t)-2*math.cos(3*t)-math.cos(4*t))) for t in np.linspace(0, 2*math.pi, 21)[:-1]]); le.add(front(h_, -.2, .1)[0], c3(190, 40, 48))
@@ -269,7 +269,7 @@ def agave(seed):
     return [s]
 def bougainvillea(seed, color=c3(214, 40, 122)):
     import jardin; r = np.random.default_rng(seed); E = [jardin.egg((1.3*math.cos(a), 1.7+.5*r.random(), 1.3*math.sin(a)), (1.5, 1.35, 1.5)) for a in np.arange(5)*1.257]+[jardin.egg((0, 2.6, 0), (1.6, 1.4, 1.6))]; f = jardin.union_of(E) if hasattr(jardin, 'union_of') else (lambda p: np.minimum.reduce([e(p) for e in E]))
-    return [jardin.crown('Bugambilia', f, (-3.4, .1, -3.4), (3.4, 4.6, 3.4), .42, 420, (c3(50, 94, 44), c3(96, 146, 62)), seed, ([color, color*1.14, color*.86], .58), rough=(.3, .22))]
+    return [jardin.crown('Bugambilia', f, (-3.4, .1, -3.4), (3.4, 4.6, 3.4), .42, 420, (c3(50, 94, 44), c3(96, 146, 62)), seed, ([color, color*1.14, color*.86], .5, .25), rough=(.3, .22))]
 def nopal(seed):
     s = Cosa('Nopal', 'Grass', smooth=50, solid='Hull'); r = random.Random(seed); pads = [((0, 0, 0), 0, 0, 1.25)]
     for d in (-1, 0, 1): pads.append(((d*.75, 2.0-.25*abs(d), 0), d*-34+r.uniform(-6, 6), r.uniform(-30, 30), 1.0)); pads.append(((d*1.5, 3.5-.3*abs(d), .1*d), d*-24+r.uniform(-14, 14), r.uniform(-40, 40), .78))

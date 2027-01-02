@@ -21,7 +21,7 @@ def leaves(s, P, F, N, colors, seed, top=None, lift=(.15, .75)):
     T = P[F].mean(1); n = np.cross(P[F][:, 1]-P[F][:, 0], P[F][:, 2]-P[F][:, 0]); n /= np.maximum(np.linalg.norm(n, axis=1, keepdims=True), 1e-9); r = np.random.default_rng(seed)
     h = (T[:, 1]-P[:, 1].min())/(np.ptp(P[:, 1])+1e-9); k = np.clip(lift[0]+lift[1]*h+.20*n[:, 1]+.26*noise(T, 2.1, seed+9)+r.uniform(-.13, .13, len(F)), 0, 1)[:, None]; C = colors[0]*(1-k)+colors[1]*k
     if top is not None:
-        cols, share = top; w = noise(T, 2.3, seed+21)*.55+r.uniform(-.5, .5, len(F))+1.25*n[:, 1]+1.1*(h-.5); w = w > np.quantile(w, 1-share); C[w] = np.array(cols)[r.integers(0, len(cols), w.sum())]
+        cols, share, mix = (*top, 1.)[:3]; w = noise(T, 2.3, seed+21)*.55+r.uniform(-.5, .5, len(F))+mix*(1.25*n[:, 1]+1.1*(h-.5)); w = w > np.quantile(w, 1-share); C[w] = np.array(cols)[r.integers(0, len(cols), w.sum())]
     return add_colored(s, P, F, C, np.arange(len(F)))
 def biggest(P, F):
     """only the largest piece: no leaves that hang in the air by themselves"""
