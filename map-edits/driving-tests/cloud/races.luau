@@ -61,7 +61,7 @@ swap(CLIENT, 'ReplicatedStorage:WaitForChild%("CarrilRemote", 60%)', "MOCK.carri
 swap(CLIENT, 'told:GetAttributeChangedSignal%("Estado"%):Connect%(read%)', "MOCK.readState = read")
 
 World.server()
-if on("times") or on("photo") then World.run("src/place/ServerScriptService/SpeedingVibesGarage.server.luau", game:GetService("ServerScriptService"), {}, "MOCK.garage = { numbers = numbers, vehicles = VEH, items = ITEM }") end
+if on("ride") or on("times") or on("photo") then World.run("src/place/ServerScriptService/SpeedingVibesGarage.server.luau", game:GetService("ServerScriptService"), {}, "MOCK.garage = { numbers = numbers, vehicles = VEH, items = ITEM }") end
 local client = World.client()
 World.run(SERVER, game:GetService("ServerScriptService"), {}, "MOCK.races = { enter = enter, state = function() return race end, data = data }")
 World.run(CLIENT, RS, {}, "MOCK.mine = { race = race, grounds = grounds, screen = screen, finish = finish, house = function() return house end, gate = function() return gate end, black = function() return curtain ~= nil end }")
