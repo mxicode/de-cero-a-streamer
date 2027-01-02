@@ -1,6 +1,6 @@
 # Edit 022: the plaza of Los Mochis, Plazuela 27 de Septiembre
 
-What Eze wants: `BRIEF.md` (Eze's own words). The layout was drawn on the live map and sent on 2027-01-02; Eze said yes to all of it, the ideas of this chat included.
+What Eze wants: `BRIEF.md` (Eze's own words). The layout was drawn on the live map and sent on 2027-01-02; Eze said yes to all of it, the ideas of this chat included. Live since version 211 (2027-01-02, Eze's own yes).
 **Map and scripts belong together**: the server does nothing of the plaza on a map without the attribute `PlazaMochis`, and the new map with the old scripts would let every car in.
 
 Still missing from Eze (asked for twice): the two screenshots with the yellow marks and the photo of the church. So the church is made from what is written about the real one
