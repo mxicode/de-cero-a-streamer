@@ -274,13 +274,15 @@ elseif WHAT == "guard" then
 	check(moto == asked, "the motorcycle did not come every time")
 	check(horse > asked * 0.9, "the horse came only %d of %d times", horse, asked)
 
-	-- the rentals by the river: each one comes out at an exit, free, and can drive off
+	-- the rentals by the river: each one comes out at each of the three exits (Roblox gives them in any order), free, and gets away over the sand
 	local client = World.client()
 	local kinds = {}
 	for _, d in workspace.Map:GetDescendants() do if d:IsA("Model") and d:GetAttribute("RentalKind") and d:GetAttribute("IsRentalDisplay") then kinds[d:GetAttribute("RentalKind")] = d end end
-	local k = 0
-	for kind, d in kinds do
+	local k, exits = 0, C:GetTagged("RentalExit")
+	check(#exits == 3, "%d exits", #exits)
+	for kind, d in kinds do for _, exit in exits do
 		k += 1
+		for _, e in exits do if e == exit then e:AddTag("RentalExit") else e:RemoveTag("RentalExit") end end
 		local p = d:GetPivot().Position
 		check(p.X < 262 and p.Z < -250, "the rental of a %s stands at %.0f, %.0f", kind, p.X, p.Z) -- (in front of the river dunes)
 		me.Character:PivotTo(CFrame.new(p + V(0, 3, 8)))
@@ -296,16 +298,19 @@ elseif WHAT == "guard" then
 			World.sit(m)
 			for _ = 1, 40 do World.step(1 / 60) end
 			World.bodies[m].hits = {}
-			for _ = 1, 110 do World.pad(0, 0.6, 0) World.step(1 / 60) end
+			local took = 0
+			while took < 6 and (m.Chassis.Position - at).Magnitude < 32 do World.pad(0, 0.8, 0) World.step(1 / 60) took += 1 / 60 end
 			local hits = next(World.bodies[m].hits)
 			local q = m.Chassis.Position
-			print(string.format("rental %s: comes out at %.0f, %.0f, drives %.0f studs to %.0f, %.0f; touched: %s", kind, at.X, at.Z, (q - at).Magnitude, q.X, q.Z, tostring(hits)))
-			check((q - at).Magnitude > 12 and not (hits and string.find(hits, "ball:") == nil), "the %s can't drive off", kind)
+			print(string.format("rental %-10s comes out at %.0f, %.0f, is %.0f studs away after %.1f s, at %.0f, %.0f, %.0f high; touched: %s", kind, at.X, at.Z, (q - at).Magnitude, took, q.X, q.Z, q.Y, tostring(hits)))
+			check(took < 6 and not (hits and string.find(hits, "ball:") == nil), "the %s can't drive off from %.0f, %.0f", kind, at.X, at.Z)
+			check((at - exit.Position).Magnitude < 5, "the %s came out at %.0f, %.0f, not at the exit %.0f, %.0f", kind, at.X, at.Z, exit.Position.X, exit.Position.Z)
 			gone(m)
 		end
 		task.wait()
-	end
-	check(k >= 4, "only %d kinds of rentals", k)
+	end end
+	for _, e in exits do e:AddTag("RentalExit") end
+	check(k >= 12, "only %d times a rental at an exit", k)
 
 ---------------------------------------------------------------------
 elseif WHAT == "walk" then

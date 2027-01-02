@@ -153,10 +153,15 @@ Test place for dry runs: `78689508614588` (same universe). Full commands: `map-e
 - In the cars avatars looked bald: until 208 `Cabin` did not draw hair and hats that did not fit under the roof. Now one sits deeper and everything stays on (rules: "Nobody's head through a roof, and nobody bald" above). Found and fixed in Eze's other chat, tested with the 60 most liked hair and hats of Roblox's catalog in all nine cars with a roof: all stay on, 51 fit under it completely, 9 tall ones come through by 0.04 to 1.25 studs.
 - The last version without this is 208; going back = 208 with the `src/` of commit `4bd0f60`. The map is the same in both, the line of numbers still starts with v28.
 
-## The plaza of Los Mochis (edit 022, only planned, 2027-01-02)
-- Eze wants a traditional Mexican plaza down to the malecón: church Sagrado Corazón, kiosko with the banda, fountain, donors, top of the week, walking and horses only; the gym moves, the dunes El Ingenio go. The brief in Eze's words: `map-edits/022_plaza/BRIEF.md`.
-- The layout is drawn on the live map and was sent to Eze on 2027-01-02. What stands where, what would stop working and the answer to it, prizes, order of work: `map-edits/022_plaza/README.md`. `drawing/draw.sh` there draws it again; every measure is in `drawing/parts.py`.
-- **Build nothing before Eze's yes to the layout; publishing needs another one.** Missing from Eze: the two screenshots with the yellow marks, the photo of the church.
+## The plaza of Los Mochis (edit 022, saved as version 211 on 2027-01-02, waits for Eze's yes to publish)
+- Eze wants a traditional Mexican plaza from the boulevard down to the malecón: church Sagrado Corazón, kiosko with the banda, fountain, donors, top of the week, people who move, walking and horses only. Brief in Eze's words: `map-edits/022_plaza/BRIEF.md`; Eze said yes to the layout on 2027-01-02. What stands where, what went and moved, donors, prizes, sounds, shapes, checks: `map-edits/022_plaza/README.md`.
+- All measures: `src/shared/Plaza.luau`. The map edit, the servers (`src/server/Plaza`, `TopSemana`) and the phones (`src/client/Plaza`, `TopSemana`, `src/shared/Plazuela/`) read them there. Everybody who comes to the Mochis side arrives here.
+- **No motors inside, ever** (Eze: "Walking and horses only. No cars, no motorcycle."): walls nobody sees stop them (groups in `ColisionVehiculos`), and whatever stands inside all the same is put on the nearest street. MOTO pressed inside waits on the street, CABALLO comes right there. A script that puts a vehicle somewhere asks `Plaza.inside` first.
+- **Donations are a thank you and nothing else**: name on the wall, title over the head, confetti. Nothing that makes anybody stronger, faster or richer. They need four developer products in the Creator Hub named `Cooperacha 10`, `50`, `100`, `500`; the game finds them by name, our key may not create them. A purchase counts exactly once (`MissionSystem`).
+- **Top of the week** (races won, clips, time EN VIVO; window TOP in the MENÚ): $2,500, $1,500, $1,000, then $300 down to the 10th, one prize per player and week, paid once, plus a title for the week after. Nothing by chance, no bets. No board tells who won a race before its photo finish does (9 seconds).
+- The church is made from descriptions until Eze sends the photo; the gym stands where Mercado and Museo stood until Eze sends the marked screenshot.
+- After an edit here: `cloud/plaza.luau` (six parts), `top_server.luau`, `screen/check.sh plaza chat`, `people.sh`, `clear_way.luau` and `cloud/hidden_view.luau` (the dunes that went had covered two light towers of the strip; they are shorter now).
+- **Map and scripts belong together**: 210 is the new map with the old scripts, never publish that one. The last version without the plaza is 209; going back = 209 with the `src/` of commit `544b19a`. The line of numbers still starts with v28.
 
 ## Open points
 - Limits on some properties in headless execution.
