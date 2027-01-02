@@ -142,10 +142,10 @@ Test place for dry runs: `78689508614588` (same universe). Full commands: `map-e
 ## The drag strip is 800 studs long (edit 021, SAVED but NOT LIVE yet: waits for Eze's yes)
 - Eze, 2027-01-01: "I've played while racing it feels like a short race / It's very hard for the espuelas to be utilized on a race since the goal is to hit target while riding / Same for the nitro", then "Build 800 studs". Measures, what stands where, every vehicle's times, checks: `map-edits/021_longer_strip/README.md`.
 - START stays at x 456, FINISH moves from 980 to 1256. 800 because a clip ends after 30 seconds and the slowest race just fits (`Photo.before`).
-- **One thumb for two buttons**: on both race tracks the marks where the nitro is worth all it can be are blue, and NITRO / ESPUELAS pressed there counts for both (`Carrera/Mine`, `Pace.changes`; test `pace.luau blue`). More length alone did not make the nitro easier.
+- **One thumb for two buttons**: on both race tracks the marks where the nitro is worth all it can be are blue, and NITRO / ESPUELAS pressed there counts for both (`Carrera/Mine`, `Pace.changes`; test `pace.luau blue`). More length alone did not make the nitro easier. The phone explains them until one has used one once (`azul` in both DataStores).
 - **Times count per length of the strip** (`times["800"]`, the week's list `s<week>_800`): the old ones stay saved. Whoever changes the length again changes nothing there.
 - The sand of the beach lies at 1.5 to 2.0, higher than the asphalt (0.4), and higher than its block looks: the map itself keeps it off the strip now, not a script.
-- **Map and scripts belong together**: the server runs no races on a map without `ArranconesLargo` = 800. Never publish the map with the old scripts. The last version without all this is 204; going back = 204 with the `src/` of commit `71da1c7`.
+- **Map and scripts belong together**: the server runs no races on a map without `ArranconesLargo` = 800. 205 is the new map with the old scripts, 206 lacks the last fix: publish neither. The last version without all this is 204; going back = 204 with the `src/` of commit `71da1c7`.
 - The line of numbers starts with v28.
 - The planned freeway crossed "behind the finish line" at x 1036: that is the middle of the strip now.
 

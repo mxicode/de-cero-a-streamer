@@ -231,7 +231,7 @@ if on("ride") then
 	local kind, lane = OPT.KIND or "Moto", tonumber(OPT.LANE) or 2
 	print("== " .. kind .. " onto the line of lane " .. lane)
 	line(kind, lane, {})
-	local said, lamps, poses, wrong, places, glows, before = {}, {}, {}, 0, {}, 0, nil
+	local said, lamps, poses, wrong, places, glows, before, read = {}, {}, {}, 0, {}, 0, nil, 0
 	local r = one(lane, racer({ react = 0.12, off = 0.03 }), function()
 		local text = screen.aviso.Visible and screen.big.Text .. " / " .. screen.small.Text or "-"
 		if said[#said] ~= text then table.insert(said, text) end
@@ -240,6 +240,7 @@ if on("ride") then
 		local p = mine.strip.mood.pose
 		if poses[#poses] ~= p then table.insert(poses, p) end
 		if run.race and run.race.glow > 0.9 and before ~= run.race.shifts then before = run.race.shifts glows += 1 end
+		if run.race and run.race.blue and screen.word2.Visible and screen.word2.Text == "NITRO" then read += 1 / 60 end
 		if run.mode == "corre" and run.time > 1 and house.far then
 			local place = screen.place.Text
 			if place ~= "" and place ~= (run.far >= house.far and "1° de 2" or "2° de 2") and math.abs(run.far - house.far) > 1.5 then wrong += 1 end
@@ -253,6 +254,8 @@ if on("ride") then
 	check(string.find(table.concat(lamps, " | "), "PreStage Stage | PreStage Stage Amber1 | PreStage Stage Amber1 Amber2 | PreStage Stage Amber1 Amber2 Amber3 | PreStage Stage Green", 1, true) ~= nil, "the lights of my lane: " .. table.concat(lamps, " | "))
 	check(string.find(table.concat(poses, " "), "1 2 3 4 5", 1, true) ~= nil, "La Chispa: " .. table.concat(poses, " "))
 	check(glows >= 3, "the pedal lit up " .. glows .. " times")
+	check(read > 0.3, string.format("one can read NITRO under the blue mark for %.2f s", read))
+	check(me:GetAttribute("ArranconesAzul") == true, "the server knows now that it has used a blue mark: no more explaining")
 	check(wrong == 0 and #places > 0, "the bar says who is ahead: " .. table.concat(places, ", ") .. (wrong > 0 and " (wrong in " .. wrong .. " pictures)" or ""))
 	local q = r.result or {}
 	check(q.contra and q.contra.nombre == (OPT.WON and A.rival(#string.split(OPT.WON, "+") + 1, "Mochis").name or "La Pulga"), "against " .. tostring(q.contra and q.contra.nombre))

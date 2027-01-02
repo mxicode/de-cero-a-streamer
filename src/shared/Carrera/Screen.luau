@@ -10,7 +10,7 @@
     screen:pulse(call)          right under it: two marks run to the middle and meet when it is time for CAMBIO (ARRE). call = Lead.race
                                 (due, after: seconds until the next two; blue: this one is for NITRO, ESPUELAS, and good for both),
                                 nil = gone
-    screen:verdict(word, color) what the last press was worth, for a moment
+    screen:verdict(word, color) what the last press was worth, for a moment (a shorter one when the next mark is blue)
     screen:say(text, sub, color, seconds)     big letters under it (nil seconds = until the next ones; nil text = gone)
     screen:lights(info)         the start lights, where the race will be: info = { ambers = 0..3, green, red }, nil = gone
     screen:card(result, more)   who won, by how much, what it pays, REVANCHA. nil = gone
@@ -45,6 +45,7 @@ local ON = { AMBER, AMBER, AMBER, Color3.fromRGB(50, 255, 100), Color3.fromRGB(2
 local OFF = { Color3.fromRGB(64, 48, 22), Color3.fromRGB(64, 48, 22), Color3.fromRGB(64, 48, 22), Color3.fromRGB(20, 56, 32), Color3.fromRGB(62, 22, 22) }
 local function rgb(c) return Color3.fromRGB(c[1], c[2], c[3]) end
 local LEAD = 0.9 -- seconds one sees the moment coming
+local BRIEF = 0.25 -- seconds a verdict stays when the next mark is a blue one (else 0.55)
 
 local function gui(name, order, inset)
 	local g = Instance.new("ScreenGui")
@@ -321,13 +322,14 @@ function Screen:pulse(call)
 		self:stand()
 	end
 	if not call then return end
-	-- blue = the other button. Its word stands where the last press gets its verdict, as soon as that is gone
+	-- blue = the other button. Its word stands where the last press gets its verdict and takes that place soon: on a horse the next
+	-- mark is there after 0.65 seconds, and one has to read the word before
 	local blue = call.blue == true
 	if self.blue ~= blue then
 		self.blue = blue
 		self.good.BackgroundColor3, self.perfect.BackgroundColor3 = blue and Ui.BLUE or GREEN, blue and Ui.WHITE or GOLD
 	end
-	if blue and not self.word2.Visible then
+	if blue and self.told ~= "blue" and (not self.word2.Visible or os.clock() - (self.judged or -9) > BRIEF) then
 		self.word2.Text, self.word2.TextColor3, self.word2.Visible, self.told = self.style.blue, Ui.BLUE, true, "blue"
 	elseif not blue and self.told == "blue" then self.word2.Visible, self.told = false, nil end
 	local w, y = self.sky and math.floor(self.sky.w) or 300, self.ph / 2
@@ -348,6 +350,7 @@ end
 local verdicts = 0
 function Screen:verdict(word, color)
 	verdicts += 1
+	self.judged = os.clock()
 	local my = verdicts
 	self.word2.Text, self.word2.TextColor3, self.word2.Visible, self.told = word, color or GOLD, self.pulso.Visible, nil
 	task.delay(0.55, function() if verdicts == my and self.told == nil then self.word2.Visible = false end end)

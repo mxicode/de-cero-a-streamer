@@ -196,13 +196,28 @@ function Races.blue(s, drive, before)
 	end
 	return false
 end
--- a blue mark: under it stands which button, that one lights up and the gas does not, and one tap there is good for both
-function Races.azul(t, s, drive, word, hud)
+-- who can be there: somebody new, somebody who raced here before there were blue marks, somebody who has used one
+Races.WHO = { new = {}, raced = { true }, knows = { true, true } }
+function Races.who(s, what, who, first)
+	s.player:SetAttribute(what .. "Vencidos", Races.WHO[who][1] and first or "")
+	s.player:SetAttribute(what .. "Azul", Races.WHO[who][2])
+end
+-- a blue mark: under it stands which button, that one lights up and the gas does not, and one tap there is good for both.
+-- told = whether big letters have to explain it by then
+function Races.azul(t, s, drive, word, hud, told)
 	local ok, rect, show, mine = t.ok, t.rect, s.show, nil
-	if not ok(Races.blue(s, drive, 0.05), "no mark is blue") then return end
+	if not ok(Races.blue(s, drive, 99), "no mark is blue") then return end
 	mine = s.run.mine
+	-- the press before it was right on the beat and gets its verdict in the same place: the word of the blue mark has to be there long enough
+	local read = 0
+	while mine.call and mine.call.due and mine.call.due > 0.05 do
+		if show.word2.Visible and show.word2.Text == word then read += 1 / 60 end
+		drive(s, 1 / 60, mine.pace.speed)
+	end
+	ok(read >= 0.3, string.format("one can read %s for %.2f s before the mark is there", word, read))
 	ok(show.word2.Visible and show.word2.Text == word and show.hands[1].BackgroundColor3 == show.word2.TextColor3, "a blue mark says " .. show.word2.Text)
 	local hint = s.playerGui[hud].Aviso
+	if told ~= nil then ok((hint.Visible and hint.Grande.Text == "¡MARCAS AZULES!") == told, string.format("the big letters say %s (%s)", hint.Visible and hint.Grande.Text or "nothing", told and "they have to explain the blue marks" or "nothing to explain")) end
 	local a, b = rect(show.word2), rect(hint)
 	local x, y = t.overlap(a, b)
 	ok(not hint.Visible or x <= 0 or y <= 0, "the word of a blue mark is on top of the big letters")
@@ -217,6 +232,29 @@ function Races.azul(t, s, drive, word, hud)
 	ok(not mine.call.blue, "the next mark is blue again")
 	if s.device.mouse then s.keys[roblox.Enum.KeyCode.LeftShift] = nil else s:lift(thumb) Races.gas(s) end
 	drive(s, 0.1, mine.pace.speed)
+	-- over the line the phone tells the server: this one needs no explanation any more
+	for _ = 1, 400 do if s.run.mode == "corre" then drive(s, 0.1, 60) end end
+	local m = Races.last(s, "meta")
+	ok(m ~= nil and type(m[#m]) == "table" and m[#m][4] == true, "the server does not hear that one has used a blue mark")
+	t.errors()
+end
+-- while one waits: whoever races alone has 4 seconds and reads two lines, so what one still has to learn comes right after the rival's name
+function Races.waits(t, s, hud, who, button)
+	local small, said, after, blue = s.playerGui[hud].Aviso.Chico, {}, nil, 0
+	for _ = 1, 160 do
+		if said[#said] ~= small.Text then table.insert(said, small.Text) end
+		Gui.run(0.1)
+	end
+	for i, l in said do
+		if string.find(l, "Contra ", 1, true) == 1 and said[i + 1] then after = said[i + 1] end
+		if string.find(l, "azules", 1, true) then blue += 1 end
+	end
+	if not t.ok(after ~= nil, "nobody says against whom") then return end
+	if who == "knows" then t.ok(blue == 0, "blue marks are explained to somebody who knows them")
+	else
+		t.ok(string.find(after, "azules", 1, true) ~= nil, "after the rival's name: " .. after)
+		t.ok((string.find(after, "→ " .. button, 1, true) ~= nil) == (who == "new"), "what it explains: " .. after)
+	end
 	t.errors()
 end
 function Races.look(s, state)
@@ -340,7 +378,7 @@ function Races.check(t)
 			t.where("carril " .. d.name .. " " .. choice)
 			local s = Stage.new(t.root, d)
 			s.player:SetAttribute("Controles", choice)
-			s.player:SetAttribute("CarrilVencidos", "chancla")
+			Races.who(s, "Carril", "knows", "chancla")
 			s:hud("StreamHUDv2", "HUD menu", "mission hud")
 			Races.start(s)
 			Gui.run(0.5)
@@ -436,15 +474,26 @@ function Races.check(t)
 	end
 
 	-- the buttons of the card, hints and banners that wait, the pedals under it
-	for _, name in { "iphone16pro", "android-small", "ipad", "pc" } do
+	for name, who in { iphone16pro = "new", ["android-small"] = "raced", ipad = "knows", pc = "raced" } do
 		if not t.mine() then continue end
-		t.where("carril, blue mark, " .. name)
+		t.where("carril, blue mark, " .. name .. " " .. who)
 		local s = Stage.new(t.root, Stage.device(name))
-		s.player:SetAttribute("CarrilVencidos", "")
+		Races.who(s, "Carril", who, "chancla")
 		s:hud("StreamHUDv2", "HUD menu", "mission hud")
 		Races.start(s)
 		Races.till(s, "sale")
-		Races.azul(t, s, Races.gallop, "ESPUELAS", "CarrilHUD")
+		Races.azul(t, s, Races.gallop, "ESPUELAS", "CarrilHUD", who ~= "knows")
+	end
+	for who in Races.WHO do
+		if not t.mine() then continue end
+		t.where("carril, the lines while one waits, " .. who)
+		local s = Stage.new(t.root, Stage.device("iphone16pro"))
+		Races.who(s, "Carril", who, "chancla")
+		s:hud("StreamHUDv2", "HUD menu", "mission hud")
+		Races.start(s)
+		Races.enter(s)
+		Races.say(s, "espera", Gui.clock + 12, 1)
+		Races.waits(t, s, "CarrilHUD", who, "ARRE")
 	end
 	if not t.mine() then return end
 	local function fresh(origin)

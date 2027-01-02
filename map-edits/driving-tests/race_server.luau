@@ -209,7 +209,7 @@ local function newWorld(o)
 				p.last = what
 				if what == "listo" then p:say("listo", e[2]) p.early = false
 				elseif what == "falso" then p.early = true
-				elseif what == "meta" then p.real = e[2] p:say("meta", e[2], e[3], p.early, { p.race.react, e[4][1], e[4][2] })
+				elseif what == "meta" then p.real = e[2] p:say("meta", e[2], e[3], p.early, { p.race.react, e[4][1], e[4][2], p.azul })
 				elseif what == "fuera" then p:say("fuera")
 				elseif what == "sale" or (what == "suelto" and e[2]) then p:say("sale")
 				elseif what == "abre" then p.opened = W.clock end
@@ -313,6 +313,7 @@ if only ~= "crowd" then
 		W.pass(1)
 		check(string.find(W.all.labels.Record.Text, "Eze · 1", 1, true) ~= nil, "record of the week: " .. W.all.labels.Record.Text)
 		check(W.saved.DeCeroAStreamer_Carril_v1["u_" .. p.UserId] ~= nil, "it is kept")
+		check(p.attributes.CarrilAzul == nil, "has not used the spurs on a blue mark yet: its phone goes on explaining them")
 		check(W.till(W.free, 8) ~= nil, "and the gate is free again")
 		check(W.state.r == nil and W.state.c[3] == 0, "nobody in it")
 		-- the winner's circle
@@ -381,23 +382,26 @@ if only ~= "crowd" then
 		local p = W.player()
 		W.pass(0.5)
 		check(p.attributes.CarrilVencidos == "" and p.attributes.CarrilMejor == 8.1, "starts the list again, the best time stays")
+		p.azul = true
 		p:ride(2)
 		W.till(function() return #p.results == 1 end, 40)
 		check(p.results[1].el.nombre == "La Chancla" and p.results[1].premio == 100, "La Chancla pays again")
+		check(p.attributes.CarrilAzul == true, "has hit a blue mark with the spurs: no more explaining")
 		W.pass(1)
 		local s = serde.decode("json", W.saved.DeCeroAStreamer_Carril_v1.u_600)
-		check(s.won.estrella and s.won.fantasma and s.duelo.chancla and not s.duelo.estrella and s.races == 31 and s.best == 8.1, "nothing is lost of what was there")
+		check(s.won.estrella and s.won.fantasma and s.duelo.chancla and not s.duelo.estrella and s.races == 31 and s.best == 8.1 and s.azul == true, "nothing is lost of what was there")
 	end
 
 	print("the store answers late, or not at all")
 	do
-		local W = newWorld({ saved = { DeCeroAStreamer_Carril_v1 = { u_501 = serde.encode("json", { duelo = { chancla = true }, best = 11, races = 4, wins = 1 }) } }, slow = 60, first = 500 })
+		local W = newWorld({ saved = { DeCeroAStreamer_Carril_v1 = { u_501 = serde.encode("json", { duelo = { chancla = true }, best = 11, races = 4, wins = 1, azul = true }) } }, slow = 60, first = 500 })
 		local p = W.player()
 		p:ride(2)
 		W.till(function() return #p.results == 1 end, 40)
 		check(p.results[1].el.nombre == "La Chancla" and p.results[1].premio == 100, "nobody knows yet what was beaten")
 		W.pass(200)
 		check(p.attributes.CarrilVencidos == "chancla" and p.attributes.CarrilMejor == 11, "the old best time is back: " .. tostring(p.attributes.CarrilMejor))
+		check(p.attributes.CarrilAzul == true and serde.decode("json", W.saved.DeCeroAStreamer_Carril_v1.u_501).azul == true, "and that it knows the blue marks")
 		local down = newWorld()
 		down.storeDown = true
 		local q = down.player()

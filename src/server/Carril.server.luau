@@ -18,10 +18,11 @@
       m = { time at the line or 0 per stall } (once somebody is there),
       r = { id, lado, t, c, k, q }: the horse of the house, its side of the border, its time today, its stall, its strength, its luck
   ReplicatedStorage.CarrilRemote, from a phone: "listo" stall, "sale", "meta" seconds speed early { reaction, seconds lost out of
-                                  step, with the spurs }, "fuera", "otra"
+                                  step, with the spurs, has hit a blue mark }, "fuera", "otra"
                                   to a phone:   "alCajon" stall, "telon" on, "no" text, "aviso" text, "resultado" {...}
   The best times of the week and what everybody has beaten are kept in the DataStore DeCeroAStreamer_Carril_v1: `duelo` = the rivals
-  beaten in a fair race; `won` = those from before (version 200), kept and not used any more.
+  beaten in a fair race; `won` = those from before (version 200), kept and not used any more; `azul` = has used the spurs on a blue
+  mark once (attribute CarrilAzul: the phone explains them until then).
 ]]
 local Players = game:GetService("Players")
 local RunService = game:GetService("RunService")
@@ -72,7 +73,7 @@ local function nameOf(player) return player.DisplayName ~= "" and player.Display
 ---------------------------------------------------------------------
 local store
 pcall(function() store = DataStoreService:GetDataStore(STORE) end)
-local data = {} -- [player] = { duelo = { [rival id] = true }, won = the same from before, best = seconds or nil, races, wins }
+local data = {} -- [player] = { duelo = { [rival id] = true }, won = the same from before, best = seconds or nil, races, wins, azul }
 
 local function show(player)
 	local d = data[player]
@@ -81,6 +82,7 @@ local function show(player)
 	for _, r in ipairs(Carril.RIVALS) do if d.duelo[r.id] then table.insert(won, r.id) end end
 	player:SetAttribute("CarrilVencidos", table.concat(won, ","))
 	player:SetAttribute("CarrilMejor", d.best)
+	player:SetAttribute("CarrilAzul", d.azul)
 end
 local function key(player) return "u_" .. player.UserId end
 -- two records become one: nobody ever loses a horse they have beaten, or a better time
@@ -95,6 +97,7 @@ local function merge(a, b)
 	return {
 		duelo = both(a.duelo, b.duelo), won = both(a.won, b.won), best = best < math.huge and best or nil,
 		races = math.max(tonumber(a.races) or 0, tonumber(b.races) or 0), wins = math.max(tonumber(a.wins) or 0, tonumber(b.wins) or 0),
+		azul = (a.azul == true or b.azul == true) or nil,
 	}
 end
 local function load(player)
@@ -110,7 +113,7 @@ end
 local function save(player)
 	local d = data[player]
 	if not (d and store) then return end
-	local mine = { duelo = table.clone(d.duelo), won = table.clone(d.won), best = d.best, races = d.races, wins = d.wins }
+	local mine = { duelo = table.clone(d.duelo), won = table.clone(d.won), best = d.best, races = d.races, wins = d.wins, azul = d.azul }
 	local ok, err = pcall(function() store:UpdateAsync(key(player), function(old) return merge(old, mine) end) end)
 	if not ok then warn("[Carril] save: " .. tostring(err)) end
 end
@@ -477,7 +480,10 @@ remote.OnServerEvent:Connect(function(player, what, a, b, c, d)
 		end
 		if real - a > 4 then a = real - 4 end
 		r.time, r.speed, r.early = a, type(b) == "number" and math.clamp(b, 10, 160) or 50, c == true
-		if type(d) == "table" then r.react, r.missed, r.nitro = good(d[1], a), good(d[2], a), good(d[3], a) end
+		if type(d) == "table" then
+			r.react, r.missed, r.nitro = good(d[1], a), good(d[2], a), good(d[3], a)
+			if d[4] == true and data[player] then data[player].azul = true end -- (show and save come with the results)
+		end
 		race.first = race.first or now()
 		publish() -- (the others' photo finish needs it)
 	end

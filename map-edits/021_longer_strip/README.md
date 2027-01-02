@@ -40,7 +40,11 @@ of them: 0.42 s in the Toro on the old strip, 0.45 s on the long one. On the hor
   Pressed up to 0.6 s too soon, the next mark counts as hit too. When the bottle is used up the marks are white again. A mark has its color from the moment it is the next one.
 - In a car one of the gear changes, never the first, comes right after the tires have their grip (`changes` in `Pace`): there the nitro belongs.
 - Who presses NITRO on the first blue mark loses 0 to 0.07 s against a perfect run; 0.3 s too soon, 0 to 0.08 s (`pace.luau blue`).
-- Nobody has to: NITRO anywhere else works as before. A hint says it once in the first three races.
+- Nobody has to: NITRO anywhere else works as before.
+- **The word has to be readable.** On a horse the next mark is there 0.65 s later, and the verdict of the last press (¡PERFECTO!) stood in the same place for 0.55 s: whoever hit every mark never saw the word. Before a blue
+  mark the verdict leaves after 0.25 s (`BRIEF` in `Carrera/Screen`); `screen/check.sh carril arrancones` measures how long one can read it (0.3 s at least).
+- **It gets explained until one has done it once**, also to whoever raced here before: big letters in the race (in three races of a visit at most), and a line while one waits. Whoever races alone waits 4 seconds
+  and reads two lines, so what is still to learn is the second. Who has done it: `azul` in both DataStores, attributes `ArranconesAzul`, `CarrilAzul`.
 
 ## How long a race takes now
 Perfect runs in seconds, nothing bought / everything bought (`arrancones.luau`), and somebody who only holds the gas:
@@ -78,6 +82,9 @@ stretch. The same "chance" every time, so the same map every time.
 - `driving-tests/`: `pace` (five parts), `arrancones`, `run`, `photo`, `strip_server`, `house`, `carril`, `race`, `race_server`, `people.sh`, `clear_way`; `screen/check.sh`, all of it; in the cloud `strip`, `races`, `chute`, `routes`,
   `hidden_view` (0.02 % of the strip from the streets on average; 0.03 % in version 200), `hidden_track`, `rock_ends`, `smoke`, `phone`.
 - A pickup hops a little over the curb of a sidewalk on the way out to the city (`hidden_track`, OldPickup and MamalonaUsada): the same on the map of 204.
+
+## Versions
+Test place: 66 the map, 67 with the scripts, 68 with the last fix (the word of a blue mark, the explanation for everybody). Real place: **205 is the map with the old scripts, 206 lacks that fix: publish neither.** 207 has everything.
 
 ## Going back
 Version 204 with the `src/` of commit `71da1c7`.

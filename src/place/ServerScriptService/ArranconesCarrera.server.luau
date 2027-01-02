@@ -20,12 +20,13 @@
       m = { time at the line, since the own green light, or 0 per lane } (once somebody is there),
       r = { id, lado, t, c, k, q }: the rival of the house, its side of the border, its time today, its lane, its strength, its luck
   ReplicatedStorage.ArranconesRemote, from a phone: "listo" lane, "sale", "rojo", "meta" seconds speed { reaction, seconds lost with
-                                      the gear changes, with the nitro }, "fuera", "otra"
+                                      the gear changes, with the nitro, has hit a blue mark }, "fuera", "otra"
                                       to a phone:   "alCarril" lane, "telon" on, "no" text, "aviso" text, "resultado" {...}, "foto" user id
   The best times of the week and what everybody has beaten are kept in the DataStore DeCeroAStreamer_Arrancones_v1: `duelo` = the
   rivals beaten in a fair race; `won` = those from before (version 200), kept and not used any more. A time only counts against others
   over the same distance: `times` = the best one for every length there has been, "800" and so on; `best` = the one from the strip of
-  524 studs (until version 204), kept. The list of the week has the length in its name, too.
+  524 studs (until version 204), kept. The list of the week has the length in its name, too. `azul` = has used the nitro on a blue mark
+  once (attribute ArranconesAzul: the phone explains them until then).
   Everything one sees and hears there (lights, people, the rival's car) belongs to the phones: src/client/Arrancones.
 
   It also puts a wall behind the net (see below). The sand of the beach lies higher than the asphalt; the map itself leaves it out of
@@ -114,7 +115,7 @@ local function kmh(v) return math.floor(v + 0.5) .. " km/h" end
 ---------------------------------------------------------------------
 local store
 pcall(function() store = DataStoreService:GetDataStore(STORE) end)
-local data = {} -- [player] = { duelo = { [rival id] = true }, won = the same from before, times = { [length] = seconds }, best = from before, races, wins }
+local data = {} -- [player] = { duelo = { [rival id] = true }, won = the same from before, times = { [length] = seconds }, best = from before, races, wins, azul }
 
 local function show(player)
 	local d = data[player]
@@ -123,6 +124,7 @@ local function show(player)
 	for _, r in ipairs(A.RIVALS) do if d.duelo[r.id] then table.insert(won, r.id) end end
 	player:SetAttribute("ArranconesVencidos", table.concat(won, ","))
 	player:SetAttribute("ArranconesMejor", d.times[LENGTH])
+	player:SetAttribute("ArranconesAzul", d.azul)
 end
 local function key(player) return "u_" .. player.UserId end
 -- two records become one: nobody ever loses a rival they have beaten, or a better time
@@ -140,6 +142,7 @@ local function merge(a, b)
 	return {
 		duelo = both(a.duelo, b.duelo), won = both(a.won, b.won), times = times, best = best < math.huge and best or nil,
 		races = math.max(tonumber(a.races) or 0, tonumber(b.races) or 0), wins = math.max(tonumber(a.wins) or 0, tonumber(b.wins) or 0),
+		azul = (a.azul == true or b.azul == true) or nil,
 	}
 end
 local function load(player)
@@ -155,7 +158,7 @@ end
 local function save(player)
 	local d = data[player]
 	if not (d and store) then return end
-	local mine = { duelo = table.clone(d.duelo), won = table.clone(d.won), times = table.clone(d.times), best = d.best, races = d.races, wins = d.wins }
+	local mine = { duelo = table.clone(d.duelo), won = table.clone(d.won), times = table.clone(d.times), best = d.best, races = d.races, wins = d.wins, azul = d.azul }
 	local ok, err = pcall(function() store:UpdateAsync(key(player), function(old) return merge(old, mine) end) end)
 	if not ok then warn("[Arrancones] save: " .. tostring(err)) end
 end
@@ -579,7 +582,10 @@ remote.OnServerEvent:Connect(function(player, what, a, b, c)
 		if real - a > 4 then a = real - 4 end
 		r.time, r.speed = a, good(b, 1, 400) or 50
 		-- the rest of the slip is only for looking at
-		if type(c) == "table" then r.react, r.missed, r.nitro = good(c[1], 0, a), good(c[2], 0, a), good(c[3], 0, a) end
+		if type(c) == "table" then
+			r.react, r.missed, r.nitro = good(c[1], 0, a), good(c[2], 0, a), good(c[3], 0, a)
+			if c[4] == true and data[player] then data[player].azul = true end -- (show and save come with the results)
+		end
 		race.first = race.first or now()
 		publish() -- (the others' photo finish needs it)
 		board(lane, "CARRIL " .. lane .. "\n" .. A.clock(r.time) .. "  " .. kmh(r.speed))
