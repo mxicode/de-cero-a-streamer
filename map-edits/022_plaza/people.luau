@@ -16,8 +16,15 @@ return function(X)
 	folder.Name = "Gente"
 	folder.Parent = X.plaza
 	local made = {}
+	-- where somebody is decides what they live through (attribute Lugar): in the church nobody cheers, around the kiosko they hear the
+	-- banda, in front of the donors' wall they clap when somebody gives (src/shared/Plazuela/Ambiente)
+	local function where(p)
+		if p.Z > P.CHURCH.z + 3 and math.abs(p.X - P.CHURCH.x) < 30 then return "iglesia" end
+		if (p.X - P.KIOSKO.x) ^ 2 + (p.Z - P.KIOSKO.z) ^ 2 < 47 ^ 2 then return "kiosko" end
+		return p.X < 640 and p.Z < 135 and "cooperacha" or "plaza"
+	end
 	local function stand(name, base, spec)
-		spec.place, spec.shadow = "plaza", true
+		spec.place, spec.shadow = where(base.Position), true
 		local m = People.build(folder, name, base, spec)
 		K.touch(m, "new")
 		for _, p in m:GetChildren() do K.touch(p, "new") end

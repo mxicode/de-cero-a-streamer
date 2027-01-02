@@ -1,6 +1,6 @@
 """world.py: the live map around the plaza, without what would go away. WORLD(cut, move) fills mock's lists; also hands out copies of things of the map"""
 from mock import *
-WANT = {'Name','CFrame','size','Color3uint8','Material','Transparency','shape','SolidMeshHolder','InitialSize','UsePartColor','Text','TextColor3','BackgroundColor3','BackgroundTransparency','Face','Enabled','Visible','TextTransparency','Size','Tags','AttributesSerialize'}
+WANT = {'Name','Position','Size','CFrame','size','Color3uint8','Material','Transparency','shape','SolidMeshHolder','InitialSize','UsePartColor','Text','TextColor3','BackgroundColor3','BackgroundTransparency','Face','Enabled','Visible','TextTransparency','Size','Tags','AttributesSerialize'}
 KINDS = ('Part','WedgePart','MeshPart','PartOperation','Seat','VehicleSeat','TrussPart','CornerWedgePart','SpawnLocation')
 def load(path): return rbx.Place(path, WANT)
 def tri(P, r):
@@ -27,7 +27,8 @@ def labels(P, r):
             l_ = []
             for l in P.below(k):
                 if P.cls[l] == 'TextLabel' and P.props[l].get('Visible', True):
-                    a = P.props[l]; l_.append({'t': a['Text'].decode(errors='replace'), 'c': [float(x) for x in a['TextColor3']], 'b': [float(x) for x in a['BackgroundColor3']], 'bt': a['BackgroundTransparency'], 'tt': a.get('TextTransparency', 0)})
+                    a = P.props[l]; l_.append({'t': a['Text'].decode(errors='replace'), 'c': [float(x) for x in a['TextColor3']], 'b': [float(x) for x in a['BackgroundColor3']], 'bt': a['BackgroundTransparency'], 'tt': a.get('TextTransparency', 0),
+                        'r': [float(a[k][i]) for k in ('Position', 'Size') for i in (0, 1)] if 'Position' in a and 'Size' in a else [0., 0., 1., 1.]})
             if l_: out.append({'m': R, 'p': pos, 's': [float(x) for x in q['size']], 'f': int(P.props[k].get('Face', 5)), 'l': l_})
     return out
 def extent(P, r):

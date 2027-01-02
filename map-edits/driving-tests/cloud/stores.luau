@@ -11,7 +11,7 @@ local function check(good, text) if not good then bad += 1 print("PROBLEM  " .. 
 
 -- what the scripts look for: tag, attribute = { value = how many }
 local WANT = {
-	CellConnect = { "Ver", { celulares = 6, equipo = 2 } }, Comida = { "Menu", { michelabs = 3, clamatos = 3 } }, MesaBillar = { nil, 4 }, ArcadeRecords = { "Juego", { trafico = 1, tacos = 1, topos = 1 } },
+	CellConnect = { "Ver", { celulares = 6, equipo = 2 } }, Comida = { "Menu", { michelabs = 3, clamatos = 3, elotes = 1, raspados = 1, churros = 1 } }, MesaBillar = { nil, 4 }, ArcadeRecords = { "Juego", { trafico = 1, tacos = 1, topos = 1 } },
 	ArcadeCabinet = { "Juego", { hockey = 2, preparado = 1, alitas = 1, machines = 18 } },
 }
 for tag, w in WANT do

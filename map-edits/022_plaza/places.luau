@@ -17,6 +17,13 @@ return function(X)
 	local WARM = rgb(255, 214, 150)
 	local night = function(p, bright, range, color) return K.light(p, bright, range, color or WARM, false) end
 
+	-- what moves, rings or shines on every phone by itself (src/shared/Plazuela/Ambiente): found by this tag and its name
+	local function alive(m, names) for _, n in names do K.tag(assert(m:FindFirstChild(n), "no " .. n), "PlazaViva") end end
+	-- a board somebody's phone writes on (src/shared/Plazuela/Tablero)
+	local function board(parent, name, size, cf, color, list)
+		K.tag(K.part(parent, name, size, cf, color, nil, { CanCollide = false }), "PlazaViva", { Lista = list })
+	end
+
 	-- the floor and the gardens
 	put(plaza, "Piso", HERE)
 	local beds = group("Jardines")
@@ -98,7 +105,11 @@ return function(X)
 	local carts = group("Carritos")
 	for _, c in P.CARTS do
 		local x, z = tx + 15 * math.cos(c.a), tz + 15 * math.sin(c.a)
-		put(carts, c.what, at(x, z, math.atan2(-math.cos(c.a), -math.sin(c.a))))
+		local T = at(x, z, math.atan2(-math.cos(c.a), -math.sin(c.a)))
+		local m = put(carts, c.what, T)
+		if c.menu then -- here one orders (src/server/Comida), on the side of whoever buys
+			K.tag(K.part(m, "Caja", V3(1, 1, 1), T * CF.new(0, 2.6, -2.8), rgb(255, 255, 255), nil, { Transparency = 1, CanCollide = false, CanQuery = false, CastShadow = false }), "Comida", { Menu = c.menu })
+		end
 	end
 
 	-- the wall of the donors with its two boards and the four piggy banks
@@ -107,7 +118,7 @@ return function(X)
 	local wall = at(W.x, W.z, W.yaw)
 	put(donors, "MuroDonadores", wall)
 	local DARK = rgb(24, 20, 30)
-	for _, b in W.boards do K.part(donors, b.name, V3(20.1, 11.2, 0.3), wall * CF.new(b.x, 12.05, 0), DARK, nil, { CanCollide = false }) end
+	for _, b in W.boards do board(donors, b.name, V3(20.1, 11.2, 0.3), wall * CF.new(b.x, 12.05, 0), DARK, b.list) end
 	for _, c in W.pigs do
 		local T = at(c.x, c.z, W.yaw)
 		put(donors, "Peana", T, { scale = c.size })
@@ -120,7 +131,7 @@ return function(X)
 	local B = P.TOP
 	local back = at(B.x, B.z, B.yaw)
 	put(top, "TablerosTop", back)
-	for _, b in B.boards do K.part(top, b.name, V3(15.4, 11.8, 0.3), back * CF.new(b.x, 14.8, 0), DARK, nil, { CanCollide = false }) end
+	for _, b in B.boards do board(top, b.name, V3(15.4, 11.8, 0.3), back * CF.new(b.x, 14.8, 0), DARK, b.list) end
 	for _, p in B.podium do
 		local m = put(top, "Podio" .. p.place, at(p.x, p.z, B.yaw))
 		K.touch(m, "new") m:SetAttribute("Lugar", p.place)
@@ -154,7 +165,8 @@ return function(X)
 	local fx, fz = P.FLAG.x, P.FLAG.z
 	local flag = group("AstaBandera")
 	put(flag, "Asta", at(fx, fz))
-	put(flag, "Bandera", CF.new(fx + 0.4, FLOOR + 43.2, fz))
+	local cloth = put(flag, "Bandera", CF.new(fx + 0.4, FLOOR + 43.2, fz))
+	for i = 1, 9 do alive(cloth, { "Tela" .. i }) end
 	K.light(flag.Asta.BaseBandera, 1.4, 40, rgb(255, 244, 224), false)
 
 	-- where one ties the horse
@@ -167,6 +179,21 @@ return function(X)
 	put(posts, "BolardosN", at(560, 50.6))
 	put(posts, "BolardosO", at(547.4, 66, -pi / 2))
 	put(posts, "BolardosM", at(802, 74, 0, 0.35))
+
+	-- who may come in: a sign at each way in, for the street and for the plaza
+	local GREEN, CREAM = rgb(22, 62, 44), rgb(255, 240, 206)
+	for _, s in P.SIGNS do
+		local T = at(s[1], s[2], s[3])
+		local m = K.model(posts, "LetreroPlaza")
+		for _, x in { -2.2, 2.2 } do K.part(m, "Poste", V3(0.3, 4.6, 0.3), T * CF.new(x, 2.3, 0), GREEN, M.Metal, { CollisionGroup = "PropsCalle" }) end
+		local b = K.part(m, "Letrero", V3(5.4, 2.3, 0.4), T * CF.new(0, 3.55, 0), GREEN, M.Metal, { CanCollide = false })
+		for _, face in { "Front", "Back" } do
+			K.board(b, face, GREEN, {
+				{ "Nombre", "PLAZUELA 27 DE SEPTIEMBRE", CREAM, 0.05, 0.08, 0.9, 0.24 }, { "Quien", "A PIE Y A CABALLO", rgb(255, 255, 255), 0.04, 0.33, 0.92, 0.34 },
+				{ "No", "motores no, gracias", CREAM, 0.1, 0.69, 0.8, 0.22 },
+			}, { far = 150 })
+		end
+	end
 
 	-- who shines shoes, tables with dominoes, the stone with the name
 	local more = group("Detalles")
@@ -188,8 +215,9 @@ return function(X)
 	-- the church with its forecourt
 	local church = K.model(plaza, "Iglesia")
 	K.business(church, "Parroquia del Sagrado Corazón", "church", "Los Mochis")
-	put(church, "Iglesia", HERE, { name = "Templo" })
+	alive(put(church, "Iglesia", HERE, { name = "Templo" }), { "Campana", "Vitrales" })
 	local inside = put(church, "IglesiaDentro", HERE, { name = "Dentro" })
+	alive(inside, { "VitralesDentro", "Flama" })
 	put(church, "AtrioIglesia", HERE, { name = "Atrio" })
 	local c = P.CHURCH
 	local function lamp(name, x, y, z, bright, range, color, always)

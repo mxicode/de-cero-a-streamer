@@ -23,10 +23,12 @@ Plaza.TREE = { x = 592, z = 172, r = 23 }
 Plaza.FLAG = { x = 755, z = 288 }
 Plaza.MARKET = { x1 = 560, x2 = 619, z1 = 220, z2 = 338, rows = { 565.5, 583.5, 595.5, 613.5 } }
 Plaza.CHURCH = { x = 670, z = 264, floor = 3.02, plate = { 677.6, 9.6, 263.1 }, candles = { 690.6, 322.5 }, bell = { 707.2, 48.6, 271.8 } }
--- a = the angle around the old tree
+-- a = the angle around the old tree, menu = what it sells (Shared/Stores/Goods)
 Plaza.CARTS = {
-	{ what = "CarroElotes", a = -0.72 }, { what = "CarroRaspados", a = 0.72 }, { what = "CarroChurros", a = 2.42 }, { what = "Globero", a = -2.42 },
+	{ what = "CarroElotes", a = -0.72, menu = "elotes" }, { what = "CarroRaspados", a = 0.72, menu = "raspados" }, { what = "CarroChurros", a = 2.42, menu = "churros" },
+	{ what = "Globero", a = -2.42 },
 }
+Plaza.SIGNS = { { 651, 52.6, 0 }, { 689, 52.6, 0 }, { 549.6, 160, pi / 2 }, { 797, 75.6, 0 } } -- who may come in
 Plaza.HORSES = { { 763, 223 }, { 770, 223 }, { 777, 223 } } -- tied to the rail (z 217), looking north
 
 -- no motors in here: two boxes (and the deck over the sand). x1, x2, z1, z2
@@ -97,7 +99,7 @@ function Plaza.pillar(total)
 end
 Plaza.DONORS = {
 	x = 571.5, z = 99, yaw = -pi / 2,
-	boards = { { name = "TableroSiempre", x = 12.2 }, { name = "TableroSemana", x = -12.2 } },
+	boards = { { name = "TableroSiempre", x = 12.2, list = "siempre" }, { name = "TableroSemana", x = -12.2, list = "semana" } },
 	pigs = {
 		{ robux = 10, size = 5, x = 586, z = 79 },
 		{ robux = 50, size = 6.6, x = 586.8, z = 88.5 },

@@ -56,7 +56,7 @@ class Place:
                 elif t == 0xe: vals = np.stack([f32(b[4*n*k:], n) for k in range(3)], 1)
                 elif t == 0x1a: vals = np.stack([np.frombuffer(b[n*k:n*(k+1)], np.uint8) for k in range(3)], 1)
                 elif t == 0xc: vals = np.stack([f32(b[4*n*k:], n) for k in range(3)], 1)
-                elif t == 0x7: vals = np.stack([f32(b, n), i32(b[4*n:], n)], 1)
+                elif t == 0x7: vals = np.stack([f32(b, n), f32(b[4*n:], n), i32(b[8*n:], n), i32(b[12*n:], n)], 1)
                 elif t == 0x10:
                     rot, p = [], 0
                     for _ in range(n):

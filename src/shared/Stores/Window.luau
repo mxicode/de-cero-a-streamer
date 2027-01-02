@@ -138,10 +138,10 @@ function Window.new(opt)
 		local cam = workspace.CurrentCamera
 		if not cam then return end
 		local v = cam.ViewportSize
+		local room = gui.AbsoluteSize -- (without the strips next to the notch)
+		local W, H = room.X > 50 and room.X or v.X, room.Y > 50 and room.Y or v.Y
 		if opt.beside then
 			-- a game: next to the chat, which goes on while one plays. In portrait below it, where the walking stick was
-			local room = gui.AbsoluteSize
-			local W, H = room.X > 50 and room.X or v.X, room.Y > 50 and room.Y or v.Y
 			if v.X > v.Y then
 				local left = Ui.chat(v) + 8
 				scale.Scale = math.clamp(math.min((W - left - 8) / w, (H - 14) / h), 0.4, 1.4)
@@ -158,8 +158,6 @@ function Window.new(opt)
 		local left, right, top = steering()
 		dim.Visible = left == nil
 		if left then -- (who drives goes on steering)
-			local room = gui.AbsoluteSize
-			local W, H = room.X > 50 and room.X or v.X, room.Y > 50 and room.Y or v.Y
 			if W > H then
 				local a, b = 8, W - 8
 				if left + right < W then a = math.max(a, right) else b = math.min(b, left) end
@@ -171,7 +169,7 @@ function Window.new(opt)
 			end
 			return
 		end
-		scale.Scale = math.clamp(math.min((v.X - 16) / w, (v.Y - 12) / h), 0.4, 1.4)
+		scale.Scale = math.clamp(math.min((W - 16) / w, (H - 12) / h), 0.4, 1.4)
 		panel.Position = UDim2.fromScale(0.5, 0.5)
 	end
 	fit()

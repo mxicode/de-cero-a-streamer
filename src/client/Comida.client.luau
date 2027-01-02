@@ -1,5 +1,5 @@
 --[[
-  DE CERO A STREAMER - The menu of Michelabs and Clamatos & Wings (client)
+  DE CERO A STREAMER - The menus of Michelabs, Clamatos & Wings and the carts of the plaza (client)
   It opens at the tills (tag "Comida", attribute Menu). Prices and what each thing does: Shared/Stores/Goods; paying and
   what one holds in the hand: src/server/Comida.
 ]]
@@ -14,7 +14,7 @@ if not remote then return end
 local windows, waiting = {}, false
 local function build(id)
 	local menu = Goods.MENUS[id]
-	local w = W.new({ name = "Menu_" .. id, title = menu.name, color = menu.color, w = 760, h = 480, logo = 280, feria = true, foot = true })
+	local w = W.new({ name = "Menu_" .. id, title = menu.name, color = menu.color, w = 760, h = 112 + 184 * math.ceil(#menu.items / 3), logo = 280, feria = true, foot = true })
 	local cash, buttons = 0, {}
 	local function draw()
 		w:cash(cash)
@@ -56,5 +56,5 @@ ProximityPromptService.PromptTriggered:Connect(function(prompt)
 	local id = part:GetAttribute("Menu")
 	if not Goods.MENUS[id] then return end
 	local w = windows[id] or build(id)
-	if w:open() then w.show() elseif W.seated() then W.hint("Bájate del vehículo para pedir") end
+	if w:open() then w.show() elseif W.seated() then W.hint("Bájate para pedir") end
 end)

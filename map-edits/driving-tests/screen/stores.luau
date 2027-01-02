@@ -13,6 +13,7 @@ local PARTS = {
 	{ "MissionPad", "Pad_a_cell", Vector3.new(-184, 0.7, -439.6), { MissionId = "a_cell" } }, { "MissionPad", "Pad_b_cell", Vector3.new(459, 0.8, 48), { MissionId = "b_cell" } },
 	{ "MissionPad", "Pad_a_mentor", Vector3.new(-276.4, 0.8, 279.6), { MissionId = "a_mentor" } },
 	{ "Comida", "Caja", Vector3.new(-374.6, 5, -341), { Menu = "michelabs" } }, { "Comida", "Caja", Vector3.new(345, 5, -72.4), { Menu = "clamatos" } },
+	{ "Comida", "Caja", Vector3.new(601, 3, 155), { Menu = "elotes" } }, { "Comida", "Caja", Vector3.new(602, 3, 189), { Menu = "raspados" } }, { "Comida", "Caja", Vector3.new(581, 3, 189), { Menu = "churros" } },
 	{ "ArcadeCabinet", "Mueble", Vector3.new(-430, 4, -350), { Juego = "trafico" } }, { "ArcadeCabinet", "Mueble", Vector3.new(-436, 4, -350), { Juego = "tacos" } },
 	{ "ArcadeCabinet", "Mueble", Vector3.new(-442, 4, -350), { Juego = "topos" } }, { "ArcadeCabinet", "Cancha", Vector3.new(-448, 4, -363), { Juego = "hockey" } },
 	{ "ArcadeCabinet", "MesaReto", Vector3.new(355.8, 2, -59), { Juego = "alitas" } }, { "ArcadeCabinet", "MesaLab", Vector3.new(-388.6, 2, -341), { Juego = "preparado" } },
@@ -485,7 +486,7 @@ function Stores.check(t)
 	shop:econ("add", s.player, 200)
 	Gui.run(120)
 	local before = s.player:GetAttribute("StreamViewers")
-	for _, menu in { "michelabs", "clamatos" } do
+	for _, menu in { "michelabs", "clamatos", "elotes", "raspados", "churros" } do
 		shop:use(menu)
 		tidy(t, s.playerGui["Menu_" .. menu], menu)
 		s:tapOn(find(s.playerGui["Menu_" .. menu].Panel, "Cerrar"))
