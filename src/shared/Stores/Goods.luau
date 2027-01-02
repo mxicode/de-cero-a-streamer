@@ -1,7 +1,8 @@
 --[[
   DE CERO A STREAMER - What the stores sell and what it does (server and client read the same numbers)
     PHONES, GEAR   Cell Connect (both sides): the first phone puts a new player EN VIVO, the others bring more people
-    MENUS          Michelabs (Texas) and Clamatos & Wings (Sinaloa): eating on stream brings people for a few minutes
+    MENUS          Michelabs (Texas), Clamatos & Wings and the three carts of the plaza (Sinaloa): eating on stream brings people
+                   for a few minutes
     GAMES          the arcade (Texas) and the two little games of the restaurants: what a score pays
     POOL           the billar (Sinaloa)
   Nothing here has alcohol, bets or prizes by chance: with them Roblox would only let people over 18 in.
@@ -47,6 +48,22 @@ Goods.MENUS = { -- (the same six things are written on the wall behind each coun
 		{ id = "alitas", name = "Alitas", icon = "🍗", price = 120, crowd = 1.4, seconds = 240, prop = "plato", color = rgb(176, 78, 26) },
 		{ id = "diablo", name = "Alitas del diablo", icon = "🔥", price = 160, crowd = 1.5, seconds = 240, prop = "plato", color = rgb(204, 40, 20) },
 		{ id = "aguachile", name = "Aguachile", icon = "🦐", price = 140, crowd = 1.45, seconds = 240, prop = "plato", color = rgb(120, 190, 70) },
+	} },
+	-- the carts under the old tree of the plaza (map edit 022)
+	elotes = { name = "ELOTES", color = rgb(214, 148, 20), items = {
+		{ id = "elote", name = "Elote entero", icon = "🌽", price = 50, crowd = 1.15, seconds = 180, prop = "elote", color = rgb(250, 206, 70) },
+		{ id = "esquites", name = "Esquites en vaso", icon = "🥣", price = 60, crowd = 1.2, seconds = 180, prop = "vaso", color = rgb(250, 222, 130) },
+		{ id = "chicharron", name = "Chicharrón preparado", icon = "🥬", price = 80, crowd = 1.3, seconds = 180, prop = "plato", color = rgb(226, 150, 60) },
+	} },
+	raspados = { name = "RASPADOS", color = rgb(30, 130, 200), items = {
+		{ id = "fresa", name = "Raspado de fresa", icon = "🍓", price = 50, crowd = 1.15, seconds = 180, prop = "vaso", color = rgb(236, 50, 70) },
+		{ id = "tamarindo", name = "Tamarindo con chamoy", icon = "🍧", price = 60, crowd = 1.2, seconds = 180, prop = "vaso", color = rgb(150, 74, 30) },
+		{ id = "diablito", name = "Diablito", icon = "🌶️", price = 80, crowd = 1.3, seconds = 180, prop = "vaso", color = rgb(200, 24, 24) },
+	} },
+	churros = { name = "CHURROS", color = rgb(186, 96, 36), items = {
+		{ id = "azucar", name = "Churros con azúcar", icon = "🥨", price = 50, crowd = 1.15, seconds = 180, prop = "churros", color = rgb(206, 140, 70) },
+		{ id = "cajeta", name = "Rellenos de cajeta", icon = "🍯", price = 60, crowd = 1.2, seconds = 180, prop = "churros", color = rgb(186, 104, 40) },
+		{ id = "chocolate", name = "Con chocolate", icon = "🍫", price = 80, crowd = 1.3, seconds = 180, prop = "churros", color = rgb(104, 58, 32) },
 	} },
 }
 

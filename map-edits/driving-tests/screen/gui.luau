@@ -88,7 +88,7 @@ function Gui.load()
 		return c
 	end
 	for n in raw do build(n) end
-	for _, n in { "RemoteEvent", "RemoteFunction", "BindableEvent", "BindableFunction", "Part", "Camera", "Model", "Humanoid", "Seat", "Attachment", "Beam", "ProximityPrompt", "IntValue", "Weld", "Animation", "Team", "SpotLight" } do
+	for _, n in { "RemoteEvent", "RemoteFunction", "BindableEvent", "BindableFunction", "Configuration", "Part", "Camera", "Model", "Humanoid", "Seat", "Attachment", "Beam", "ProximityPrompt", "IntValue", "Weld", "Animation", "Team", "SpotLight" } do
 		CLASS[n] = { any = true, set = {}, read = {}, events = {}, isa = { [n] = true, Instance = true, BasePart = n == "Part" or n == "Seat" or nil } }
 	end
 end
@@ -269,6 +269,10 @@ function Gui.fits(o)
 	local r, room = Gui.rect(o), 0
 	local pad = o:FindFirstChildOfClass("UIPadding")
 	if pad then room = (pad.PaddingLeft.Offset + pad.PaddingRight.Offset) * r.s end
+	if o.TextScaled then -- (Roblox makes it smaller until it fits: it must not get too small to read)
+		local most = o:FindFirstChildOfClass("UITextSizeConstraint")
+		return math.min((most and most.MaxTextSize or 100) * r.s, r.h, (r.w - room) / math.max(0.01, Gui.width(o.Text, o.Font, 100) / 100)) >= 5.5
+	end
 	if o.TextWrapped then return lines(o.Text, o.Font, o.TextSize * r.s, r.w - room) * o.TextSize * r.s <= r.h + 0.5 end
 	return Gui.width(o.Text, o.Font, o.TextSize * r.s) <= r.w - room + 0.5
 end

@@ -6,6 +6,7 @@ from shapely.ops import unary_union
 import mapbox_earcut as earcut
 from triangles import solid, CACHE, box, flat, ball, BOX, W, CYL, BALL
 opaque, glass, texts = [], [], []
+lights = []
 def rgb(c): return np.array(c, np.float32) / 255
 def put(T, C, glow=0, tr=0, N=None):
     T = np.asarray(T, np.float32)
@@ -100,4 +101,4 @@ def save(out):
         with open(out+'.'+name, 'wb') as f:
             f.write(T.astype('<f4').tobytes()); f.write(N.astype('<f4').tobytes()); f.write((np.clip(C, 0, 1)*255).astype(np.uint8).tobytes()); f.write(np.repeat((G*255).astype(np.uint8), 3).tobytes())
         n[name] = len(T)
-    json.dump({'solid': n['solid'], 'glass': n['glass'], 'texts': texts}, open(out+'.json', 'w')); return n
+    json.dump({'solid': n['solid'], 'glass': n['glass'], 'texts': texts, 'lights': lights}, open(out+'.json', 'w')); return n

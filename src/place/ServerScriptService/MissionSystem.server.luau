@@ -1,5 +1,9 @@
 --[[
-  DE CERO A STREAMER - Mission System v4.5 (server)
+  DE CERO A STREAMER - Mission System v4.6 (server)
+  v4.6: the plaza of Los Mochis (Shared > Plaza, map-edits/022_plaza). Donations: four developer products named "Cooperacha 10 / 50 /
+        100 / 500", found by their name; what somebody has given is saved together with the receipt (Donated, DonWeek, DonWeekSum)
+        and gives a title over the head, nothing else. The prizes of the week come in through ServerStorage > Economia ("premio"),
+        each week once. The title of the week stands over the head, too. Market route: its last stop is the kiosko.
   v4.5: the first phone. Somebody new has none and is not live yet (see Streaming): the green light leads to a first job at
         Cell Connect (a_cell / b_cell) and, with the money for it, into the store. Without a phone nobody follows, and what is
         about streaming has to wait. Classes at the Stream Studio of McAllen (a_mentor), like the ones in Los Mochis.
@@ -78,6 +82,11 @@ local CONFIG = {
 		Cash25K = { id = 0, title = "$25,000", desc = "Un buen empujón", cash = 25000 },
 		Cash100K = { id = 0, title = "$100,000", desc = "Pa'l carro del año", cash = 100000 },
 		InstantGym = { id = 0, title = "Sesión de Gym", desc = "+1 fuerza al instante", strength = 1 },
+		-- the piggy banks of the plaza. Their IDs are found by the name of the product (donate = how many Robux), no need to paste them
+		Coopera10 = { id = 0, title = "Cooperacha de 10", desc = "Ayudas a que el juego crezca", donate = 10 },
+		Coopera50 = { id = 0, title = "Cooperacha de 50", desc = "Ayudas a que el juego crezca", donate = 50 },
+		Coopera100 = { id = 0, title = "Cooperacha de 100", desc = "Ayudas a que el juego crezca", donate = 100 },
+		Coopera500 = { id = 0, title = "Cooperacha de 500", desc = "Ayudas a que el juego crezca", donate = 500 },
 	},
 	ShopOrder = {
 		{ kind = "product", key = "StarterPack" },
@@ -133,7 +142,7 @@ local CONFIG = {
 		b_mercado = {
 			side = "Mochis", type = "route", prompt = "Mandados del mercado", timeLimit = 190,
 			pay = 400, xp = 40, followers = 2, stepText = "Entrega el mandado",
-			points = { Vector3.new(390, 0, 196), Vector3.new(670, 0, -194), Vector3.new(590, 0, 136) }, -- v3: new Los Mochis layout (colonia, south belt, plaza)
+			points = { Vector3.new(390, 0, 196), Vector3.new(670, 0, -194), Vector3.new(670, 0, 172) }, -- the colonia, the south belt, the banda on the kiosko (on foot: no motors in the plaza)
 		},
 		b_cell = { -- the first job: Clamatos & Wings, the colonia, and back to the store
 			side = "Mochis", type = "route", place = "Cell Connect", prompt = "Repartir celulares", timeLimit = 180,
@@ -215,7 +224,9 @@ local DEFAULTS = {
 	Origin = "", Cash = 0, XP = 0, Level = 1, Followers = 0, Strength = 0,
 	ArenaOpen = false, FightDone = false, FightWon = false, Stage = "Act1", OwnsPickup = false,
 	StarterBought = false, Receipts = {},
+	Donated = 0, DonWeek = 0, DonWeekSum = 0, PrizeWeek = 0, -- the plaza: given in all, in which week how much, last week whose prize is paid
 }
+local Plaza = require(ReplicatedStorage:WaitForChild("Shared"):WaitForChild("Plaza"))
 
 local passOwned = {} -- [player] = { DoubleCash = true, ... }
 local function hasPass(player, key)
@@ -257,6 +268,8 @@ local function sync(player)
 	player:SetAttribute("Stage", d.Stage)
 	player:SetAttribute("StarterBought", d.StarterBought)
 	player:SetAttribute("OwnsPickup", d.OwnsPickup == true)
+	player:SetAttribute("Donado", d.Donated)
+	player:SetAttribute("DonadoSemana", d.DonWeek == Plaza.week(os.time()) and d.DonWeekSum or 0)
 end
 
 local function checkFightUnlock(player)
@@ -302,7 +315,9 @@ local function flatDist(a, b)
 	return math.sqrt(dx * dx + dz * dz)
 end
 
--- Name tag over the head: username + side title in team color
+-- Name tag over the head: username + side title in team color; above them the title of the week (Shared/Plaza) and the one of who
+-- has given something for the plaza. It grows upwards: name and side stay where they are, EN VIVO (Streaming) moves up with it
+local ROW = 20
 local function addNameTag(player, character)
 	local d = data[player]
 	local head = character:WaitForChild("Head", 10)
@@ -313,16 +328,38 @@ local function addNameTag(player, character)
 	local humanoid = character:FindFirstChildOfClass("Humanoid")
 	if humanoid then humanoid.DisplayDistanceType = Enum.HumanoidDisplayDistanceType.None end
 
+	local over, pillar = {}, Plaza.pillar(d.Donated)
+	local title = player:GetAttribute("TituloSemana")
+	if type(title) == "string" and title ~= "" then table.insert(over, { title, Color3.fromRGB(255, 221, 96) }) end
+	if pillar then table.insert(over, { pillar.name, Color3.fromRGB(pillar.color[1], pillar.color[2], pillar.color[3]) }) end
+	local extra = ROW * #over
+
 	local tag = Instance.new("BillboardGui")
 	tag.Name = "SideTag"
-	tag.Size = UDim2.new(0, 200, 0, 50)
+	tag.Size = UDim2.new(0, 200, 0, 50 + extra)
+	tag.SizeOffset = Vector2.new(0, extra / 2 / (50 + extra))
 	tag.StudsOffset = Vector3.new(0, 2.8, 0)
 	tag.MaxDistance = 80
 	tag.LightInfluence = 0
 	tag.Adornee = head
 
+	for i, o in ipairs(over) do
+		local l = Instance.new("TextLabel")
+		l.Name = "Titulo" .. i
+		l.Size = UDim2.new(1, 0, 0, ROW)
+		l.Position = UDim2.new(0, 0, 0, ROW * (i - 1))
+		l.BackgroundTransparency = 1
+		l.Text = o[1]
+		l.TextColor3 = o[2]
+		l.TextStrokeTransparency = 0.2
+		l.Font = Enum.Font.GothamBlack
+		l.TextScaled = true
+		l.Parent = tag
+	end
+
 	local nameLabel = Instance.new("TextLabel")
-	nameLabel.Size = UDim2.new(1, 0, 0.55, 0)
+	nameLabel.Size = UDim2.new(1, 0, 0, 27)
+	nameLabel.Position = UDim2.new(0, 0, 0, extra)
 	nameLabel.BackgroundTransparency = 1
 	nameLabel.Text = player.DisplayName
 	nameLabel.TextColor3 = Color3.new(1, 1, 1)
@@ -332,8 +369,8 @@ local function addNameTag(player, character)
 	nameLabel.Parent = tag
 
 	local titleLabel = Instance.new("TextLabel")
-	titleLabel.Size = UDim2.new(1, 0, 0.45, 0)
-	titleLabel.Position = UDim2.new(0, 0, 0.55, 0)
+	titleLabel.Size = UDim2.new(1, 0, 0, 23)
+	titleLabel.Position = UDim2.new(0, 0, 0, extra + 27)
 	titleLabel.BackgroundTransparency = 1
 	titleLabel.Text = string.upper(CONFIG.Titles[d.Origin]) .. " · " .. CONFIG.TeamNames[d.Origin]
 	titleLabel.TextColor3 = CONFIG.TeamColors[d.Origin].Color
@@ -343,6 +380,9 @@ local function addNameTag(player, character)
 	titleLabel.Parent = tag
 
 	tag.Parent = head
+	head:SetAttribute("TagAlto", 25 + extra) -- pixels from the point both tags hang on up to the top of this one
+	local live = head:FindFirstChild("EnVivoTag")
+	if live then live.SizeOffset = Vector2.new(0, (25 + extra + 3) / 22 + 0.5) end
 end
 
 local function assignTeam(player, respawn)
@@ -700,6 +740,34 @@ do
 	event:SetAttribute("Shop", HttpService:JSONEncode(list))
 end
 
+-- The Cooperacha: whoever makes the four products in the Creator Hub ("Cooperacha 10", "Cooperacha 50", ...) has nothing to paste.
+-- The game looks for them when it starts, and until all four are there every ten minutes
+local function gift(amount)
+	for _, p in pairs(CONFIG.Products) do if p.donate == amount then return p end end
+	return nil
+end
+local function findGifts()
+	local ok, err = pcall(function()
+		local pages = MarketplaceService:GetDeveloperProductsAsync()
+		while true do
+			for _, it in ipairs(pages:GetCurrentPage()) do
+				local p = gift(Plaza.gift(it.Name))
+				if p and p.id == 0 and tonumber(it.ProductId) then p.id, p.price = it.ProductId, it.PriceInRobux end
+			end
+			if pages.IsFinished then break end
+			pages:AdvanceToNextPageAsync()
+		end
+	end)
+	if not ok then warn("[DeCero] Cooperacha: " .. tostring(err)) end
+	local there = {}
+	for _, n in ipairs(Plaza.GIFTS) do if gift(n).id ~= 0 then table.insert(there, n) end end
+	event:SetAttribute("Cooperacha", table.concat(there, ","))
+	return #there == #Plaza.GIFTS
+end
+task.spawn(function()
+	while not findGifts() do task.wait(600) end
+end)
+
 MarketplaceService.PromptGamePassPurchaseFinished:Connect(function(player, passId, purchased)
 	if not purchased then return end
 	for key, p in pairs(CONFIG.Passes) do
@@ -727,9 +795,16 @@ MarketplaceService.ProcessReceipt = function(receipt)
 		return Enum.ProductPurchaseDecision.NotProcessedYet -- player left or data not ready; Roblox retries later
 	end
 
-	-- Already granted this exact purchase? Don't grant twice.
+	-- Already granted this exact purchase? Don't grant twice. (If it could not be written down then, it has to be now: only what is
+	-- saved is really theirs, and only then Roblox may stop asking.)
 	for _, id in ipairs(d.Receipts) do
-		if id == receipt.PurchaseId then return Enum.ProductPurchaseDecision.PurchaseGranted end
+		if id == receipt.PurchaseId then
+			if d._unsaved and d._unsaved[id] then
+				if not savePlayer(player) then return Enum.ProductPurchaseDecision.NotProcessedYet end
+				d._unsaved[id] = nil
+			end
+			return Enum.ProductPurchaseDecision.PurchaseGranted
+		end
 	end
 
 	local key, p = findProduct(receipt.ProductId)
@@ -742,17 +817,30 @@ MarketplaceService.ProcessReceipt = function(receipt)
 	if p.strength then d.Strength = d.Strength + p.strength end
 	if p.pickup then d.OwnsPickup = true end
 	if p.once then d.StarterBought = true end
+	if p.donate then
+		local week = Plaza.week(os.time())
+		if d.DonWeek ~= week then d.DonWeek, d.DonWeekSum = week, 0 end
+		d.Donated, d.DonWeekSum = (tonumber(d.Donated) or 0) + p.donate, (tonumber(d.DonWeekSum) or 0) + p.donate
+	end
 
 	table.insert(d.Receipts, receipt.PurchaseId)
 	while #d.Receipts > 50 do table.remove(d.Receipts, 1) end
 
-	if not savePlayer(player) then
-		return Enum.ProductPurchaseDecision.NotProcessedYet -- retried later; the receipt check above prevents double grants
-	end
-
+	local saved = savePlayer(player)
 	sync(player)
 	checkFightUnlock(player)
-	notify(player, "¡Gracias! " .. p.title .. " recibido")
+	if p.donate then
+		-- the wall of the plaza, the bell, the chat (src/server/Plaza)
+		local wall = ServerStorage:FindFirstChild("Plaza")
+		if wall then task.spawn(function() pcall(function() wall:Invoke("dono", player, p.donate) end) end) end
+	else
+		notify(player, "¡Gracias! " .. p.title .. " recibido")
+	end
+	if not saved then
+		d._unsaved = d._unsaved or {}
+		d._unsaved[receipt.PurchaseId] = true
+		return Enum.ProductPurchaseDecision.NotProcessedYet -- retried later; the receipt check above prevents double grants
+	end
 	if p.pickup then notify(player, "Tu troca te espera en el Lote de Trocas") end
 	return Enum.ProductPurchaseDecision.PurchaseGranted
 end
@@ -810,6 +898,14 @@ local function onPlayerAdded(player)
 	end)
 	loadPlayer(player)
 	if player.Character then addNameTag(player, player.Character) end
+	-- a new title, or the first thing given for the plaza: over the head at once
+	local function again() if player.Character then addNameTag(player, player.Character) end end
+	player:GetAttributeChangedSignal("TituloSemana"):Connect(again)
+	local pillar = Plaza.pillar(player:GetAttribute("Donado"))
+	player:GetAttributeChangedSignal("Donado"):Connect(function()
+		local now = Plaza.pillar(player:GetAttribute("Donado"))
+		if now ~= pillar then pillar = now again() end
+	end)
 end
 
 Players.PlayerAdded:Connect(onPlayerAdded)
@@ -841,14 +937,36 @@ end)
 -- ServerStorage.Economia:Invoke("get", player)          -> cash or nil (nil = still loading)
 -- ServerStorage.Economia:Invoke("spend", player, amount) -> true / false
 -- ServerStorage.Economia:Invoke("add", player, amount)   -> true / false
+-- ServerStorage.Economia:Invoke("premio", player, amount, week) -> "pagado" / "ya" (that week was paid before) / false (try again later)
+-- ServerStorage.Economia:Invoke("cooperar", player, robux) -> true (Roblox asks the player) / false (no such product yet) / nil
 ---------------------------------------------------------------------
 local econ = ServerStorage:FindFirstChild("Economia")
 if econ then econ:Destroy() end
 econ = Instance.new("BindableFunction")
 econ.Name = "Economia"
-econ.OnInvoke = function(action, player, amount)
+econ.OnInvoke = function(action, player, amount, week)
 	local d = player and data[player]
 	if not d then return nil end
+	if action == "premio" then
+		-- money and the number of the week are written in one go: paid exactly once, whatever happens in between
+		amount, week = math.floor(tonumber(amount) or 0), math.floor(tonumber(week) or 0)
+		if d._loadFailed or amount <= 0 or week <= 0 then return false end
+		if (tonumber(d.PrizeWeek) or 0) >= week then return "ya" end
+		local before = d.PrizeWeek
+		d.Cash, d.PrizeWeek = d.Cash + amount, week
+		if not savePlayer(player) then
+			d.Cash, d.PrizeWeek = d.Cash - amount, before
+			return false
+		end
+		sync(player)
+		return "pagado"
+	elseif action == "cooperar" then
+		if d._loadFailed then return nil end -- (nothing of this visit can be saved: no purchases)
+		local p = gift(tonumber(amount))
+		if not p or p.id == 0 then return false end
+		MarketplaceService:PromptProductPurchase(player, p.id)
+		return true
+	end
 	if action == "get" then return d.Cash end
 	amount = math.floor(tonumber(amount) or 0)
 	if amount < 0 then return false end
@@ -874,4 +992,4 @@ econ.OnInvoke = function(action, player, amount)
 end
 econ.Parent = ServerStorage
 
-print("[DeCero] Mission system v4.5 ready: " .. #CollectionService:GetTagged("MissionPad") .. " pads hooked")
+print("[DeCero] Mission system v4.6 ready: " .. #CollectionService:GetTagged("MissionPad") .. " pads hooked")

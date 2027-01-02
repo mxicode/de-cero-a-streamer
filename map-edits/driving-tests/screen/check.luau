@@ -1,4 +1,4 @@
--- Tests of the driving screen, the clips and the shops, on made-up phones:   lune run check.luau <repo> [places|fingers|clips|guardar|sizes|letters|flames|numbers|shops|stores|billar|carril|arrancones] [1/4]
+-- Tests of the driving screen, the clips and the shops, on made-up phones:   lune run check.luau <repo> [places|fingers|clips|guardar|sizes|letters|flames|numbers|shops|stores|plaza|billar|carril|arrancones] [1/4]
 -- Runs the game's real scripts (see stage.luau). Prints every problem; the last line says how many. `places`, `fingers` and
 -- `flames` are slow: "1/4" does only the first of four parts, so they can run side by side.
 local process, fs, roblox = require("@lune/process"), require("@lune/fs"), require("@lune/roblox")
@@ -676,7 +676,8 @@ local function chat()
 	-- (viewers type sloppily, see `messy` there: only the plain letters count, and no laughing)
 	local function plain(t) return (string.gsub(string.gsub(string.gsub(string.lower(t), "<[^>]+>", ""), "[^%a]", ""), "jaja[ja]*", "")) end
 	local LINES = {}
-	for _, kind in { "caballo", "galope", "moto", "troca", "tutroca", "rapido", "carril", "carrilcajon", "rumor", "rumorpista", "arrancones", "arranquelinea" } do
+	for _, kind in { "caballo", "galope", "moto", "troca", "tutroca", "rapido", "carril", "carrilcajon", "rumor", "rumorpista", "arrancones", "arranquelinea",
+		"plaza", "kiosko", "iglesia", "cooperacha", "podio", "mercadito", "malecon", "moneda", "vela", "sinmotor" } do
 		LINES[kind] = {}
 		for text in string.gmatch(string.match(source, "\n\t" .. kind .. " = (%b{})"), '"([^"]+)"') do
 			local best = ""
@@ -704,8 +705,18 @@ local function chat()
 		{ "en el carril", false, 0, { "carril" }, { "moto", "troca", "tutroca", "rapido", "carrilcajon", "rumor" }, Vector3.new(850, 3, 663) },
 		{ "en el corral", false, 0, { "carril" }, { "moto", "troca", "tutroca", "rapido", "carrilcajon", "rumor" }, Vector3.new(150, 3, 520) },
 		{ "a caballo en el corral", { VehicleKey = "Caballo" }, 0, { "carril" }, { "moto", "troca", "tutroca", "rapido", "rumor" }, Vector3.new(150, 3, 520) },
+		-- the plaza of Los Mochis: its own words, also while one stays there
+		{ "en la plaza", false, 0, { "plaza" }, { "moto", "troca", "carril", "arrancones", "kiosko", "iglesia", "cooperacha", "podio", "mercadito", "malecon", "moneda", "vela", "sinmotor" }, Vector3.new(625, 3, 75) },
+		{ "a caballo en la plaza", { VehicleKey = "Caballo" }, 0, { "plaza" }, { "moto", "troca", "iglesia", "sinmotor" }, Vector3.new(700, 3, 120) },
+		{ "junto al kiosko", false, 0, { "kiosko" }, { "plaza", "iglesia", "moneda", "vela", "sinmotor" }, Vector3.new(670, 3, 140) },
+		{ "en la iglesia", false, 0, { "iglesia" }, { "plaza", "kiosko", "moneda", "vela", "sinmotor" }, Vector3.new(670, 6, 310) },
+		{ "con los donadores", false, 0, { "cooperacha" }, { "plaza", "iglesia", "podio" }, Vector3.new(596, 3, 99) },
+		{ "en el podio", false, 0, { "podio" }, { "plaza", "iglesia", "cooperacha" }, Vector3.new(752, 3, 99) },
+		{ "en el mercadito", false, 0, { "mercadito" }, { "plaza", "iglesia", "kiosko" }, Vector3.new(590, 3, 280) },
+		{ "en el malecón", false, 0, { "malecon" }, { "plaza", "iglesia", "kiosko" }, Vector3.new(840, 3, 250) },
 	}
 	for _, w in WANT do
+		if not mine() then continue end
 		where = "chat " .. w[1]
 		local s = Stage.new(ROOT, Stage.device("iphone16pro"))
 		s:hud("StreamHUDv2")
@@ -1425,11 +1436,15 @@ end
 local function arrancones()
 	require("./strip").check({ root = ROOT, ok = ok, where = function(name) where = name end, errors = scriptErrors, mine = mine, chat = chatOf, rect = rectOf, overlap = overlap })
 end
+-- plaza: TOP in the MENÚ and the boards of the plaza (see plaza.luau)
+local function plaza()
+	require("./plaza").check({ root = ROOT, Stage = Stage, ok = ok, where = function(name) where = name end, errors = scriptErrors, mine = mine, chat = chatOf })
+end
 local function billar()
 	require("./billar").check({ root = ROOT, Stage = Stage, ok = ok, where = function(name) where = name end, errors = scriptErrors })
 end
 
-local PARTS = { guardar = saves, chat = chat, stores = stores, billar = billar, carril = carril, arrancones = arrancones, letters = letters, places = places, sizes = sizes, fingers = fingers, clips = clips, flames = flames, numbers = numbers, shops = shops }
-for _, name in { "letters", "places", "sizes", "fingers", "clips", "guardar", "flames", "numbers", "shops", "stores", "billar", "carril", "arrancones", "chat" } do if not ONLY or ONLY == name then PARTS[name]() end end
+local PARTS = { guardar = saves, chat = chat, stores = stores, plaza = plaza, billar = billar, carril = carril, arrancones = arrancones, letters = letters, places = places, sizes = sizes, fingers = fingers, clips = clips, flames = flames, numbers = numbers, shops = shops }
+for _, name in { "letters", "places", "sizes", "fingers", "clips", "guardar", "flames", "numbers", "shops", "stores", "plaza", "billar", "carril", "arrancones", "chat" } do if not ONLY or ONLY == name then PARTS[name]() end end
 print(string.format("%d checks, %d problems", done, bad))
 if bad > 0 then process.exit(1) end

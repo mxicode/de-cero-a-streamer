@@ -14,7 +14,7 @@ local STREETS = {
 	{ "Calle_Arena_W", "z", -338, -282, -166, 370, TWO }, { "Main", "z", -538, -482, -494, 154, TWO },
 	{ "Ware", "z", -698, -642, -494, -44, TWO }, { "Calle_Arena", "z", 222, 278, 44, 370, TWO },
 	{ "Calle_Sur", "z", 204, 260, -166, -44, TWO }, { "Centro", "z", 482, 538, -404, 353, TWO },
-	{ "Estadio", "z", 642, 698, -534, 252, TWO },
+	{ "Estadio", "z", 642, 698, -534, World.PLAZA and 44 or 252, TWO }, -- (since edit 022 it ends at the plaza)
 }
 -- the boulevard has palms in the middle (x from, to) and a customs on either side of the bridge
 local PALMS, CUSTOMS = { { -458, -362 }, { 302, 458 } }, { -170, 205 }

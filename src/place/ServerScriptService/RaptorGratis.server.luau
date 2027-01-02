@@ -1,5 +1,7 @@
 --[[
-  DE CERO A STREAMER - Raptor (TROCA button) v5.1 · VEHÍCULOS
+  DE CERO A STREAMER - Raptor (TROCA button) v5.2 · VEHÍCULOS
+  v5.2: no motors in the plaza of Los Mochis (ReplicatedStorage > Shared > Plaza): who asks for one in there gets it on the nearest
+      street, and sits in it.
   v5.1: the menu shows how fast each one is with its nitro. Top speeds and nitro come from Specs (STOCK, NITRO).
   v5: the TROCA button now opens a menu to pick your vehicle:
       La Mamalona (the old Raptor), Mamalona Usada, Toro V12, Pony GT3, Resortera, Razer XP.
@@ -29,7 +31,14 @@ local Players = game:GetService("Players")
 local ServerStorage = game:GetService("ServerStorage")
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
 local Workspace = game:GetService("Workspace")
-local Specs = require(ReplicatedStorage:WaitForChild("Shared"):WaitForChild("Vehicle"):WaitForChild("Specs"))
+local Shared = ReplicatedStorage:WaitForChild("Shared")
+local Specs = require(Shared:WaitForChild("Vehicle"):WaitForChild("Specs"))
+local Plaza = require(Shared:WaitForChild("Plaza"))
+-- is this a place where no motor may be? (only on a map that has the plaza)
+local function noMotors(x, z, more)
+	local map = Workspace:FindFirstChild("Map")
+	return map ~= nil and map:GetAttribute("PlazaMochis") == true and Plaza.inside(x, z, more)
+end
 
 -- open areas used when there is no room around the player (Lote de Trocas of each side, then the highway)
 local FALLBACK = {
@@ -103,6 +112,7 @@ end
 
 -- is there room for the truck at (x, z)? returns the ground CFrame or nil
 local function roomAt(x, z, fromY, yaw, ext, ignore, nearY)
+	if noMotors(x, z, ext.Z / 2) then return nil end
 	local gy = groundAt(Vector3.new(x, fromY, z), ignore, 200)
 	if not gy then return nil end
 	if nearY and math.abs(gy - nearY) > 10 then return nil end
@@ -165,8 +175,16 @@ local function giveTruck(player, key)
 		local yaw = math.atan2(-look.X, -look.Z)
 		local ignore = { char }
 
-		local spot = search(root.Position, root.Position.Y + 4, yaw, ext, ignore, look, root.Position.Y - 3)
-		local far = false
+		local spot
+		local far, plaza = false, noMotors(root.Position.X, root.Position.Z)
+		if plaza then
+			for _, s in ipairs(Plaza.streets(root.Position.X, root.Position.Z)) do
+				spot = roomAt(s[1], s[3], s[2] + 6, s[4], ext, ignore, s[2])
+				if spot then break end
+			end
+		else
+			spot = search(root.Position, root.Position.Y + 4, yaw, ext, ignore, look, root.Position.Y - 3)
+		end
 		if not spot then
 			for _, p in ipairs(FALLBACK[player:GetAttribute("Origin") or ""] or FALLBACK[""]) do
 				spot = roomAt(p.X, p.Z, 120, 0, ext, ignore, 0) or search(p, 120, 0, ext, ignore, Vector3.new(0, 0, -1), 0)
@@ -200,7 +218,7 @@ local function giveTruck(player, key)
 			local seat = truck:FindFirstChild("Seat")
 			if seat and hum.Parent and hum.Health > 0 then seat:Sit(hum) end
 		end)
-		toast(player, far and ("Aquí no cabía: " .. c.name .. " salió en el lote y ya vas en ella.") or (FREE_CARS and ("¡" .. c.name .. " está aquí! (prueba gratis)") or ("¡" .. c.name .. " está aquí!")))
+		toast(player, plaza and not far and ("En la plaza no entran motores: " .. c.name .. " te esperaba en la calle y ya vas en ella.") or far and ("Aquí no cabía: " .. c.name .. " salió en el lote y ya vas en ella.") or (FREE_CARS and ("¡" .. c.name .. " está aquí! (prueba gratis)") or ("¡" .. c.name .. " está aquí!")))
 	end)
 	if not ok then toast(player, "Error al sacar " .. c.name .. ": " .. tostring(err)) end
 end

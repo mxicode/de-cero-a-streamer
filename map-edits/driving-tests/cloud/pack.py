@@ -28,9 +28,15 @@ for name in ("world.luau", sys.argv[1]):
     tests.append(open(path, encoding="utf-8").read())
 files = [f for f in files if "/src/shared/" in f or any(os.path.basename(f).split(".")[0] in t for t in tests)]
 if any(f.endswith("StreamHUDv2.client.luau") for f in files): files += sorted(glob.glob(os.path.join(ROOT, "src/shared/Stream/*.luau"))) # (only it needs them)
+if "src/server/Plaza.server.luau" in tests[1]: # the plaza of Los Mochis (plaza.luau)
+    files += sorted(glob.glob(os.path.join(ROOT, "src/shared/Plazuela/*.luau"))) + [os.path.join(ROOT, q) for q in ("src/client/Plaza.client.luau", "src/server/Plaza.server.luau",
+        "src/place/ServerScriptService/ColisionVehiculos.server.luau", "src/place/ServerScriptService/RaptorGratis.server.luau")]
 out = ["--!optimize 1", "local SRC = {"]
 for f in files:
     text = open(f, encoding="utf-8").read()
+    if text.startswith("--[["): # the long comment at the top stays at home (the lines keep their numbers)
+        end = text.index("]]") + 2
+        text = "\n" * text.count("\n", 0, end) + text[end:]
     level = 4
     while "]" + "=" * level + "]" in text: level += 1
     eq = "=" * level

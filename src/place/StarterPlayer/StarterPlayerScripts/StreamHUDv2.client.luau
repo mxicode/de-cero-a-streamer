@@ -1,5 +1,5 @@
 --[[
-  DE CERO A STREAMER - Stream HUD (LocalScript) v2.13  -  LIVE CHAT THAT FEELS REAL
+  DE CERO A STREAMER - Stream HUD (LocalScript) v2.14  -  LIVE CHAT THAT FEELS REAL
   WHERE IT GOES: StarterPlayer > StarterPlayerScripts, replace the "StreamHUD" LocalScript with this.
   Talks to the Streaming server Script (ReplicatedStorage > StreamRemote).
 
@@ -18,6 +18,9 @@
    💬                   chat on/off
    —                    shrink the stream panel to a small pill
 
+  v2.14: the plaza of Los Mochis (src/server/Plaza, src/server/TopSemana): the chat knows its places and has something to say while
+        one stays there, sees a coin, a candle, a donation (Cooperacha) and the prize of the week, and every clip counts for the
+        TOP of the week.
   v2.13: the chat knows how long the drag strip is now.
   v2.12: GUARDAR opens the phone's own window at the tap, exactly like COMPARTIR, and never turns to Roblox's gallery by
         itself any more. AUTO-GUARDAR: who says yes once gets that window by itself after every clip, never while driving,
@@ -429,7 +432,7 @@ local LINES = {
 	choque = { "jajaja F", "se le olvidó el freno 💀", "RIP troca", "L", "eso dolió 😭", "¿quién te enseñó a manejar?", "{me} el seguro no cubre eso", "bro no tiene licencia", "pagas tú eso 💀", "F en el chat", "ayyy cabrón", "that was ROUGH" },
 	rapido = { "va volando 🚀", "pisale pisale", "speed!!", "que no te agarren jaja", "esa troca corre 🔥", "{me} no te mates plebe", "se va a cansar el motor", "ZOOOOM", "así se maneja compa", "dale gas!!" },
 	idle = { "¿y luego?", "haz algo jaja", "aburrido 😴", "¿sigues ahí?", "me voy a otro stream...", "{me} hay que hacer algo mijo", "lag?", "¿se durmió?", "wake up streamer", "😴😴😴", "vamos a la arena!!" },
-	general = { "saludos desde Los Mochis 👋", "hello from McAllen!", "first", "¿dónde es eso?", "puro Speeding Vibes", "jaja este vato", "sígueme pa' que me sigas", "¿cuándo la pelea?", "eres mi streamer favorito", "¿ya fuiste con Chuy?", "plebe o pocho? 👀", "gg", "😂😂", "🔥🔥🔥", "{me} saluda a mi mamá", "alguien sabe cuánto cuesta el Pony?", "este juego está bien chido", "quién más viene del tiktok?", "pocho o plebe, no hay de otra", "el chat está vivo hoy", "ya merito llegas a LA", "dale follow al compa", "yo llegué hace 5 min y ya soy fan", "música!! pon música" },
+	general = { "saludos desde Los Mochis 👋", "hello from McAllen!", "first", "¿dónde es eso?", "puro Speeding Vibes", "jaja este vato", "sígueme pa' que me sigas", "¿cuándo la pelea?", "eres mi streamer favorito", "¿ya fuiste con Chuy?", "plebe o pocho? 👀", "gg", "😂😂", "🔥🔥🔥", "{me} saluda a mi mamá", "alguien sabe cuánto cuesta el Pony?", "este juego está bien chido", "quién más viene del tiktok?", "pocho o plebe, no hay de otra", "el chat está vivo hoy", "ya merito llegas a LA", "dale follow al compa", "yo llegué hace 5 min y ya soy fan", "música!! pon música", "¿en qué lugar vas en el TOP? 🏆", "{me} date una vuelta por la plaza de Los Mochis 🌳" },
 	hype = { "ESTÁ ON FIRE 🔥🔥", "CLIP CLIP CLIP", "esto está LOCO", "W streamer W", "no me lo pierdo por nada", "HYPE HYPE HYPE", "cómo es que nadie lo conoce aún", "{me} te van a hacer famoso" },
 	mision = { "¡GG!", "¡LO LOGRÓ! 🙌", "eres el mejor", "W streamer", "eso merece un follow", "{me} PAGA PAGA", "limpio limpio", "ese es mi compa", "lo sabía 🔥" },
 	fallo = { "nooo 😭", "a la otra compa", "L", "F en el chat", "casi casi", "{me} tú puedes, otra vez", "eso era fácil jaja", "ánimo plebe" },
@@ -464,7 +467,19 @@ local LINES = {
 	taller = { "ya fue con Chuy 🔧", "uuuh el taller, aquí se gasta", "{me} no gastes todo en rines jaja", "Speeding Vibes pa' todo", "a meterle upgrades!!" },
 	autocenter = { "Auto Center del Valle 🚗", "ahí venden buenas trocas", "{me} ahorra primero", "puro troca nueva ahí", "el lote de trocas se ve bien" },
 	cancha = { "la cancha ⚽", "{me} a jugar el 1v1", "hay que meterle goles", "yo juego de portero jaja", "ya hay que echar cascarita" },
-	iglesia = { "la parroquia 🙏", "bendición pa' todos", "{me} échate la señal de la cruz antes de manejar", "se ve bonita la iglesia" },
+	-- the plaza of Los Mochis
+	plaza = { "¡la plazuela! 🌳", "qué bonita quedó la plaza 😍", "{me} siéntate en una banca y platica con nosotros", "ahí me llevaba mi abuelita 🥹", "dando la vuelta como los de antes jaja", "ese papel picado 😍", "{me} saluda a los del dominó", "an actual plaza, so pretty 😍", "yo nomás vengo por el raspado 🍧", "quién pa' una vuelta a la plaza" },
+	kiosko = { "¡LA BANDA! 🎺", "{me} échate un bailecito 💃", "esa tambora se siente en el pecho 🥁", "súbele a esa música!!", "{me} pídeles una rolita", "puro Sinaloa 🎶", "qué bonito suena el kiosko", "ya me puse a bailar en mi cuarto jaja", "W banda 🎺", "esa tuba está más grande que yo 😂" },
+	iglesia = { "la parroquia 🙏", "bendición pa' todos", "{me} échate la señal de la cruz 🙏", "se ve bonita la iglesia ⛪", "{me} prende una veladora 🕯️", "qué bonitos vitrales 😍", "ahí se casaron mis papás 🥹", "esa torre se ve desde mi casa jaja", "sshhh, aquí se habla quedito" },
+	cooperacha = { "la cooperacha 🐷", "esos cochinitos están bien curiosos jaja", "{me} a ver qué nombres salen en el tablero", "esa raza sí apoya 👏", "los pilares de la plaza 💛" },
+	podio = { "el TOP de la semana 🏆", "{me} ¿y tú en qué lugar vas?", "esos son los meros meros 👑", "{me} te quiero ver en ese podio 🔥", "¿cuántas carreras llevan esos? 😱", "cada lunes se empieza de cero, hay chanza 👀" },
+	mercadito = { "el mercadito 🧺", "{me} llévame unos coricos", "ahí venden de todo compa", "huele a fruta hasta acá 🥭", "pásele pásele, ¿qué va a llevar?", "{me} no regatees jaja" },
+	malecon = { "qué rico airecito en el malecón 🌊", "{me} una foto con el mar atrás 📸", "se ve bien bonito el mar", "yo me quedaría a vivir ahí 🌴", "sunset vibes 🌅" },
+	moneda = { "pide un deseo ✨", "{me} ¿qué pediste?", "pidió seguidores jaja", "make a wish ✨", "yo hubiera pedido un Toro 😂", "si lo cuentas no se cumple eh", "cinco pesos bien gastados 🪙" },
+	vela = { "qué bonito detalle 🕯️", "una por mi abuelita 🥹", "{me} pide por mis exámenes 😭", "bendiciones compa 🙏", "respeto 🕯️🙏" },
+	dono = { "¡¡QUÉ DETALLAZO!! 🐷💛", "gracias por apoyar 👏👏", "¡¡ya suenan las campanas!! 🔔", "W W W 💛", "respeto total 🙌", "eso es ser raza 🫡", "ya sale en el tablero!!", "what a legend 👑" },
+	topgana = { "¡¡TOP DE LA SEMANA!! 🏆", "{me} CAMPEÓN CAMPEÓN 👑", "yo lo vi desde cero 🥹", "te lo ganaste compa 👏", "invita los tacos jaja 🌮", "HISTÓRICO", "W STREAMER 🏆", "ese título está bien perrón 😎" },
+	sinmotor = { "en la plaza no se maneja compa 😂", "te mandaron pa' afuera jaja", "{me} bájate y camina, te hace bien 🚶", "con caballo sí te dejan 🐴", "no cars in the plaza 💀" },
 	moto = { "esa moto está perrona 🔥", "{me} échate un caballito", "a ver esos caballitos", "¿y el casco plebe? jaja", "qué bonito suena esa moto", "do a wheelie!!", "{me} aviéntate un mortal en la rampa" },
 	tutroca = { "¿qué troca es esa?", "ese wrap está chido" }, -- (now and then among the general ones, while you sit in a car)
 	troca = { "esa troca está pesada", "{me} qué rifada de troca", "troca grande, billetera chica jaja", "se ve bien esa troca" },
@@ -512,7 +527,9 @@ local PLACES = {
 	{ "arrancones", 410, 1486, 428, 526 }, { "arrancones", 326, 470, 526, 580 }, -- (the strip, and where the cars of the house stand)
 	{ "carril", 80, 290, 440, 590 }, { "carril", 52, 902, 590, 760 },
 	{ "cancha", 300, 470, 253, 348 },
-	{ "iglesia", 550, 630, 139, 204 },
+	-- (the plaza of Los Mochis, see Shared/Plaza: its own places first)
+	{ "iglesia", 618, 722, 219, 352 }, { "kiosko", 630, 710, 132, 212 }, { "cooperacha", 548, 612, 74, 128 }, { "podio", 742, 800, 70, 130 },
+	{ "mercadito", 548, 619, 212, 352 }, { "malecon", 800, 875, 60, 353 }, { "plaza", 548, 800, 50, 352 },
 	{ "taller", 705, 790, -164, -49 },
 	{ "autocenter", -840, -705, -135, 108 },
 	{ "cellconnect", -198, -146, -442, -412 }, { "cellconnect", 448, 483, 44, 84 },
@@ -521,6 +538,8 @@ local PLACES = {
 	{ "billares", 419, 481, -84, -47 },
 	{ "studio", -275, -240, 268, 297 }, { "studio", 384, 417, 47, 84 },
 }
+-- where one stays and has company: the chat goes on about it
+local STAY = { plaza = true, kiosko = true, iglesia = true, cooperacha = true, podio = true, mercadito = true, malecon = true }
 local function placeAt(p)
 	for _, b in ipairs(PLACES) do
 		if p.X >= b[2] and p.X <= b[3] and p.Z >= b[4] and p.Z <= b[5] then return b[1] end
@@ -861,6 +880,8 @@ local function onCaptureReady(mine, from, why, result, capture)
 	local clip = { capture = capture, why = why, at = os.clock(), long = math.min(long, 30) }
 	table.insert(clips, 1, clip)
 	while #clips > KEEP_CLIPS do table.remove(clips) end
+	local top = ReplicatedStorage:FindFirstChild("PlazaRemote")
+	if top then top:FireServer("clip") end -- (it counts for the TOP of the week: src/server/TopSemana)
 	if not recording then bigClip:show("hecho") end
 	drawClips()
 	openCard(clip)
@@ -1248,6 +1269,39 @@ player:GetAttributeChangedSignal("DeManos"):Connect(function()
 		say("demanos", math.random(2, 3), 1)
 	end
 end)
+-- the plaza of Los Mochis (src/server/Plaza, src/server/TopSemana)
+task.spawn(function()
+	local plaza = ReplicatedStorage:WaitForChild("PlazaRemote", 120)
+	if not plaza then return end
+	local Plaza = require(ReplicatedStorage.Shared.Plaza)
+	plaza.OnClientEvent:Connect(function(kind, a)
+		if type(a) ~= "table" then return end
+		local me = a.i == player.UserId
+		if kind == "dono" then -- somebody gave Robux: everybody sees it, and it makes nobody stronger
+			local pillar = Plaza.pillar(a.t)
+			addChat("COOPERACHA", tostring(a.n) .. " cooperó con " .. tostring(a.r) .. " Robux 🐷💛", GOLD, true)
+			if me then showBig("💛 ¡GRACIAS POR COOPERAR! 💛\n" .. (pillar and "Ya eres " .. pillar.name or "Tu nombre ya está en la plaza"), GOLD)
+			else showDonation("🐷 " .. tostring(a.n) .. " cooperó con\n" .. tostring(a.r) .. " Robux. ¡Gracias!") end
+			bump()
+			say("dono", me and 5 or 3, 1)
+		elseif kind == "premio" then -- last week's place, and what it pays
+			local list = Plaza.LIST[a.lista]
+			if not list then return end
+			local where = "Lugar " .. tostring(a.lugar) .. " en " .. string.lower(list.name)
+			showBig("🏆 ¡TOP DE LA SEMANA! 🏆\n" .. where .. ": +$" .. comma(a.feria or 0), GOLD)
+			addChat("SISTEMA", where .. " la semana pasada: +$" .. comma(a.feria or 0) .. (a.titulo and " y una semana con el título " .. tostring(a.titulo) or "") .. ".", GREEN, true)
+			bump()
+			spark()
+			say("topgana", 5, 1)
+		elseif me and (kind == "vela" or kind == "moneda") and cooled(kind, 12) then
+			bump()
+			say(kind, math.random(1, 2), 1)
+		elseif me and kind == "fuera" and cooled("sinmotor", 20) then
+			bump()
+			say("sinmotor", 2, 1)
+		end
+	end)
+end)
 -- what you ride: "caballo", "moto", "troca" or nothing (every vehicle is "IsMoped", a chair is not; only the motorcycle has
 -- neither a VehicleKey nor a RentalKind)
 local function rides(seat)
@@ -1284,7 +1338,7 @@ while true do
 		elseif playing and math.random() < 0.3 then
 			say(playing == "billar" and "billares" or (playing == "alitas" and "picante" or "juego"))
 		elseif speed < 1 and not playing and now - lastActivity > 25 and math.random() < 0.55 then
-			say("idle")
+			say(STAY[place] and math.random() < 0.75 and place or "idle") -- (on a bench of the plaza nobody is asleep)
 		elseif speed > (ride == "caballo" and 38 or 45) and now - lastSpeedNote > 10 then
 			lastSpeedNote = now
 			say(ride == "caballo" and "galope" or "rapido", math.random(1, 2))
@@ -1301,7 +1355,7 @@ while true do
 			-- (whoever has never raced hears where it goes on)
 			local horses = player:GetAttribute("CarrilMejor") == nil
 			local cars = player:GetAttribute("ArranconesMejor") == nil and (player:GetAttribute("ArranconesVencidos") or "") == ""
-			say(ride == "troca" and math.random() < 0.08 and "tutroca" or ride == "caballo" and horses and place ~= "carril" and math.random() < 0.1 and "rumor"
+			say(STAY[place] and math.random() < 0.3 and place or ride == "troca" and math.random() < 0.08 and "tutroca" or ride == "caballo" and horses and place ~= "carril" and math.random() < 0.1 and "rumor"
 				or (ride == "troca" or ride == "moto") and cars and place ~= "arrancones" and math.random() < 0.06 and "rumorpista" or "general")
 		end
 		lastPlace = place

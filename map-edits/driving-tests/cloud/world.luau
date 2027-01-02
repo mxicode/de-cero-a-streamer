@@ -185,6 +185,7 @@ pcall(function() bodyParams.CollisionGroup = "Vehiculos" end)
 function World.track(model)
 	local chassis = model:FindFirstChild("Chassis")
 	local b = { chassis = chassis, box = model:FindFirstChild("CuerpoColision"), hits = {}, supports = {} }
+	if World.groups then b.group = model:GetAttribute("VehicleKey") == "Caballo" and "Caballos" or "Vehiculos" end -- (after ColisionVehiculos has run: plaza.luau)
 	local folder = model:FindFirstChild("Suspension")
 	for _, w in folder and folder:GetChildren() or {} do if w.Name == "Support" then table.insert(b.supports, w) end end
 	World.bodies[model] = b
@@ -218,6 +219,7 @@ local function move(model, b, dt)
 	for _, p in MOCK.Players.list do table.insert(skip, p.Character) end
 	for other in World.bodies do table.insert(skip, other) end
 	bodyParams.FilterDescendantsInstances = skip
+	if b.group then bodyParams.CollisionGroup = b.group end
 	-- like Roblox: the same push for the whole frame, in four small steps
 	local h = dt / 4
 	for _ = 1, 4 do
@@ -303,8 +305,9 @@ World.WIDE = workspace:FindFirstChild("Map") ~= nil and workspace.Map:GetAttribu
 World.HIDDEN = World.WIDE and workspace.Map:GetAttribute("PistaEscondida") ~= nil -- the strip behind its rock (edit 015)
 World.EAST = World.WIDE and workspace.Map:GetAttribute("ArranconesLargo") and 316 or 0 -- the strip ends this much further east since it is 800 long (edit 021)
 World.LINE = World.EAST > 0 and 276 or 0 -- and its finish line this much
+World.PLAZA = World.WIDE and workspace.Map:GetAttribute("PlazaMochis") ~= nil -- the plaza stands where the dunes were (edit 022): "dunes" are those by the river now
 local MOVED = {
-	strip = { 120, 76 }, dunes = { 120, 76 }, cerro = { 0, 48 }, sierra = { 0, -64 }, speedway = { -60, 48 },
+	strip = { 120, 76 }, dunes = World.PLAZA and { -410, -526 } or { 120, 76 }, cerro = { 0, 48 }, sierra = { 0, -64 }, speedway = { -60, 48 },
 	jump = { -120, -13.2 }, burnout = { -120, 0 }, street = { 0, -16 },
 }
 function World.at(place, x, z)

@@ -4,11 +4,12 @@
 --   (the billar: billar0 = choosing, billarw = waiting for a friend, billar1 = the first shot, billar = aiming, billarp = pulling, billar9 = how it went)
 --   (the horse races: carrilcajon = waiting in the gate, carrillisto, carrilsale, carrilfalso, carril = racing, carrilatras = the rival is ahead, carrilmeta, carrilazul = a mark that belongs to the espuelas, carrilcielo = the photo finish from the sky, carrildicho = with who won, carrilgana, carrilpierde, carrilnariz, carrilestrella, carrilvarios, carrilnada, carriltelon)
 --   (the drag races: arrlinea = on the line, arrquema = smoke, arrlisto, arrambar, arrroja, arrverde, arrperfecta, arrdormido, arrcorre = racing, arratras, arrmeta, arrazul = a mark that belongs to the nitro, arrcielo = the photo finish from the sky, arrdicho = with who won, arrgana, arrpierde, arrfoto, arrestrella, arrvarios, arrnada, arrtelon)
+--   (the plaza: top, topclips, tophoras, topdona, topnada = TOP in the MENÚ; tablero, tableronada, muro, muronada = the boards, DEVICES=pc)
 --   CHOICE="tamano=chico;lado=derecha"      what the player picked in the window CONTROLES
 --   NITRO=1..4   the level of the nitro    CAR=Toro   the car in the garage    ORIGIN=Mochis    RIDE=Toro   the vehicle of a drag race    MORE=2   seconds later (races)
 -- then:   node draw.js <out.json> <folder> [scale] [font folder]
 local process = require("@lune/process")
-local Stage, Stores, Billar, Races, Strips = require("./stage"), require("./stores"), require("./billar"), require("./races"), require("./strip")
+local Stage, Stores, Billar, Races, Strips, Plaza = require("./stage"), require("./stores"), require("./billar"), require("./races"), require("./strip"), require("./plaza")
 local Gui = Stage.Gui
 local OPT = {}
 for i = 3, #process.args do local k, v = string.match(process.args[i], "^(%w+)=(.*)$") OPT[k] = v end
@@ -28,6 +29,13 @@ for name in string.gmatch(OPT.DEVICES or "iphone16pro", "[^,]+") do
 			Stores.look(s, state)
 			table.insert(out, s:picture(name .. "-" .. state, OPT.BACK))
 			if string.find(state, "^billar") then out[#out].world = Billar.world(s) end
+			errors += #Gui.errors
+			continue
+		end
+		if Plaza.STATES[state] then -- TOP in the MENÚ, the boards of the plaza
+			Plaza.look(s, state)
+			table.insert(out, s:picture(name .. "-" .. state, OPT.BACK))
+			for _, e in Gui.errors do print(e) end
 			errors += #Gui.errors
 			continue
 		end

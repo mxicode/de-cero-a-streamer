@@ -542,6 +542,7 @@ end
 
 local function getOn(seat)
 	local model = seat.Parent
+	Ground.riding(model:GetAttribute("VehicleKey") == "Caballo") -- (no motors in the plaza, but horses: ColisionVehiculos)
 	if car and car.model == model and car.rig:alive() then
 		car:resume() -- it was still rolling
 	else

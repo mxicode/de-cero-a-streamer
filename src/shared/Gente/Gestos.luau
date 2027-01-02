@@ -587,6 +587,68 @@ function G.baila(o, p, t, c) -- with its whole body; with legs also steps
 	o.look = nil
 	o.quick = 13
 end
+
+-- the plaza (map edit 022)
+local RAG_A, RAG_B = A(0.62, 2.95, -1.28, 1, -0.3, 0.2, -0.9, 0.3, -0.3), A(-0.12, 2.95, -1.28, 1, -0.3, 0.2, -0.9, 0.3, -0.3)
+function G.bolea(o, p, t, c) -- shines a shoe: both hands at the cloth, to and fro
+	local s = sin(t * 2 * pi * 2.2) * (sin(t * 0.8 + p.a * 6) > -0.75 and 1 or 0)
+	right2(o, RAG_A, RAG_B, 0.5 - 0.5 * s)
+	o.uL, o.fL, o.tL = RAG_A[4] + (RAG_B[4] - RAG_A[4]) * (0.5 + 0.5 * s), RAG_A[5] + (RAG_B[5] - RAG_A[5]) * (0.5 + 0.5 * s), RAG_A[6]
+	o.T = V3(-0.30, 0.06 * s, 0)
+	o.H = V3(-0.10, 0.04 * s, 0)
+	o.look = nil
+	o.quick = 26
+end
+local PIECE_A, PIECE_B = A(0.34, 3.30, -0.92, 1, -0.4, 0.2, -0.3, 0.5, -0.6), A(0.10, 3.34, -1.62, 1, -0.3, 0.2, -0.3, 0.5, -0.8)
+function G.ficha(o, p, t, c) -- puts a domino on the table: waits, puts it down with a bang, leans back
+	local k = clamp(1 - abs(t - p.long * 0.55) * 3.2, 0, 1)
+	right2(o, PIECE_A, PIECE_B, k)
+	left(o, PIECE_A)
+	o.T = V3(-0.10 - 0.16 * k, 0.06 * k, 0)
+	o.H = V3(-0.30 + 0.24 * clamp(t - p.long * 0.7, 0, 1), 0.05 * drift(t * 0.5, p.a), 0)
+	o.look = nil
+	o.quick = k > 0 and 24 or 8
+end
+function G.piensa(o, p, t, c) -- what to play now?
+	left(o, PIECE_A) right(o, CHIN)
+	o.T = V3(-0.12, 0, 0)
+	o.H = V3(-0.28, 0.08 * drift(t * 0.6, p.b), 0.04)
+	o.look = nil
+end
+function G.globos(o, p, t, c) -- the strings of all the balloons in the right hand, a little up and down
+	rest(o, p)
+	right(o, CARRY)
+	o.fR = CARRY[2] + V3(0, 0.05 * sin(t * 1.3), 0)
+	o.T += V3(0, 0.05 * sin(t * 0.8), 0.02 * sin(t * 1.3))
+	if (t * 0.11 + p.b) % 1 > 0.72 then left2(o, SHOUT, WAVE, 0.12) o.H += V3(0.08, 0, 0) end
+end
+function G.mira(o, p, t, c) -- reads what stands in front, high up, and points at a line of it
+	rest(o, p)
+	local row = V3(3.5 * drift(t * 0.35, p.a), 12 + 4 * drift(t * 0.5, p.b), -15)
+	local at = p.body.base * row
+	o.look = at
+	local part = (t * 0.10 + p.a) % 1
+	if part > 0.72 then
+		local d = aim(p, at, p.hold and -1 or 1)
+		if p.hold then o.uL, o.fL, o.tL = d, d, V3(0, 1, 0) else o.uR, o.fR, o.tR = d, d, V3(0, 1, 0) end
+	elseif part < 0.3 and not p.hold then right(o, CHIN) left2(o, WRIST, FOLD_L, 0.5) end
+end
+local PRAY = A(0.07, 3.52, -0.86, 1, -0.7, 0.1, -0.1, 0.55, 0.8)
+function G.reza(o, p, t, c)
+	both(o, PRAY)
+	o.look = nil
+	o.H = V3(-0.34 + 0.05 * sin(t * 0.5 + p.a * 6), 0, 0)
+	o.T += V3(-0.07, 0, 0)
+end
+function G.posa(o, p, t, c) -- for a photo: one pose after the other
+	local n = floor(t / 2.6 + p.a * 5) % 4
+	if n == 0 then both(o, BELT) o.turn, o.H = 0.30, V3(0.04, -0.28, 0.10)
+	elseif n == 1 then right(o, WAVE) left(o, BELT) o.H = V3(0.06, 0, -0.10)
+	elseif n == 2 then both(o, LOOSE) o.uR, o.uL = V3(0.95, -0.35, -0.05), V3(-0.95, -0.35, -0.05) o.turn, o.H = -0.25, V3(0.08, 0.24, 0.08)
+	else both(o, CARRY) o.H = V3(-0.05, 0, 0.12) end
+	o.look = nil
+	o.quick = 5
+end
 Gestos.G = G
 
 ---------------------------------------------------------------------
@@ -625,6 +687,15 @@ Gestos.ROLES = {
 	taller = { calm = { { "revisa", 2, 3, 5 }, { "atiende", 3, 5, 9 }, { "llave", 1.5, 5, 9 }, { "nuca", 0.6, 1.6, 2.6 }, { "limpia", 1, 4, 7 } } },
 	cocina = { calm = { { "cocina", 5, 7, 14 }, { "limpia", 1, 4, 7 }, { "revisa", 1, 3, 4 } } },
 	camina = { calm = always("pasea") },
+	-- the plaza: who listens to the banda, reads the boards, shines shoes, plays dominoes, sells balloons, prays, gets her picture taken
+	escucha = { calm = { { "ritmo", 6, 6, 14, "song" }, { "charla", 3, 5, 10 }, { "aplaude", 1.2, 2, 3.4, "empty" }, { "graba", 4, 4, 8, "Celular" }, { "celular", 3, 5, 10, "Celular" }, { "bebe", 3, 2.2, 3.2, "Vaso" }, { "come", 4, 4, 8, "food" },
+		{ "quieto", 1.2, 3, 6 }, { "rie", 0.6, 1.8, 2.6 }, { "cruzado", 0.8, 5, 9, "empty" } }, hot = HOT, won = WON },
+	mira = { calm = { { "mira", 6, 7, 14 }, { "charla", 2.5, 5, 9 }, { "celular", 3, 5, 9, "Celular" }, { "graba", 2, 3, 6, "Celular" }, { "quieto", 0.8, 2, 4 } }, hot = HOT, won = WON },
+	bolero = { calm = { { "bolea", 6, 8, 16 }, { "charla", 1, 4, 7 } } },
+	domino = { calm = { { "piensa", 3, 4, 9 }, { "ficha", 3, 2.4, 3.6 }, { "charla", 3, 4, 8 }, { "rie", 0.8, 1.8, 2.6 }, { "ala", 0.4, 1.6, 2.4, "hat" } }, hot = HOT, won = WON },
+	globero = { calm = always("globos") },
+	reza = { calm = always("reza") },
+	posa = { calm = always("posa") },
 	juega = { calm = { { "brinca", 2, 1.5, 3 }, { "corretea", 3, 3, 6 }, { "charla", 1, 3, 5 }, { "senala", 1, 2, 3 }, { "gira", 1, 1.6, 2.4 } }, hot = HOT, won = WON },
 }
 -- (a few that need one of the others)
@@ -738,7 +809,7 @@ end
 -- how excited it is: the race right here counts more than the one somewhere else on the track
 function Gestos.level(p, c) return clamp(c.heat * 0.6 + c.near * 0.9, 0, 1.15) end
 
-local GREETS = { publico = true, barda = true, juega = true, mostrador = true, guardia = true, taller = true, mentor = true, baila = true }
+local GREETS = { publico = true, escucha = true, domino = true, barda = true, juega = true, mostrador = true, guardia = true, taller = true, mentor = true, baila = true }
 function Gestos.think(p, c)
 	local R = Gestos.ROLES[p.role]
 	local level = Gestos.level(p, c)

@@ -1,5 +1,5 @@
 --[[
-  DE CERO A STREAMER - Michelabs and Clamatos & Wings (server): eat and drink on stream
+  DE CERO A STREAMER - Michelabs, Clamatos & Wings and the carts of the plaza (server): eat and drink on stream
   At the tills (tag "Comida", attribute Menu) one orders from the menu in Shared/Stores/Goods. It is in the hand for a while,
   and for some minutes more people watch (Streaming, action "antojo"). The window is Comida in src/client.
 ]]
@@ -53,7 +53,7 @@ local function near(player, menu)
 end
 
 ---------------------------------------------------------------------
--- What one holds in the hand: a glass that gets empty, or a plate with less and less on it
+-- What one holds in the hand: a glass that gets empty, a plate with less and less on it, corn on a stick, a bag of churros
 ---------------------------------------------------------------------
 local function piece(model, name, shape, size, color, material, at, base)
 	local p = Instance.new("Part")
@@ -98,6 +98,46 @@ local function plate(model, item)
 	end
 end
 
+local function corn(model, item)
+	local base = piece(model, "Palito", CYL, Vector3.new(1, 0.13, 0.13), Color3.fromRGB(214, 178, 122), Enum.Material.Wood)
+	piece(model, "Olote", CYL, Vector3.new(1.3, 0.28, 0.28), Color3.fromRGB(246, 232, 178), nil, CFrame.new(1, 0, 0), base)
+	local grains = piece(model, "Granos", CYL, Vector3.new(1.24, 0.52, 0.52), item.color, nil, CFrame.new(1, 0, 0), base)
+	local cream = piece(model, "Crema", CYL, Vector3.new(0.8, 0.56, 0.56), Color3.fromRGB(252, 250, 240), nil, CFrame.new(1, 0, 0), base)
+	local chili = piece(model, "Chilito", CYL, Vector3.new(0.3, 0.58, 0.58), Color3.fromRGB(198, 50, 26), nil, CFrame.new(1, 0, 0), base)
+	local function high(p, from, to) -- (eaten from the top)
+		p.Size = Vector3.new(math.max(to - from, 0.05), p.Size.Y, p.Size.Z)
+		p.Transparency = to > from and 0 or 1
+		local w = p:FindFirstChildOfClass("Weld")
+		if w then w.C0 = CFrame.new((from + math.max(to, from + 0.05)) / 2, 0, 0) end
+	end
+	local function eat(left)
+		local top = 0.38 + 1.24 * left
+		high(grains, 0.38, top) high(cream, 0.58, math.min(1.4, top)) high(chili, 0.86, math.min(1.16, top))
+	end
+	eat(1)
+	return base, STAND * CFrame.new(0.1, 0, 0), eat
+end
+local function churros(model, item)
+	local base = piece(model, "Bolsita", CYL, Vector3.new(0.9, 0.62, 0.62), Color3.fromRGB(240, 226, 196))
+	local sticks = {}
+	for i = 1, 3 do
+		local a = i * math.pi * 2 / 3
+		local way = CFrame.new(0.55, math.cos(a) * 0.15, math.sin(a) * 0.15) * CFrame.Angles(0, -math.sin(a) * 0.12, math.cos(a) * 0.12)
+		sticks[i] = { p = piece(model, "Churro", CYL, Vector3.new(1.3, 0.2, 0.2), item.color, nil, way, base), way = way }
+	end
+	return base, STAND * CFrame.new(0.2, 0, 0), function(left) -- (one after the other)
+		for i, s in ipairs(sticks) do
+			local rest = math.clamp(left * 3 - (i - 1), 0, 1)
+			if rest < 0.05 then s.p:Destroy() elseif s.p.Parent then
+				s.p.Size = Vector3.new(0.5 + 0.8 * rest, 0.2, 0.2)
+				local w = s.p:FindFirstChildOfClass("Weld")
+				if w then w.C0 = s.way * CFrame.new(-0.4 * (1 - rest), 0, 0) end
+			end
+		end
+	end
+end
+local PROPS = { vaso = glass, plato = plate, elote = corn, churros = churros }
+
 local holding = {} -- [player] = function that takes it away
 local function hold(player, item)
 	if holding[player] then holding[player]() end
@@ -107,7 +147,7 @@ local function hold(player, item)
 	if not hum or not hand or hum.Health <= 0 or hum.SeatPart then return end
 	local model = Instance.new("Model")
 	model.Name = "Antojo"
-	local base, turn, eat = (item.prop == "vaso" and glass or plate)(model, item)
+	local base, turn, eat = (PROPS[item.prop] or plate)(model, item)
 	local grip = hand:FindFirstChild("RightGripAttachment")
 	local w = Instance.new("Weld")
 	w.Name = "EnLaMano"
