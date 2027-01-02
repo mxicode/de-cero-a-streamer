@@ -39,7 +39,7 @@ print(#people - 1 .. " kinds of hair and hats")
 local function joint(m, name)
 	for _, d in m:GetDescendants() do if d.Name == name and (d:IsA("Motor6D") or d:IsA("AnimationConstraint")) then return d end end
 end
-local KINDS = string.split(OPT.CARS or "Toro,Pony,Resortera,RazerXP,Raptor,MamalonaUsada,Renta_Razer,Renta_Canam,Renta_Arenero", ",")
+local KINDS = string.split(OPT.CARS or "Toro,Pony,Resortera,RazerXP,OldPickup,MamalonaUsada,Renta_Razer,Renta_Canam,Renta_Arenero", ",") -- (OldPickup = the Raptor, as its model is called)
 local SX, LANE = World.at("strip", 0, 389)
 local shows, rows, hidden = {}, {}, 0
 for k, kind in KINDS do

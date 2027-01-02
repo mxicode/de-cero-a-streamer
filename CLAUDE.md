@@ -149,6 +149,10 @@ Test place for dry runs: `78689508614588` (same universe). Full commands: `map-e
 - The line of numbers starts with v28.
 - The planned freeway crossed "behind the finish line" at x 1036: that is the middle of the strip now.
 
+## Hair and hats stay on in the cars (scripts only, live since version 209, 2027-01-02)
+- In the cars avatars looked bald: until 208 `Cabin` did not draw hair and hats that did not fit under the roof. Now one sits deeper and everything stays on (rules: "Nobody's head through a roof, and nobody bald" above). Found and fixed in Eze's other chat, tested with the 60 most liked hair and hats of Roblox's catalog in all nine cars with a roof: all stay on, 51 fit under it completely, 9 tall ones come through by 0.04 to 1.25 studs.
+- The last version without this is 208; going back = 208 with the `src/` of commit `4bd0f60`. The map is the same in both, the line of numbers still starts with v28.
+
 ## Open points
 - Limits on some properties in headless execution.
 
