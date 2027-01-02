@@ -26,3 +26,9 @@ weekly top by hours live, clips and race wins. No prizes by chance, no bets.
 ## Rules that still apply
 Nothing may show the drag strip from the streets (edit 015). Map and scripts are published together.
 Publishing needs Eze's separate yes. The branch fix-hats-hair (hair and hats in cars) is not merged yet: include it.
+
+## Decided by Eze after the brief (2027-01-01)
+- Donation amounts: 10, 50, 100 and 500 Robux.
+- Donors: name on the board and a donor title over their head.
+- Weekly winners: a title for the week plus in-game cash (amount: propose it with the layout; mind the daily limits).
+- He said to go ahead. The layout still comes first, and publishing still needs its own yes.
