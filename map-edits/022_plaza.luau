@@ -47,7 +47,7 @@ for _, c in K.changes do
 	local p, was = c.part, c.was
 	local part = p:IsA("BasePart") and c.what ~= "removed"
 	if p:IsA("BasePart") then if c.what == "new" then parts += 1 elseif c.what == "removed" then gone += 1 end end
-	table.insert(list, table.concat({ c.what, was and was[1] or p:GetFullName(), three(was and was[2]), three(was and was[3]), three(part and p.CFrame.Position), three(part and p.Size), c.what ~= "removed" and p:GetFullName() or "" }, "|"))
+	table.insert(list, table.concat({ c.what, was and was[1] or p:GetFullName(), three(was and was[2]), three(was and was[3]), three(part and p.CFrame.Position), three(part and p.Size), c.what ~= "removed" and p:GetFullName() or "" }, " | "))
 end
 print(string.format("parts: %d new, %d removed", parts, gone))
 if args[3] then fs.writeFile(args[3], table.concat(list, "\n") .. "\n") end

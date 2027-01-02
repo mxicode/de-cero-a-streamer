@@ -120,7 +120,7 @@ return function(X)
 	local DARK = rgb(24, 20, 30)
 	for _, b in W.boards do board(donors, b.name, V3(20.1, 11.2, 0.3), wall * CF.new(b.x, 12.05, 0), DARK, b.list) end
 	for _, c in W.pigs do
-		local T = at(c.x, c.z, W.yaw)
+		local T = at(c.x, c.z, c.turn)
 		put(donors, "Peana", T, { scale = c.size })
 		local pig = put(donors, "Cochinito" .. c.robux, T + V3(0, 0.22 * c.size, 0), { scale = c.size })
 		K.tag(pig, "PlazaCochinito", { Robux = c.robux })

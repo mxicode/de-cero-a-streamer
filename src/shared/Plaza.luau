@@ -100,11 +100,12 @@ end
 Plaza.DONORS = {
 	x = 571.5, z = 99, yaw = -pi / 2,
 	boards = { { name = "TableroSiempre", x = 12.2, list = "siempre" }, { name = "TableroSemana", x = -12.2, list = "semana" } },
+	-- two on each side of the way to the wall, looking at whoever comes: nothing stands in front of the names. turn = where they look
 	pigs = {
-		{ robux = 10, size = 5, x = 586, z = 79 },
-		{ robux = 50, size = 6.6, x = 586.8, z = 88.5 },
-		{ robux = 100, size = 8.2, x = 587.6, z = 101 },
-		{ robux = 500, size = 10, x = 588.5, z = 114.5 },
+		{ robux = 10, size = 5, x = 606, z = 113.5, turn = -1.22 },
+		{ robux = 50, size = 6.6, x = 604, z = 85, turn = -1.92 },
+		{ robux = 100, size = 8.2, x = 589.5, z = 82.5, turn = -1.92 },
+		{ robux = 500, size = 10, x = 590.5, z = 115.5, turn = -1.22 },
 	},
 }
 
