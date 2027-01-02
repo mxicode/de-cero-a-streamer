@@ -43,7 +43,7 @@ of them: 0.42 s in the Toro on the old strip, 0.45 s on the long one. On the hor
 - Nobody has to: NITRO anywhere else works as before.
 - **The word has to be readable.** On a horse the next mark is there 0.65 s later, and the verdict of the last press (¡PERFECTO!) stood in the same place for 0.55 s: whoever hit every mark never saw the word. Before a blue
   mark the verdict leaves after 0.25 s (`BRIEF` in `Carrera/Screen`); `screen/check.sh carril arrancones` measures how long one can read it (0.3 s at least).
-- **It gets explained until one has done it once**, also to whoever raced here before: big letters in the race (in three races of a visit at most), and a line while one waits. Whoever races alone waits 4 seconds
+- **It gets explained until one has hit a blue mark with it once** (opened anywhere else doesn't count), also to whoever raced here before: big letters in the race (in three races of a visit at most), and a line while one waits. Whoever races alone waits 4 seconds
   and reads two lines, so what is still to learn is the second. Who has done it: `azul` in both DataStores, attributes `ArranconesAzul`, `CarrilAzul`.
 
 ## How long a race takes now
@@ -84,7 +84,9 @@ stretch. The same "chance" every time, so the same map every time.
 - A pickup hops a little over the curb of a sidewalk on the way out to the city (`hidden_track`, OldPickup and MamalonaUsada): the same on the map of 204.
 
 ## Versions
-Test place: 66 the map, 67 with the scripts, 69 with the last fix (the word of a blue mark, the explanation for everybody, nothing blue without a bottle). Real place: **205 is the map with the old scripts, 206 lacks that fix: publish neither.** 207 has everything.
+Test place: 66 the map, 67 with the scripts, 69 with the word of a blue mark and the explanation for everybody (nothing is blue without a
+bottle), 70 with the last fix (NITRO opened anywhere but on a blue mark doesn't count as known). Real place: **205 is the map with the old
+scripts, 206 and 207 lack those fixes: publish none of them.** 208 has everything.
 
 ## Going back
 Version 204 with the `src/` of commit `71da1c7`.

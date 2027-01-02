@@ -516,7 +516,8 @@ end
 -- races (strip.luau, races.luau)
 ---------------------------------------------------------------------
 -- somebody who runs by the rules of src/shared/Carrera/Pace: gas o.react seconds after the start, a new press whenever the marks meet
--- (o.off seconds late; o.press = false: only holds the gas), the nitro once when it is worth it (o.nitro = false: never).
+-- (o.off seconds late; o.press = false: only holds the gas), the nitro once when it is worth it (o.nitro = false: never; o.blue = true:
+-- on the first blue mark instead of the gas, as the game tells everybody).
 -- Call it in every frame with the seconds since the start (nil before) -> gas, nitro
 function World.racer(o)
 	local Lead = require(RS.Shared.Vehicle.Lead)
@@ -532,8 +533,13 @@ function World.racer(o)
 		end
 		local call = Lead.race
 		if not call then return 1, false end
-		if o.press ~= false and call.due and call.due <= 1 / 120 - (o.off or 0) and not done then done = true press() elseif not call.due or call.due > 0.1 then done = false end
-		return 1, o.nitro ~= false and call.nitro == true
+		local due = call.due ~= nil and call.due <= 1 / 120 - (o.off or 0)
+		if o.blue and call.blue then
+			done = due
+			return 1, due
+		end
+		if o.press ~= false and due and not done then done = true press() elseif not call.due or call.due > 0.1 then done = false end
+		return 1, not o.blue and o.nitro ~= false and call.nitro == true
 	end
 end
 -- the stream on this phone, as far as the races talk to it: what it was told to say, and when a clip had to end

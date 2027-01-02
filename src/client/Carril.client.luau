@@ -391,7 +391,7 @@ local function happened()
 		elseif what == "arre" then
 			local w = WORDS[e[2]] or WORDS.bien
 			local many = e[4] or 0
-			if e[2] == "nitro" then learnt = true end
+			if e[2] == "nitro" and e[5] then learnt = true end -- (used anywhere else: the explanation comes again in the next race)
 			screen:verdict(many >= 3 and e[2] ~= "nitro" and w[1] .. " ×" .. many or w[1], w[2])
 			if many == 5 and e[2] ~= "nitro" then chat("carrilritmo", 2) end
 			lame = (e[2] == "perfecto" or e[2] == "bien" or e[2] == "nitro") and 0 or lame + 1

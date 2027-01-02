@@ -179,7 +179,7 @@ if on("ride") then
 	-- the camera in the stall, to draw what one sees
 	local said, places, wrong, read = {}, {}, 0, 0
 	local seen
-	local r = one(3, racer({ react = 0.12, off = 0.03 }), function(t)
+	local r = one(3, racer({ react = 0.12, off = 0.03, blue = true }), function(t)
 		local text = screen.aviso.Visible and screen.big.Text .. " / " .. screen.small.Text or "-"
 		if said[#said] ~= text then table.insert(said, text) end
 		if race.race and race.race.blue and screen.word2.Visible and screen.word2.Text == "ESPUELAS" then read += 1 / 60 end

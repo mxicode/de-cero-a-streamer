@@ -13,7 +13,8 @@
                                                   speed = studs/s, input as in Physics:step (and `press`: the gas was pressed anew)
     mine.call                                     for Lead.race; with due, after = seconds until the next two moments to press
     mine.news                                     what the last press was worth, once: { word, seconds off, good ones in a row }, or nil.
-                                                  word = "nitro": it was opened (the mark that goes with it says nothing more)
+                                                  word = "nitro": it was opened (the mark that goes with it says nothing more). A fourth
+                                                  value says whether that was on a blue mark, as it should be
     mine:lost(seconds, react)                     at the line: seconds lost on the way, and with the nitro
     mine.best                                     the perfect run with this strength
     mine.zone                                     { from, to }, parts of the way: here the nitro is worth all of it. nil = it has none
@@ -85,7 +86,7 @@ function Mine:frame(dt, far, speed, input, bottle)
 		end
 		if not alone then self.news = { said[1], said[2], p.streak } end
 	end
-	if opens then self.news = { "nitro", 0, p.streak } end
+	if opens then self.news = { "nitro", 0, p.streak, self.call.blue == true and due ~= nil and due < THUMB } end
 	self:show(bottle)
 end
 

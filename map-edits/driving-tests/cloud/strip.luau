@@ -232,7 +232,7 @@ if on("ride") then
 	print("== " .. kind .. " onto the line of lane " .. lane)
 	line(kind, lane, {})
 	local said, lamps, poses, wrong, places, glows, before, read = {}, {}, {}, 0, {}, 0, nil, 0
-	local r = one(lane, racer({ react = 0.12, off = 0.03 }), function()
+	local r = one(lane, racer({ react = 0.12, off = 0.03, blue = true }), function()
 		local text = screen.aviso.Visible and screen.big.Text .. " / " .. screen.small.Text or "-"
 		if said[#said] ~= text then table.insert(said, text) end
 		local now = lit(lane)

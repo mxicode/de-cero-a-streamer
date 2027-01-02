@@ -202,6 +202,44 @@ function Races.who(s, what, who, first)
 	s.player:SetAttribute(what .. "Vencidos", Races.WHO[who][1] and first or "")
 	s.player:SetAttribute(what .. "Azul", Races.WHO[who][2])
 end
+-- somebody opens it out of habit before any mark is blue: that is not what the blue marks are for. The server hears nothing of it, and
+-- in the next race the big letters explain them
+function Races.early(t, s, drive, word, hud, till)
+	local ok, r = t.ok, s.controls.rects.Nitro
+	local hint = s.playerGui[hud].Aviso
+	for _ = 1, 30 do drive(s, 1 / 60, s.run.mine and s.run.mine.pace.speed or 5) end
+	ok(s.run.mine ~= nil and not s.run.mine.call.blue, "the first mark is blue: too early for this test")
+	local thumb = s:finger(r.x + r.w / 2, r.y + r.h / 2)
+	for _ = 1, 8 do drive(s, 1 / 60, s.run.mine.pace.speed) end
+	s:lift(thumb)
+	ok(s.show.word2.Visible and s.show.word2.Text == "¡" .. word .. "!", "right after the start it does not open: " .. s.show.word2.Text)
+	local told = false
+	for _ = 1, 60 * 40 do
+		if s.run.mode ~= "corre" then break end
+		told = told or hint.Visible and hint.Grande.Text == "¡MARCAS AZULES!"
+		drive(s, 1 / 60, 60)
+	end
+	local m = Races.last(s, "meta")
+	ok(m ~= nil and type(m[#m]) == "table" and m[#m][4] ~= true, "NITRO right after the start counts as a blue mark")
+	ok(not told, "blue marks are explained where there are none any more")
+	Races.off(s)
+	Races.sky(s)
+	Races.say(s, "libre", 0)
+	Races.speed(s, 0)
+	Gui.run(3)
+	s.number = 2
+	till(s)
+	told = false
+	for _ = 1, 60 * 20 do
+		if s.run.mode ~= "corre" or told then break end
+		told = hint.Visible and hint.Grande.Text == "¡MARCAS AZULES!"
+		local mine = s.run.mine
+		if mine and mine.call.due and mine.call.due <= 0 and not mine.call.blue then Races.off(s) drive(s, 1 / 60, mine.pace.speed) Races.gas(s) end
+		drive(s, 1 / 60, mine and mine.pace.speed or 5)
+	end
+	ok(told, "in the next race nobody explains the blue marks")
+	t.errors()
+end
 -- a blue mark: under it stands which button, that one lights up and the gas does not, and one tap there is good for both.
 -- told = whether big letters have to explain it by then
 function Races.azul(t, s, drive, word, hud, told)
@@ -474,6 +512,15 @@ function Races.check(t)
 	end
 
 	-- the buttons of the card, hints and banners that wait, the pedals under it
+	if t.mine() then
+		t.where("carril, the spurs too early")
+		local s = Stage.new(t.root, Stage.device("iphone16pro"))
+		Races.who(s, "Carril", "raced", "chancla")
+		s:hud("StreamHUDv2", "HUD menu", "mission hud")
+		Races.start(s)
+		Races.till(s, "sale")
+		Races.early(t, s, Races.gallop, "ESPUELAS", "CarrilHUD", function() Races.till(s, "sale") end)
+	end
 	for name, who in { iphone16pro = "new", ["android-small"] = "raced", ipad = "knows", pc = "raced" } do
 		if not t.mine() then continue end
 		t.where("carril, blue mark, " .. name .. " " .. who)

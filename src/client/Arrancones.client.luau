@@ -346,7 +346,7 @@ local function happened()
 		elseif what == "cambio" then
 			local w = WORDS[e[2]] or WORDS.bien
 			local many = e[4] or 0
-			if e[2] == "nitro" then learnt = true end
+			if e[2] == "nitro" and e[5] then learnt = true end -- (opened anywhere else: the explanation comes again in the next race)
 			screen:verdict(many >= 3 and e[2] ~= "nitro" and w[1] .. " ×" .. many or w[1], w[2])
 			if many == 3 and e[2] ~= "nitro" then chat("arranqueritmo", 2) elseif e[2] == "nada" and math.random() < 0.5 then chat("arranquetarde", 1) end
 		elseif what == "meta" then

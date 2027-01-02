@@ -305,6 +305,15 @@ function Strips.check(t)
 		end
 	end
 
+	if t.mine() then
+		t.where("arrancones, NITRO too early")
+		local s = Stage.new(t.root, Stage.device("iphone16pro"))
+		Races.who(s, "Arrancones", "raced", "pulga")
+		s:hud("StreamHUDv2", "HUD menu", "mission hud")
+		Strips.start(s)
+		Strips.till(s, "perfecta")
+		Races.early(t, s, Strips.drive, "NITRO", "ArranconesHUD", function() Strips.till(s, "perfecta") end)
+	end
 	for name, who in { iphone16pro = "new", ["android-small"] = "raced", ipad = "knows", pc = "raced" } do
 		for _, ride in { "Moto", "Toro" } do
 			if not t.mine() then continue end
