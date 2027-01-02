@@ -90,7 +90,7 @@ def church():
     # the round end
     back.add(one(lathe([(11.6, G-1), (11.6, 22)], 28, (0, 0, 60))-lathe([(10.3, G-.2), (10.3, 13.5)]+[(10.3*math.cos(t), 13.5+7.3*math.sin(t)) for t in np.linspace(.2, 1.5, 7)], 28, (0, 0, 60))-bx(-12, 12, 0, 30, 47, 60)), WHITE); roof.add(lathe([(12.3, 21.9), (12.3, 22.5), (10.6, 24.6), (7.4, 26.6), (3.4, 27.8), (0, 28.2)], 28, (0, 0, 60))-bx(-20, 20, 0, 50, 40, 59.9), TILE)
     # stone of the front
-    stone.add(one(bx(-22.4, 22.4, G-1, G+2.0, -.45, 60)-one(front(unary_union([box2(x-w/2-.9, 0, x+w/2+.9, 9) for x, w, h in (F['door'], *F['doors'])]), -2, 2.2))-bx(-IN-.3, IN+.3, 0, 9, 2.1, 61), *[bx(x-1.55, x+1.55, G-1, G+2.6, -1.35, 0) for x in (-20.85, -8.2, 8.2, 20.85)]), STONE)
+    stone.add(one(bx(-22.4, 22.4, G-1, G+2.0, -.45, 60.45)-one(front(unary_union([box2(x-w/2-.9, 0, x+w/2+.9, 9) for x, w, h in (F['door'], *F['doors'])]), -2, 2.2))-bx(-IN-.3, IN+.3, 0, 9, 2.1, 59.6)-bx(-11.4, 11.4, 0, 9, 59, 61), *[bx(x-1.55, x+1.55, G-1, G+2.6, -1.35, 0) for x in (-20.85, -8.2, 8.2, 20.85)]), STONE)
     for y, rows in ((17.1, CORN), (30.0, CROWN)): stone.add(one(mold(-22, 22, y, 0, 1.2, rows), *[mold(x-1.15, x+1.15, y, -.95, .4, rows) for x in (-20.85, -8.2, 8.2, 20.85)]), STONE)
     for x in (-20.85, -8.2, 8.2, 20.85):                          # capitals of the flat pillars, on both floors
         for y in (15.9, 28.8): stone.add(one(bx(x-1.35, x+1.35, y, y+.35, -1.2, .2), bx(x-1.2, x+1.2, y-.9, y-.6, -1.05, .2)), STONE)
@@ -173,7 +173,10 @@ def church():
     for s, z in side:
         at, q = (s*22, z), 1 if s < 0 else -1; b = leaded(glass, 0, 21, 3.6, 7.4, .5, 10); b['P'] = quarter(b['P'], q, at); stone.add(one(turned_to(frame(0, 21, 3.6, 7.4, .5, -.35, .4, 10)+[bx(-2.5, 2.5, 20.4, 21.02, -.7, .7)], q, at)), STONE); [lead.add(m, WHITE) for m in turned_to(bars(0, 21, 3.6, 7.4, .5, 1, 3), q, at)]
     for s in (-1, 1): stone.add(one(*[bx(min(s*22, s*(22+d)), max(s*22, s*(22+d)), y, y+.42, 1.4, 60.2) for d, y in ((.45, 30.4), (.9, 30.8))]), STONE)
-    return [big(s) for s in (face, wall_e, wall_o, top_, rear, tower, bells, left, right, back, stone, roof, door, *wings, glass, lead, heart, bell)]
+    # what it stands on, from the plaza's floor up
+    base = Cosa('Zocalo', 'Limestone', smooth=30, solid='Precise', fine=True); foot = unary_union([box2(-22.9, .5, 22.9, 60.9), box2(-33.9, 11, -21, 53.9), box2(21, 8, 34.9, 53.9), box2(21, -3.2, 40.2, 16.2), disk(0, 60, 12.3, 28)])
+    base.add(one(up(foot, 0, G-.55)), c3(176, 160, 132)); base.add(one(up(foot.buffer(-.45, join_style='mitre'), G-.6, G-.02)), c3(198, 184, 156))
+    return [big(s) for s in (base, face, wall_e, wall_o, top_, rear, tower, bells, left, right, back, stone, roof, door, *wings, glass, lead, heart, bell)]
 CREAM, BLUE, CARPET, IRON2 = c3(232, 222, 200), c3(186, 208, 228), c3(150, 34, 40), c3(44, 42, 44)
 def emblem(s, x, y, z, k=1.):
     """the Sacred Heart: rays, ring, red disk, heart with its flame and cross; looks to -z"""
