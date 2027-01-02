@@ -19,7 +19,7 @@
   name: carreras_s<week>, clips_s<week>, horas_s<week>, dona_s<week>, dona_siempre.
 
   Every phone reads ReplicatedStorage.PlazaEstado (attributes carreras, clips, horas, siempre, semana = JSON { { i = user id, n = name,
-  v = value }, ... the best first }, podio, Semana, Acaba) and hears PlazaRemote ("dono", "premio").
+  v = value }, ... the best first }, podio, Numero = of the week, Acaba = when it ends) and hears PlazaRemote ("dono", "premio").
 ]]
 local Players = game:GetService("Players")
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
@@ -423,7 +423,7 @@ task.spawn(function()
 		last = now
 		if week ~= thisWeek() then
 			week = thisWeek()
-			told:SetAttribute("Semana", week)
+			told:SetAttribute("Numero", week)
 			told:SetAttribute("Acaba", Plaza.ends(week))
 			shown = {}
 			for p, s in pairs(S) do s.nextSave = math.min(s.nextSave, now + 5 + 20 * math.random()) end
