@@ -405,6 +405,9 @@ local function finish()
 					out.premio, out.primera = rival.who.prize, true
 					call("Economia", "add", player, rival.who.prize)
 				else feria = rival and Carril.again(rival.n) or 30 + 15 * (out.de - 1) end
+				-- the top of the week in the plaza (src/server/TopSemana); who was beaten, if it was a player
+				local other = not rival and (against or missing[1]) or nil
+				call("Plaza", "gano", player, other and other.player and other.player.UserId or nil)
 				winners[player] = { till = now() + CIRCLE, name = q.name, text = string.format("%s · LE GANÓ A %s", Carril.clock(q.time), Upper(against and against.name or "TODOS")) }
 			end
 			local paid = call("Streaming", "juego", player, feria, { juego = "carrera", gano = won, record = won and (record or out.semana) or nil }) or {}

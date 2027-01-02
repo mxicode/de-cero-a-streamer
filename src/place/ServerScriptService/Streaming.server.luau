@@ -621,7 +621,9 @@ local function onJoin(player)
 		local bb = Instance.new("BillboardGui")
 		bb.Name = "EnVivoTag"
 		bb.Size = UDim2.fromOffset(120, 22)
-		bb.StudsOffset = Vector3.new(0, 4.4, 0)
+		-- (right above the name, however far away one is; with titles over the name, above those: see addNameTag in MissionSystem)
+		bb.StudsOffset = Vector3.new(0, 2.8, 0)
+		bb.SizeOffset = Vector2.new(0, ((head:GetAttribute("TagAlto") or 25) + 3) / 22 + 0.5)
 		bb.MaxDistance = 80
 		bb.AlwaysOnTop = false
 		bb.Enabled = live(s)

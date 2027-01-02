@@ -12,6 +12,9 @@
     Lote de Trocas.
   How it drives: ReplicatedStorage > Shared > Vehicle > Specs (design sheets "Moto", "Caballo" and one per rental).
 
+  v9 THE PLAZA: no motors in the plaza of Los Mochis (ReplicatedStorage > Shared > Plaza). Who taps MOTO in there finds it on the
+  nearest street and sits on it; near its edge it comes out on the street side. The horse comes out anywhere, as always.
+
   v8 THE RACES: somebody who walks up to El Bujías at the drag strip finds their motorcycle on the start line (ServerStorage.Motos).
 
   v7 THE HORSE: as fast and as strong as the motorcycle, and free like it. Each side of the map has its own (ServerStorage >
@@ -31,7 +34,8 @@
   joint, the driver's device runs the simulation, and startRelay passes steering, engine and skids to the players
   nearby. The wheels of the rentals were lying flat; now they stand, also on the ones parked at the stand.
 
-  v3 OFF-ROAD RENTALS: the Renta Off-Road stand in Los Mochis (from the Los Mochis v4.1 script).
+  v3 OFF-ROAD RENTALS: the Renta Off-Road stand in Los Mochis (from the Los Mochis v4.1 script). Since the plaza it stands at the
+  dunes by the river (map-edits/022_plaza).
   Walk up to a RENTA post and hold E: you get that Razer / Canam / Cuatrimoto / Arenero at the dunes
   for RENTAL_MINUTES. It replaces your moped while you have it (GUARDAR returns it). Free for now.
 
@@ -46,8 +50,15 @@ local ReplicatedStorage = game:GetService("ReplicatedStorage")
 local CollectionService = game:GetService("CollectionService")
 local ServerStorage = game:GetService("ServerStorage")
 
-local Setup = require(ReplicatedStorage:WaitForChild("Shared"):WaitForChild("Vehicle"):WaitForChild("Setup"))
+local Shared = ReplicatedStorage:WaitForChild("Shared")
+local Setup = require(Shared:WaitForChild("Vehicle"):WaitForChild("Setup"))
+local Plaza = require(Shared:WaitForChild("Plaza"))
 Setup.startRelay()
+-- is this a place where no motor may be? (only on a map that has the plaza)
+local function noMotors(x, z, more)
+	local map = workspace:FindFirstChild("Map")
+	return map ~= nil and map:GetAttribute("PlazaMochis") == true and Plaza.inside(x, z, more)
+end
 
 local RENTAL_MINUTES = 10
 
@@ -393,6 +404,22 @@ local function spawnFor(player, what)
 		return over == nil or over.Position.Y < groundPos.Y + 1
 	end
 
+	-- no motors in the plaza: it waits on the nearest street, and there its owner gets on. (Here somebody else's motorcycle counts:
+	-- nobody stands next to it to see that the place is taken.)
+	if need == NEEDS.moto and noMotors(root.Position.X, root.Position.Z) then
+		exclude = { char, mopeds[player] }
+		for _, s in ipairs(Plaza.streets(root.Position.X, root.Position.Z)) do
+			local turn = CFrame.Angles(0, s[4], 0)
+			local ground = Vector3.new(s[1], s[2], s[3])
+			if spotFree(ground, turn, need.long) then
+				if handOut(player, need, CFrame.new(ground + Vector3.new(0, 1.6, 0)) * turn, true) then notify(player, "En la plaza no entran motores. Tu moto te espera en la calle.") end
+				return
+			end
+		end
+		notify(player, "En la plaza no entran motores. Sal a la calle y pide tu moto ahí.")
+		return
+	end
+
 	-- facing the way you look; next to a hill rather sideways than into it; on a steep one, where nothing is level, along the
 	-- slope (never where rock is in between: the ground found there is the one under the mountain)
 	local hit, slope
@@ -402,6 +429,7 @@ local function spawnFor(player, what)
 			local origin = (CFrame.new(root.Position) * yawCF * CFrame.new(off)).Position + Vector3.new(0, 6, 0)
 			local h = solidGround(origin)
 			if h and h.Material ~= Enum.Material.Water and h.Position.Y > root.Position.Y - 12 and spotFree(h.Position, try[1], try[2] and need.long or need.box.Z)
+				and not (need == NEEDS.moto and noMotors(h.Position.X, h.Position.Z, 3))
 				and not workspace:Raycast(root.Position, origin - root.Position, onlyTerrain) and (not try[2] or clearOfRock(h.Position, try[1])) then
 				hit, yawCF, slope = h, try[1], not try[2]
 				break
@@ -570,7 +598,7 @@ local function rentFor(player, kind)
 	end)
 	task.delay(RENTAL_MINUTES * 60, function()
 		if m.Parent and mopeds[player] == m then
-			notify(player, "Se acabó tu renta. ¡Vuelve pronto a Renta Off-Road El Ingenio!")
+			notify(player, "Se acabó tu renta. ¡Vuelve pronto a Renta Off-Road del Río!")
 			despawn(player)
 		end
 	end)

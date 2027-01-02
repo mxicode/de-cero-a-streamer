@@ -7,6 +7,8 @@
     Ground.feel(from, direction, length)                   how far to the ground that way (for climbers)
     Ground.surface(material)                               the kind of ground, for the physics and the effects
     Ground.water(position)                                 height of the water surface there, or nil
+    Ground.riding(animal)                                  on a horse (true) or on something with a motor: they are stopped by
+                                                           different things (no motors in the plaza)
 
   Wheels ignore every vehicle, every character, anything you can walk through, and street furniture (the collision
   group rules of ColisionVehiculos).
@@ -22,6 +24,7 @@ params.RespectCanCollide = true
 params.IgnoreWater = true
 pcall(function() params.CollisionGroup = "Vehiculos" end)
 Ground.params = params
+function Ground.riding(animal) pcall(function() params.CollisionGroup = animal and "Caballos" or "Vehiculos" end) end
 
 local waterParams = RaycastParams.new()
 waterParams.FilterType = Enum.RaycastFilterType.Include
