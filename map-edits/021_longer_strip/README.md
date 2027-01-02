@@ -64,7 +64,8 @@ Perfect runs in seconds, nothing bought / everything bought (`arrancones.luau`),
 | Toro | 4.66 / 3.77 | 5.92 / 4.67 | 9.1 / 7.4 |
 
 With everything the Toro crosses the line at 313 km/h; the parachute and 220 studs are enough, late brakes too (`cloud/chute.luau`). `Arrancones.LEAST` is 4.6.
-The rivals are as they were; with the motorcycle they win exactly as often as on the short strip, in the faster cars the first four lose a bit more (`pace.luau people`).
+The rivals are as they were. On the motorcycle and in the Toro they win about as often as on the short strip. In mid-speed cars, where they used to be hardest, the last ones lose more often now: against an average
+player in the Razer XP the sixth loses 70 of 100 races (19 before), in the Pony 37 (15 before); against a good one in the Razer XP the star loses 83 (24 before). `pace.luau people`, compared with the scripts of 204.
 
 - **The clip** begins with the lights, as before. Only where the slowest in the race would not be at the line within 30 seconds it begins a bit later (`Photo.before`, `record` in the server): at most 29.0 s, the
   photo finish is always in it. Measured in the cloud (`strip.luau WHAT=ride`): 23.1 s for a good race on the motorcycle, 27.0 s for one that only holds the gas.
