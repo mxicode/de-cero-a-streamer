@@ -121,6 +121,19 @@ if wanted("blue") then
 			end
 			print(string.format("%-14s", key) .. row)
 		end
+		-- something without a bottle: nothing is blue, and it runs all the same
+		local s = { 48, 26, 1, 0, 0 }
+		local mine = Mine.new(Pace[track.RULES], s, track.LONG, "CAMBIO")
+		local bottle, t, blue, pressed = { on = false, charge = 1 }, 0, 0, -1
+		while mine.pace.far < track.LONG and t < 90 do
+			local call = mine.call
+			if call.blue or call.nitro then blue += 1 end
+			local q = { gas = 1, brake = 0, hand = 0, steer = 0 }
+			if call.due and call.due <= 1 / 120 and pressed ~= call.shifts then q.press, pressed = true, call.shifts end
+			mine:frame(1 / 60, mine.pace.far, mine.pace.speed, q, bottle)
+			t += 1 / 60
+		end
+		check(blue == 0 and mine.zone == nil and math.abs(t - mine.best) < 0.1, string.format("without a bottle: %d blue pictures, %.2f s (perfect %.2f)", blue, t, mine.best))
 	end
 end
 

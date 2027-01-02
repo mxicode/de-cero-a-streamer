@@ -84,7 +84,7 @@ stretch. The same "chance" every time, so the same map every time.
 - A pickup hops a little over the curb of a sidewalk on the way out to the city (`hidden_track`, OldPickup and MamalonaUsada): the same on the map of 204.
 
 ## Versions
-Test place: 66 the map, 67 with the scripts, 68 with the last fix (the word of a blue mark, the explanation for everybody). Real place: **205 is the map with the old scripts, 206 lacks that fix: publish neither.** 207 has everything.
+Test place: 66 the map, 67 with the scripts, 69 with the last fix (the word of a blue mark, the explanation for everybody, nothing blue without a bottle). Real place: **205 is the map with the old scripts, 206 lacks that fix: publish neither.** 207 has everything.
 
 ## Going back
 Version 204 with the `src/` of commit `71da1c7`.

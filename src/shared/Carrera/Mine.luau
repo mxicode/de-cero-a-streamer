@@ -16,7 +16,7 @@
                                                   word = "nitro": it was opened (the mark that goes with it says nothing more)
     mine:lost(seconds, react)                     at the line: seconds lost on the way, and with the nitro
     mine.best                                     the perfect run with this strength
-    mine.zone                                     { from, to }, parts of the way: here the nitro is worth all of it
+    mine.zone                                     { from, to }, parts of the way: here the nitro is worth all of it. nil = it has none
     Mine.halt(input, speed, brake, turned, aside)     behind the line, while one doesn't see the road (the photo finish from the sky): it brakes
                                                   until it stands and keeps straight on; the thumb on the steering always comes first.
                                                   turned = how far it looks to the right of the way, aside = studs it is to the right
@@ -49,7 +49,9 @@ function Mine.new(rules, strength, long, word)
 	}, Mine)
 	self.pace.lag = Mine.Lag
 	local from, to = Pace.window(rules, strength, long)
-	self.zone, self.from = { from / long, to / long }, from
+	-- (what has no bottle has nothing to open: no blue part of the way, no blue marks. The garage gives one to everything it knows)
+	self.dry = (strength[3] or 1) <= 1 or (strength[4] or 0) <= 0
+	self.zone, self.from = not self.dry and { from / long, to / long } or nil, from
 	self:show(nil)
 	return self
 end
@@ -88,7 +90,7 @@ function Mine:frame(dt, far, speed, input, bottle)
 end
 
 -- is there a bottle to open?
-function Mine:ready(bottle) return bottle ~= nil and not bottle.on and bottle.charge > 0.3 end
+function Mine:ready(bottle) return not self.dry and bottle ~= nil and not bottle.on and bottle.charge > 0.3 end
 
 function Mine:show(bottle)
 	local p, c = self.pace, self.call

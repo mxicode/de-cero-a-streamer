@@ -174,7 +174,7 @@ if on("ride") then
 	print("== rides into stall 3 from behind")
 	local D = doors()
 	check(D["3atras"] ~= nil, "the doors are there")
-	ride(850, 663)
+	ride(850, 663, nil, {}) -- (nothing bought: a horse has the first level of the spurs from the garage)
 	for _ = 1, 6 do step(1 / 60) end
 	-- the camera in the stall, to draw what one sees
 	local said, places, wrong, read = {}, {}, 0, 0
